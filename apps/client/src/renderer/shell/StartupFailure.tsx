@@ -1,6 +1,6 @@
 import { useAction } from "../ui/use-action.ts";
 import { APP_VERSION } from "@terret/protocol";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BackupChoice } from "../../shared/bridge.ts";
 import { connect } from "../state/connection.ts";
 import { useAppearance } from "../state/appearance.ts";
@@ -15,28 +15,45 @@ function message(error: string, home?: string): string {
     .replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 }
 
-export function RestoreBackup() {
+export function RestoreBackup({ manage = false }: { manage?: boolean }) {
   const home = useHomeDir();
+  const toggle = useRef<HTMLButtonElement>(null);
   const [choices, setChoices] = useState<BackupChoice[]>();
   const { pending: busy, error, act: run } = useAction();
 
+  async function remove(name: string) {
+    if (!await window.terret.deleteBackup(name)) return;
+    setChoices(await window.terret.listBackups());
+    requestAnimationFrame(() => toggle.current?.focus());
+  }
+
   return <div className="backup-action">
     <div className="diagnostic-actions">
-      <Button variant="gray" disabled={busy} aria-expanded={!!choices} onClick={() => {
+      <Button ref={toggle} variant="gray" disabled={busy} aria-expanded={!!choices} onClick={() => {
         if (choices) setChoices(undefined);
         else void run(async () => setChoices(await window.terret.listBackups()));
-      }}>{choices ? "Close backup list" : "Restore backup…"}</Button>
+      }}>{choices ? "Close backup list" : manage ? "Manage backups…" : "Restore backup…"}</Button>
       <Button variant="gray" disabled={busy} onClick={() => void run(() => window.terret.openBackupsFolder())}>Open backups folder</Button>
     </div>
     {choices && (choices.length ? <ul className="backup-list" aria-label="Backups, newest first">
-      {choices.map(b => <li key={b.name}><Button variant="gray" disabled={busy || !b.supportedSchema}
-        onClick={() => void run(() => window.terret.restoreBackup(b.name))}>
-        Terret {b.version} · Schema {b.schema} · {new Date(b.time).toLocaleString()}
-        {!b.supportedSchema ? " · Unsupported schema" : b.version === APP_VERSION ? " · This version" : ""}
-      </Button></li>)}
+      {choices.map(b => {
+        const title = "Terret " + b.version + " · " + new Date(b.time).toLocaleString();
+        return <li key={b.name}>
+          <div className="backup-detail">
+            <strong>{title}</strong>
+            <p>Schema {b.schema}{b.version === APP_VERSION && " · This version"}{b.protected && " · Needed for recovery"}</p>
+            {b.problem && <p>{message(b.problem, home)}</p>}
+          </div>
+          <div className="diagnostic-actions">
+            <Button variant="gray" disabled={busy || !!b.problem} aria-label={"Restore " + title}
+              onClick={() => void run(() => window.terret.restoreBackup(b.name))}>Restore</Button>
+            {manage && <Button variant="destructive" disabled={busy || b.protected} aria-label={"Delete backup for " + title}
+              onClick={() => void run(() => remove(b.name))}>Delete backup</Button>}
+          </div>
+        </li>;
+      })}
     </ul> : <p role="status">No completed backups yet.</p>)}
-    <p>Backups include the store, team databases and attachments. They can retain conversations you later delete.
-      Worktree files, Git checkpoint refs and each CLI’s home folder stay in place.</p>
+    <p>Terret keeps the three newest backups and any needed for recovery. Backups include conversations, team data and attachments, even if you later delete them.</p>
     {error && <p role="alert" className="sheet-error">{message(error, home)}</p>}
   </div>;
 }

@@ -4,11 +4,9 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, re
 import { basename, dirname, join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
-import { teamMigrations } from "@terret/acf-core";
-import { checkInitialMigration, migrations } from "./migrations.ts";
+import { checkDataFolder, inspectDatabase, mainFile, teamFiles } from "./compatibility.ts";
+export { checkDataFolder, inspectDatabase, mainFile, teamFiles, UnknownMigrationError, versionKey } from "./compatibility.ts";
 
-export const mainFile = "state.sqlite3";
-export const versionKey = "lastOpenedVersion";
 export const restoreMarker = "restore-in-progress";
 export function restoreGeneration(dir: string): string | undefined {
   const file = join(dir, "restore-generation");
@@ -21,63 +19,100 @@ export class AlreadyRunningError extends Error {}
 
 /** The OS releases the exclusive transaction even when the owning process crashes. */
 export function lockDataFolder(dir: string): DatabaseSync {
+  return lockFolder(dir, "terret-server.lock");
+}
+
+// The server holds the data lock for its lifetime. Desktop cleanup only competes with snapshot operations.
+export function lockBackups(dir: string): DatabaseSync {
+  return lockFolder(dir, "terret-backups.lock");
+}
+
+function lockFolder(dir: string, file: string) {
   mkdirSync(dir, { recursive: true });
-  const lock = new DatabaseSync(join(dir, "terret-server.lock"));
+  const lock = new DatabaseSync(join(dir, file));
   try {
     lock.exec("BEGIN EXCLUSIVE");
     return lock;
   } catch (err) {
     lock.close();
-    if ((err as { errcode?: number }).errcode === 5) throw new AlreadyRunningError("Another process owns the Terret data folder.");
+    if ((err as { errcode?: number }).errcode === 5) throw new AlreadyRunningError(file === "terret-server.lock"
+      ? "Another process owns the Terret data folder." : "Another backup operation is in progress. Try again.");
     throw err;
-  }
-}
-
-export function teamFiles(dir: string): string[] {
-  const teams = join(dir, "teams");
-  return existsSync(teams) ? readdirSync(teams, { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith(".sqlite")).map(entry => join("teams", entry.name)) : [];
-}
-
-export function inspectDatabase(file: string, readOnly = false) {
-  return inspect(file, readOnly, basename(file) === mainFile);
-}
-
-function inspect(file: string, readOnly: boolean, checkHistory: boolean) {
-  if (!existsSync(file)) return { ids: [] as number[], version: "unknown" };
-  // SQLite may need to replay a hot journal left by a crashed writer.
-  const db = new DatabaseSync(file, { readOnly });
-  try {
-    const has = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?");
-    const hasMigrations = has.get("_migrations");
-    if (hasMigrations && checkHistory) checkInitialMigration(db);
-    const ids = hasMigrations ? db.prepare("SELECT id FROM _migrations").all().map(row => Number(row.id)) : [];
-    const value = has.get("kv") && db.prepare("SELECT value FROM kv WHERE key = ?").get(versionKey)?.value;
-    const version: unknown = typeof value === "string" ? JSON.parse(value) : undefined;
-    return { ids, version: typeof version === "string" ? version : "unknown" };
-  } finally {
-    db.close();
   }
 }
 
 // Fixed-width UTC times sort across versions. Only completed Terret backups are selectable.
 const backupName = /^([\w.+-]+)-(\d+)-(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z)$/;
-export function listBackups(dir: string) {
+function backupInfo(name: string) {
+  if (name.startsWith("damaged-")) return;
+  const match = backupName.exec(name);
+  if (!match) return;
+  const time = match[3]!.replace(/T(\d\d)-(\d\d)-/, "T$1:$2:");
+  const date = new Date(time);
+  const schema = Number(match[2]);
+  if (Number.isSafeInteger(schema) && Number.isFinite(+date) && date.toISOString() === time)
+    return { name, version: match[1]!, schema, time };
+}
+
+function backupRoot(dir: string) {
   const root = join(dir, "backups");
+  const stat = lstatSync(root, { throwIfNoEntry: false });
+  if (stat && !stat.isDirectory()) throw new Error("The backups folder must be a local directory.");
+  return root;
+}
+
+export function listBackups(dir: string) {
+  const root = backupRoot(dir);
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true }).flatMap(entry => {
-    const match = entry.isDirectory() && backupName.exec(entry.name);
-    if (!match) return [];
-    const time = match[3]!.replace(/T(\d\d)-(\d\d)-/, "T$1:$2:");
-    const date = new Date(time);
-    const schema = Number(match[2]);
-    if (!Number.isSafeInteger(schema) || !Number.isFinite(+date) || date.toISOString() !== time) return [];
-    return [{ name: entry.name, version: match[1]!, schema, time }];
+    const info = entry.isDirectory() && backupInfo(entry.name);
+    return info ? [info] : [];
   }).sort((a, b) => b.time.localeCompare(a.time));
 }
 
-export function validateBackup(dir: string, name: string): void {
-  readBackup(dir, name);
+function protectedNames(dir: string) {
+  const saved = new Set<string>();
+  for (const file of [upgradeMarker, restoreMarker]) {
+    const marker = join(dir, file);
+    if (existsSync(marker)) saved.add(readFileSync(marker, "utf8").trim());
+  }
+  return saved;
+}
+
+export function backupChoices(dir: string) {
+  const protectedBackups = protectedNames(dir);
+  return listBackups(dir).map(choice => {
+    let problem: string | undefined;
+    try { readBackup(dir, choice); }
+    catch (err) { problem = err instanceof Error ? err.message : "This backup cannot be read."; }
+    return { ...choice, protected: protectedBackups.has(choice.name), problem };
+  });
+}
+
+function requireBackup(dir: string, name: string) {
+  const choice = listBackups(dir).find(item => item.name === name);
+  if (!choice) throw new Error("Choose a completed backup from this data folder.");
+  return choice;
+}
+
+export function deletableBackup(dir: string, name: string) {
+  const choice = requireBackup(dir, name);
+  if (protectedNames(dir).has(choice.name)) throw new Error("This backup is needed for recovery.");
+  return choice;
+}
+
+export function deleteBackup(dir: string, name: string) {
+  const lock = lockBackups(dir);
+  try {
+    const choice = deletableBackup(dir, name);
+    rmSync(join(dir, "backups", choice.name), { recursive: true });
+  } finally { lock.close(); }
+}
+
+export function validateBackup(dir: string, name: string) {
+  const choice = requireBackup(dir, name);
+  readBackup(dir, choice);
+  return choice;
 }
 
 const inventoryFile = "inventory.json";
@@ -101,10 +136,8 @@ function backupInventory(root: string) {
   return entries;
 }
 
-function readBackup(dir: string, name: string) {
-  const choice = listBackups(dir).find(item => item.name === name);
-  if (!choice) throw new Error("Choose a completed backup from this data folder.");
-  const source = join(dir, "backups", name);
+function readBackup(dir: string, choice: NonNullable<ReturnType<typeof backupInfo>>) {
+  const source = join(dir, "backups", choice.name);
   const entries = backupInventory(source);
   let captured: unknown;
   try {
@@ -114,18 +147,9 @@ function readBackup(dir: string, name: string) {
   }
   if (!isDeepStrictEqual(captured, entries)) throw new Error("The backup files or sizes do not match its inventory.");
 
-  const main = inspectDatabase(join(source, mainFile), true);
-  const expected = migrations.filter(migration => migration.id <= choice.schema).map(migration => migration.id);
-  if (Math.max(0, ...main.ids) !== choice.schema || main.ids.length !== expected.length ||
-      expected.some(id => !main.ids.includes(id))) {
+  const main = checkDataFolder(source, true);
+  if (main.schema !== choice.schema)
     throw new Error("The backup database is missing or its migrations do not match the backup’s schema.");
-  }
-  for (const { path, bytes } of entries) {
-    if (bytes === null || !/^teams\/[^/]+\.sqlite$/.test(path)) continue;
-    const unknown = inspectDatabase(join(source, path), true).ids
-      .find(id => !teamMigrations.some(migration => migration.id === id));
-    if (unknown !== undefined) throw new Error(`${path} contains unknown migration ${unknown}.`);
-  }
   return { source, entries };
 }
 
@@ -135,7 +159,7 @@ function backupAttachments(source: string, destination: string) {
 }
 
 async function writeBackup(dir: string, name: string, copy: (partial: string) => Promise<void>) {
-  const root = join(dir, "backups");
+  const root = backupRoot(dir);
   mkdirSync(root, { recursive: true });
   const partial = join(root, name + ".partial");
   mkdirSync(partial);
@@ -151,11 +175,13 @@ async function writeBackup(dir: string, name: string, copy: (partial: string) =>
 
 export async function createBackup(dir: string, readOnly = false): Promise<string> {
   // A safety backup must also work when the current store cannot be opened by this build.
-  const { version, ids } = inspect(join(dir, mainFile), readOnly, false);
-  const root = join(dir, "backups");
+  const { version, ids } = inspectDatabase(join(dir, mainFile), readOnly, false);
+  const root = backupRoot(dir);
   const prefix = version.replace(/[^\w.+-]/g, "_") + "-" + Math.max(0, ...ids) + "-";
   let name: string;
-  let time = Date.now();
+  // Keep the new safety snapshot newest even after a clock adjustment.
+  const latest = listBackups(dir)[0];
+  let time = latest ? Math.max(Date.now(), Date.parse(latest.time) + 1) : Date.now();
   do { name = prefix + new Date(time++).toISOString().replaceAll(":", "-"); }
   while (existsSync(join(root, name)) || existsSync(join(root, name + ".partial")));
   return writeBackup(dir, name, async partial => {
@@ -173,17 +199,17 @@ export async function createBackup(dir: string, readOnly = false): Promise<strin
 
 /** Startup holds the folder lock, so a partial here can only belong to an interrupted copy. */
 export function pruneBackups(dir: string): void {
-  const root = join(dir, "backups");
+  const root = backupRoot(dir);
   if (!existsSync(root)) return;
+  const saved = protectedNames(dir);
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || !entry.name.endsWith(".partial")) continue;
     const name = entry.name.slice(0, -".partial".length);
-    if (backupName.test(name) || /^damaged-[\da-f-]{36}$/.test(name)) rmSync(join(root, entry.name), { recursive: true });
+    if (backupInfo(name) || /^damaged-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(name))
+      rmSync(join(root, entry.name), { recursive: true });
   }
-  const versions = new Set<string>();
-  for (const [index, item] of listBackups(dir).entries()) {
-    if (index >= 5 && versions.has(item.version)) rmSync(join(root, item.name), { recursive: true });
-    versions.add(item.version);
+  for (const { name } of listBackups(dir).slice(3)) {
+    if (!saved.has(name)) rmSync(join(root, name), { recursive: true });
   }
 }
 
@@ -210,8 +236,10 @@ async function safetyBackup(dir: string) {
 
 export async function restoreBackup(dir: string, name: string): Promise<void> {
   const lock = lockDataFolder(dir);
+  let snapshots: DatabaseSync | undefined;
   try {
-    const { source, entries } = readBackup(dir, name);
+    snapshots = lockBackups(dir);
+    const { source, entries } = readBackup(dir, requireBackup(dir, name));
     const marker = join(dir, restoreMarker);
     // A previous interrupted restore already saved the complete pre-restore state.
     if (!existsSync(marker)) {
@@ -233,7 +261,9 @@ export async function restoreBackup(dir: string, name: string): Promise<void> {
     rmSync(join(dir, upgradeMarker), { force: true });
     writeFileSync(join(dir, "restore-generation"), randomUUID());
     rmSync(marker);
+    pruneBackups(dir);
   } finally {
+    snapshots?.close();
     lock.close();
   }
 }

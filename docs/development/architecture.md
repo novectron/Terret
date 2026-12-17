@@ -42,6 +42,10 @@ In the renderer, `state/workspace.ts` assembles actions for catalogs, navigation
 
 `packages/store` uses Node SQLite for `state.sqlite3`. Session metadata, transcript items, drafts and queue records survive a renderer reload. Native conversation identifiers link back to the CLI. Server restart recovery handles interrupted turns separately from reconnecting a window. The last-window policy determines whether the server stays available for scheduled work.
 
+At startup and before restore, `packages/store` checks the ordered migration IDs and names, the schema produced by that history and the persisted formats of the main and team databases. `lastOpenedVersion` identifies the writer. An absent or unknown writer still requires compatibility checks. Keep both migration histories append-only. Represent incompatible JSON changes with a migration or an explicit format change. SQLite `user_version` zero denotes the original format in each database.
+
+The server owns the data folder lock for its lifetime. Upgrade, restore and desktop deletion share a shorter backup lock. Restore validates the selected snapshot before stopping the server and repeats validation under the locks. Recovery markers protect the original upgrade and safety copies until recovery completes. Normal cleanup retains the three newest completed backups.
+
 `packages/git` handles worktrees, diffs, commits, remote synchronization and GitHub pull requests. `apps/server/src/git-routes.ts` checks whether a session can change the checkout before calling the Git package. `packages/platform` provides OS helpers. The terminal worker hosts `node-pty` shells and the renderer displays them with xterm.js. If the worker cannot start, opening the terminal fails and the user can retry.
 
 On Windows, the detached CLI lifetime worker (`cli-worker.mjs`) tracks the agent processes the server launches. If the server exits, the IPC connection closes and the worker stops the remaining CLI process trees. Terminal workers stay separate so shells can survive a server restart.

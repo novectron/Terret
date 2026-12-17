@@ -18,4 +18,4 @@ Terret checks the installer against the release's SHA-512 digest. Builds are uns
 
 **Upgrade.** Run the new installer in the same installation folder. If setup finds Terret running, choose **Quit Terret** in the tray and click **Retry**. Setup replaces `app\` and keeps `data\`.
 
-**Rollback.** Run the older installer. If it refuses the database, check the version shown and choose **Restore backup…** to select a pre-upgrade backup. [Check what gets restored](data.md#restore) first.
+**Rollback.** Run the older installer. Terret checks the saved data before opening it. If the formats are incompatible, check the version shown and choose **Restore backup…** to select a pre-upgrade backup. [Check what gets restored](data.md#restore) first.
