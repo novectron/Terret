@@ -32,6 +32,7 @@ import { applySessionEvent, CHATS_PROJECT_ID, ErrorCode, ModelOption, PROTOCOL_V
 import { assistant, result } from "../../../packages/harness-claude/test/fake-query.ts";
 import { normalizeClaudePermission } from "../../../packages/harness-claude/src/modes.ts";
 import { turn } from "../../../packages/harness-codex/test/fake-codex.ts";
+import * as codexResolver from "../../../packages/harness-codex/src/resolve.ts";
 import { draft, joinMember, setup as harnessFixture } from "./fabric-fixture.ts";
 import { FakeHarness, type FakeSession } from "./fake-harness.ts";
 import { stopTestServer } from "./terminal-cleanup.ts";
@@ -1222,9 +1223,16 @@ it.each(["claude", "codex"] as const)("preserves the %s package-manager updater"
   const file = join(cwd, id === "claude" ? "winget.exe" : "npm.cmd");
   writeFileSync(file, "");
   expect(trustedFile(file)).toBe(true);
-  const probe = { ...await adapter.probe(), path: join(cwd, "WinGet", "claude.exe") };
+  if (id === "codex") {
+    const resolve = vi.spyOn(codexResolver, "resolveCodex").mockReturnValue({ file: process.execPath,
+      env: { CODEX_MANAGED_BY_NPM: "1", CODEX_MANAGED_PACKAGE_ROOT: join(cwd, "node_modules", "@openai", "codex") } });
+    onTestFinished(() => { resolve.mockRestore(); });
+    vi.mocked(codex.probe).mockRestore();
+    codex.configureCli({ extraArgs: ["-e", "console.log('codex-cli 0.172.0')", "--"] });
+  }
+  const probe = id === "claude" ? { ...await claude.probe(), path: join(cwd, "WinGet", "claude.exe") } : await codex.probe();
   const setup = await adapter.setup(probe, async name => ({ git: process.execPath, node: process.execPath, winget: file, npm: file })[name]);
-  const args = id === "claude" ? ["upgrade", "Anthropic.ClaudeCode"] : ["install", "-g", "@openai/codex"];
+  const args = id === "claude" ? ["upgrade", "Anthropic.ClaudeCode"] : ["install", "-g", "@openai/codex", "--prefix", cwd];
   expect(setup.command).toEqual([file, ...args]);
   const executable = vi.spyOn(adapter, "cliExecutable").mockReturnValue(process.execPath);
   await expect(sessionOpsCli.terminalCommand(sessions, { key: "update:" + id, cwd, command: setup.command, cols: 80, rows: 24 })).resolves.toEqual([file, ...args]);

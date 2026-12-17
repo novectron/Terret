@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,29 @@ function collect(session: HarnessSession) {
 afterEach(async () => {
   await harness.dispose();
   rmSync(cwd, { recursive: true, force: true });
+});
+
+test("inspects the CLI without starting the server or loading models", async () => {
+  setup("old");
+  harness.configureCli({ executable: process.execPath, extraArgs: ["-e",
+    "if (process.argv[1] === '--version') console.log('opencode v2.4.3')", "--"] });
+  const update = await harness.updates.probe(async () => undefined);
+  expect(update).toMatchObject({ version: "2.4.3", action: { command: ["opencode", "upgrade"], executablePolicy: "configured-cli" } });
+  expect(update?.source).toBeUndefined();
+  expect(requests).toThrow(/ENOENT/);
+});
+
+test("resolves the npm shim only when its native OpenCode binary exists", () => {
+  setup("old");
+  const shim = join(cwd, "opencode.cmd");
+  writeFileSync(shim, "");
+  harness.configureCli({ executable: shim });
+  expect(harness.cliExecutable()).toBeUndefined();
+  const bin = join(cwd, "node_modules", "@opencode", "cli", "bin");
+  mkdirSync(bin, { recursive: true });
+  const file = join(bin, "opencode.exe");
+  writeFileSync(file, "");
+  expect(harness.cliExecutable()).toBe(file);
 });
 
 test("reports the incompatible server version without a second launch", async () => {

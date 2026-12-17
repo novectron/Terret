@@ -1,4 +1,5 @@
 import type { DelegationChoice, DelegationPolicy } from "./delegation.ts";
+import type { SetupTool, UpdateProvider } from "./updates.ts";
 import type {
   EffectiveWorkspace,
   ModelOption,
@@ -200,7 +201,7 @@ export type ConfigWatchRule = {
 type HarnessCapabilities = HarnessInfo["capabilities"];
 
 export type CapabilityFlags = Omit<HarnessCapabilities, "presentation" | "instructionFiles" | "editAgentFiles" | "presets" |
-  "resumeInTerminal" | "extensions" | "recap" | "sideQuestion" | "plainTextExport"> & {
+  "resumeInTerminal" | "extensions" | "recap" | "sideQuestion" | "plainTextExport" | "updates"> & {
   presentation?: Omit<NonNullable<HarnessCapabilities["presentation"]>, "defaultPermission" | "planPermission" | "teamPermissions">;
 } & Required<Pick<HarnessCapabilities,
   "steer" | "fork" | "rewindConversation" | "rewindFiles" | "compact" | "planMode"
@@ -376,8 +377,9 @@ export interface Harness {
   terminalLogin?(): { command: string[]; env: Record<string, string> } | undefined;
   readonly terminalCommands: HarnessInfo["terminalCommands"];
   readonly installInstructionsUrl?: string;
+  readonly updates?: UpdateProvider;
   checkForUpdates?(probe: HarnessProbe, signal: AbortSignal): Promise<ReleaseCheck>;
-  setup?(probe: HarnessProbe, tool: (name: string) => Promise<string | undefined>): Promise<NonNullable<HarnessProbe["setup"]>> | NonNullable<HarnessProbe["setup"]>;
+  setup?(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> | NonNullable<HarnessProbe["setup"]>;
   readonly nativeSettings?: Readonly<Record<string, NativeSettingDescriptor>>;
   /** Drops cached config (models, skills, MCP) after it changed on disk. */
   invalidate?(cwd?: string): void;

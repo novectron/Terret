@@ -15,11 +15,11 @@ export class UnsupportedVersion extends Error {
   }
 }
 
-export async function cliVersion(executable: string) {
-  const { stdout } = await promisify(execFile)(executable, ["--version"], {
+export async function cliVersion(executable: string, args: string[] = []) {
+  const { stdout } = await promisify(execFile)(executable, [...args, "--version"], {
     windowsHide: true, timeout: 5000, cwd: homedir(),
   });
-  return stdout.trim().replace(/^opencode v/, "");
+  return stdout.trim().replace(/^opencode v?/, "") || null;
 }
 
 function port() {

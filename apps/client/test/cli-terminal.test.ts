@@ -38,7 +38,7 @@ it.each(["claude", "codex"] as const)("shows a quiet version note and opens the 
   useConnection.setState({ client, settings: { ...defaultSettings(), agents: {
     [id]: { executable: "C:/My CLI/agent.exe", extraArgs: '--profile "account one"' },
   } } });
-  const checked = { ...probe, setup: await adapters[id].setup(probe, tool) };
+  const checked = { ...probe, setup: { command: [...info(id).terminalCommands.interactive, "update"], executablePolicy: "configured-cli" as const } };
   const markup = renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: checked }));
   expect(markup).toContain("Requires version 2.0.0 or later.");
   expect(renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: checked, mode: "settings" })))

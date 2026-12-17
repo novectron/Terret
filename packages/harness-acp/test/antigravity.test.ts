@@ -3,10 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished, vi } from "vitest";
-import type { HarnessEvent, SessionConfig } from "@terret/harness-api";
-import { AntigravityHarness } from "../src/index.ts";
+import { describeHarness, type HarnessEvent, type SessionConfig } from "@terret/harness-api";
+import { AntigravityHarness, createAcpHarness } from "../src/index.ts";
 import { antigravityTool, editChange, unfinished } from "../src/antigravity/tools.ts";
 import { Turn } from "../src/events.ts";
+
+const inspect = vi.hoisted(() => vi.fn());
+vi.mock("node:child_process", async original => ({ ...await original<typeof import("node:child_process")>(),
+  execFile: Object.assign(vi.fn(), { [Symbol.for("nodejs.util.promisify.custom")]: inspect }) }));
 
 function fixture(scenario = "append") {
   const cwd = mkdtempSync(join(tmpdir(), "terret-agy-unit-"));
@@ -29,20 +33,28 @@ function fixture(scenario = "append") {
   return { agent, config: { cwd, mode: "default", instructions: "Native guidance" }, calls };
 }
 
+it("reads the installed version without connecting to ACP or assuming custom agent support", async () => {
+  const { agent, calls } = fixture();
+  expect(describeHarness(agent).capabilities.updates).toBe(true);
+  inspect.mockResolvedValueOnce({ stdout: "1.5.32\n", stderr: "" });
+  const update = await agent.updates.probe(async () => undefined);
+  expect(update).toMatchObject({ path: process.execPath, version: "1.5.32" });
+  expect(inspect).toHaveBeenCalledWith(process.execPath, ["--version"], expect.anything());
+  expect(calls).toThrow(/ENOENT/);
+  const custom = createAcpHarness("acp-demo", { command: "demo", args: [], env: {}, enabled: true, displayName: "Demo" });
+  onTestFinished(() => custom.dispose());
+  expect(describeHarness(custom).capabilities.updates).toBe(false);
+});
+
 it("distinguishes a missing binary, old release, sign-in and entitlement", async () => {
   const agent = new AntigravityHarness();
   expect(agent.terminalCommands.login).toEqual(["agy", "acp", "--login"]);
   agent.configureCli({ executable: join(tmpdir(), "missing-agy.exe") });
+  expect(await agent.updates.probe(async () => undefined)).toBeUndefined();
   expect(await agent.probe()).toMatchObject({ installed: false, ready: false });
   agent.configureCli({ executable: process.execPath });
-  const child = await import("node:child_process");
-  const run = vi.spyOn(child.default, "execFile");
-  run.mockImplementationOnce(((_file: string, _args: string[], _options: unknown, callback: Function) => {
-    callback(null, "1.5.0", "");
-  }) as typeof child.execFile);
-  try {
-    expect(await agent.probe()).toMatchObject({ ready: false, error: expect.stringContaining("1.5.1") });
-  } finally { run.mockRestore(); }
+  inspect.mockResolvedValueOnce({ stdout: "1.5.0", stderr: "" });
+  expect(await agent.probe()).toMatchObject({ ready: false, version: "1.5.0", error: expect.stringContaining("1.5.1") });
   const status = fixture("status");
   expect(await status.agent.probe()).toMatchObject({ ready: false, auth: { state: "signed-out" } });
   expect(status.calls().map(c => c.method)).toEqual(["initialize", "auth/status"]);
