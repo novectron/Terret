@@ -19,6 +19,12 @@ it("rediscovers a crashed server and preserves the split and process IDs in the 
     close() { this.onclose?.(); }
     send(request: string) {
       const { id, method, params } = JSON.parse(request);
+      if (method === "updates.list") {
+        const result = [{ kind: "harness", id: "demo", policy: "notify", installed: true,
+          current: "1.0." + sockets.length, status: "unknown" }];
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ jsonrpc: "2.0", id, result }) }));
+        return;
+      }
       if (method === "draft.list") {
         queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ jsonrpc: "2.0", id, result: [] }) }));
         return;
@@ -49,6 +55,7 @@ it("rediscovers a crashed server and preserves the split and process IDs in the 
     expect(useConnection.getState().state).toBe("starting");
     await Promise.all([initial, connect()]);
     expect(useConnection.getState().state).toBe("open");
+    expect(useConnection.getState().updates).toMatchObject([{ current: "1.0.1" }]);
     const split = addShell(firstTerminal("session:a"), true);
     split.tabs = split.tabs.map(t => ({ ...t, terminalId: crypto.randomUUID() }));
     useTerminalLayouts.getState().update("session:a", () => split);
@@ -63,6 +70,7 @@ it("rediscovers a crashed server and preserves the split and process IDs in the 
     await recovery;
     expect(useConnection.getState()).toMatchObject({ state: "open", error: undefined, server: { startedAt: "2" } });
     expect(vi.getTimerCount()).toBe(0);
+    expect(useConnection.getState().updates).toMatchObject([{ current: "1.0.2" }]);
     expect(sockets.map(s => s.url)).toEqual(["ws://first", "ws://second"]);
     expect(hellos.map(h => [h.token, h.client.terretPid])).toEqual([["first", 123], ["second", 123]]);
     expect(useTerminalLayouts.getState().layouts["session:a"]).toEqual(split);

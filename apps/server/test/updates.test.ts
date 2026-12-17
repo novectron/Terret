@@ -6,6 +6,8 @@ import { TerretClient } from "@terret/client-sdk";
 import { lookupRelease, type UpdateInstallation } from "@terret/harness-api";
 import { UpdateSnapshot } from "@terret/protocol";
 import { TerretServer } from "../src/server.ts";
+import { terminalCommand } from "../src/cli-terminal.ts";
+import { Router } from "../src/router.ts";
 import { UpdateCenter } from "../src/updates/center.ts";
 import { FakeHarness } from "./fake-harness.ts";
 
@@ -26,12 +28,11 @@ function pendingRelease() {
 
 function fixture(scheduleUpdates = false) {
   const dataDir = mkdtempSync(join(tmpdir(), "terret-updates-"));
-  const install: UpdateInstallation = { path: "C:/tools/agent.exe", version: "1.0.0", route: "npm",
+  const install: UpdateInstallation = { path: process.execPath, version: "1.0.0", route: "npm",
     source: { kind: "npm", package: "agent", tag: "latest", executable: "npm" },
     action: { command: ["agent", "upgrade"], executablePolicy: "configured-cli" } };
   const probe = vi.fn(async (): Promise<UpdateInstallation | undefined> => install);
-  const harness = Object.assign(new FakeHarness(), { updates: { probe }, testedVersions: { minimum: "1.0.0", latest: "1.1.0" },
-    setup: () => ({ command: ["agent", "upgrade"] }) });
+  const harness = Object.assign(new FakeHarness(), { updates: { probe }, testedVersion: "1.1.0" });
   const server = new TerretServer({ dataDir, ephemeral: true, scheduleUpdates, harnesses: [harness, new FakeHarness("other")] });
   const clients: TerretClient[] = [];
   async function connect() {
@@ -67,7 +68,7 @@ it("shares checks across clients and exposes only the public snapshot on reconne
   expect(await second).toEqual(rows);
   expect(rows).toEqual([{ id: harness.id, kind: "harness", policy: "notify", current: "1.0.0", installed: true,
     testedVersion: "1.1.0", comparison: "older", route: "npm", action: { kind: "open-cli" },
-    status: "available", latest: "1.2.0", checkedAt: expect.any(Number) }]);
+    status: "available", latestBeyondTested: true, latest: "1.2.0", checkedAt: expect.any(Number) }]);
   expect(changed).toHaveBeenLastCalledWith(rows);
   for (const [snapshot] of changed.mock.calls) UpdateSnapshot.parse(snapshot);
   expect(await (await connect()).request("updates.list")).toEqual(rows);
@@ -78,25 +79,18 @@ it("shares checks across clients and exposes only the public snapshot on reconne
   await expect(a.request("updates.check", { target: "" })).rejects.toThrow(/Invalid params/);
 });
 
-it("shares the legacy cache, refreshes manually and invalidates by route, channel and version", async () => {
+it.each([
+  ["1.1.0-rc.1", "older"], ["v1.1.0+local", "equal"], ["1.2.0", "newer"], ["unknown", undefined], [null, undefined],
+])("compares installed %s with the tested release only when possible", async (version, comparison) => {
   const { server, connect, install } = fixture();
+  install.version = version;
   await server.start();
   const client = await connect();
-  const check = () => client.request("harness.checkForUpdates", { harness: "fake" });
-  lookup.mockResolvedValue("1.2.0");
-  await check();
-  expect(await check()).toEqual({ status: "available", version: "1.2.0" });
-  expect(lookup).toHaveBeenCalledOnce();
-  await client.request("updates.check", { target: "fake" });
-  expect(lookup).toHaveBeenCalledTimes(2);
-  install.source = { kind: "npm", package: "agent", tag: "stable", executable: "npm" };
-  await check();
-  install.version = "1.4.0";
-  expect(await check()).toEqual({ status: "current" });
-  install.route = "self";
-  await check();
-  expect(lookup).toHaveBeenCalledTimes(5);
-  expect(await client.request("updates.list")).toMatchObject([{ comparison: "newer", status: "current", latest: "1.2.0" }]);
+  lookup.mockResolvedValue("1.1.0");
+  const [row] = await client.request("updates.check", { target: "fake" });
+  expect(row?.comparison).toBe(comparison);
+  expect(row?.latestBeyondTested).toBeUndefined();
+  expect(row?.status).toBe(!comparison ? "unknown" : comparison === "older" ? "available" : "current");
 });
 
 it("skips disabled startup and periodic work, permits a manual refresh and stops the timer", async () => {
@@ -108,8 +102,10 @@ it("skips disabled startup and periodic work, permits a manual refresh and stops
   const interval = 6 * 3600_000;
   const check = () => server.router.dispatch("updates.check", {}, { clientId: "test" });
   await vi.advanceTimersByTimeAsync(interval);
-  await server.router.dispatch("harness.checkForUpdates", { harness: "fake" }, { clientId: "test" });
   expect(probe).not.toHaveBeenCalled();
+  expect(await server.router.dispatch("updates.list", { inspect: true }, { clientId: "test" }))
+    .toMatchObject([{ policy: "off", action: { kind: "open-cli" } }]);
+  expect(lookup).not.toHaveBeenCalled();
   expect(await check()).toMatchObject([{ policy: "off", status: "available" }]);
   server.settings.update({ updates: { harnesses: { fake: "notify" } } });
   await vi.advanceTimersByTimeAsync(interval - 1);
@@ -118,7 +114,7 @@ it("skips disabled startup and periodic work, permits a manual refresh and stops
   expect(lookup).toHaveBeenCalledTimes(3);
   await server.stop();
   await vi.advanceTimersByTimeAsync(interval);
-  expect(probe).toHaveBeenCalledTimes(3);
+  expect(probe).toHaveBeenCalledTimes(4);
 });
 
 it("cancels outdated responses when the user changes policy or replaces the CLI", async () => {
@@ -147,7 +143,9 @@ it("refreshes the local version on terminal exit without losing a partial update
   const center = new UpdateCenter(server.sessions, changed);
   center.configure(server.settings.get());
   lookup.mockResolvedValue("1.3.0");
-  await center.release("fake");
+  const router = new Router();
+  center.register(router);
+  await router.dispatch("updates.check", {}, { clientId: "test" });
   install.version = "1.2.0";
   await center.refreshLocal("fake");
   expect(changed.mock.lastCall![0][0]).toMatchObject({ current: "1.2.0", latest: "1.3.0", status: "available" });
@@ -180,11 +178,12 @@ it("distinguishes missing installations, unknown sources, failed lookups and man
   expect(lookup).toHaveBeenCalledOnce();
 });
 
-it("previews working sessions and team members without launching a command or lifting the busy refusal", async () => {
+it("requires confirmation of newly affected work and rejects stale commands without stopping sessions", async () => {
   const { server, connect, install, dataDir } = fixture();
   await server.start();
   const client = await connect();
   const create = (harness: string) => client.request("session.create", { harness, draft: {}, input: [{ type: "text", text: "hang" }] });
+  await client.request("settings.set", { agents: { fake: { extraArgs: "--profile demo" } } });
   const solo = await create("fake"), member = await create("fake");
   await create("other");
   const teams = server.sessions.repos.teams;
@@ -196,11 +195,21 @@ it("previews working sessions and team members without launching a command or li
     team: { id: "team", name: "Crew", displayName: "Scout" } }]);
   expect(before.path).toBe(install.path);
   expect(before).not.toHaveProperty("command");
+  const launch = { purpose: "update" as const, owner: { harness: "fake" }, path: before.path, version: before.version,
+    selection: before.selection, confirmed: before.work.map(item => ({ sessionId: item.sessionId, teamId: item.team?.id })) };
+  const center = new UpdateCenter(server.sessions, () => {});
+  center.configure(server.settings.get());
+  const request = { key: "update:fake", cols: 80, rows: 24, cwd: dataDir, launch };
+  await expect(terminalCommand(server.sessions, { ...request, launch: { ...launch, confirmed: [] } }, center))
+    .rejects.toMatchObject({ data: before });
+  expect(await terminalCommand(server.sessions, request, center)).toEqual([process.execPath, "--profile", "demo", "upgrade"]);
+  const late = await create("fake");
+  await expect(terminalCommand(server.sessions, request, center)).rejects.toMatchObject({
+    data: { work: expect.arrayContaining([expect.objectContaining({ sessionId: late.id })]) },
+  });
   install.action = { command: ["different", "upgrade"] };
-  expect((await preview()).selection).not.toBe(before.selection);
+  await expect(terminalCommand(server.sessions, request, center)).rejects.toThrow(/changed/);
   expect(lookup).not.toHaveBeenCalled();
-  await expect(client.request("terminal.open", { key: "update:fake", cols: 80, rows: 24, cwd: dataDir,
-    launch: { purpose: "update", owner: { harness: "fake" }, path: null, version: "1.0" } })).rejects.toThrow(/finish its work/);
   expect(server.terminals.active()).toEqual([]);
-  expect((await preview()).work).toHaveLength(2);
+  expect((await preview()).work).toHaveLength(3);
 });

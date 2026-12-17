@@ -208,16 +208,13 @@ export class TerretServer {
       dataDir: opts.dataDir, workerScript: opts.terminalWorkerScript,
       prepareResume: (ref, cwd) => sessionOpsCli.prepareCliResume(this.sessions, ref.owner.sessionId, ref.nativeId, cwd, ref.policyVersion),
       restoreResume: ref => sessionOpsCli.restoreCliResume(this.sessions, ref.owner.sessionId, ref.nativeId),
-      onExit: async (launch, exitCode) => {
+      onExit: async launch => {
         if (launch?.purpose === "update" && !this.stopping) {
           const id = launch.owner.harness;
-          sessionOpsRegistry.invalidateHarness(this.sessions, id);
+          sessionOpsRegistry.invalidateHarness(this.sessions, id, true);
           this.sessions.harnesses.get(id)?.invalidateProbe?.();
-          const after = await (this.sessions.harnesses.get(id)?.updates ? this.updates.refreshLocal(id) :
-            sessionOpsRegistry.probeHarness(this.sessions, id, true)).catch(() => undefined);
-          this.sessions.probes.updates.set(id, exitCode !== 0 ? "failed" :
-            !after?.version || after.path !== launch.path ? "unconfirmed" : after.version === launch.version ? "unchanged" : "updated");
-          this.broadcast("harness.changed", { harness: id, cliChanged: true });
+          if (this.sessions.harnesses.get(id)?.updates) await this.updates.refreshLocal(id);
+          this.broadcast("harness.changed", { harness: id });
         }
         if (launch?.purpose === "maintenance") this.refreshCli(launch.owner.harness);
         if (launch?.purpose === "conversation") await sessionOpsCli.catchUpAfterCli(this.sessions, launch.owner.sessionId, launch.nativeId, () => !!this.stopping);
@@ -271,14 +268,14 @@ export class TerretServer {
     registerNativeSettings(this.router, this.sessions);
     registerExtensions(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
     registerConfiguration(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
-    registerHarnessRoutes(this.router, this.sessions, this.updates, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
+    registerHarnessRoutes(this.router, this.sessions, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
     sessionOpsProjects.registerProjectRoutes(this.router, this.sessions);
     registerScriptRoutes(this.router, this.sessions);
     sessionOpsTranscript.registerTranscriptRoutes(this.router, this.sessions);
     registerHistoryRoutes(this.router, this.sessions);
     registerCheckpointRoutes(this.router, this.sessions);
     registerGitRoutes(this.router, this.sessions);
-    registerTerminalRoutes(this.router, this.sessions, this.terminals);
+    registerTerminalRoutes(this.router, this.sessions, this.terminals, this.updates);
     this.registerSessionMethods();
   }
 

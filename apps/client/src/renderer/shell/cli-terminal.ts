@@ -1,4 +1,4 @@
-import type { ParamsOf, CliSettings, HarnessInfo, HarnessProbe, SessionSummary, Settings } from "@terret/protocol";
+import type { ParamsOf, UpdatePreflight, CliSettings, HarnessInfo, HarnessProbe, SessionSummary, Settings } from "@terret/protocol";
 import { checkedArgs, commandArgs } from "./cli-command.ts";
 import { useConnection } from "../state/connection.ts";
 import { trustFolder } from "../state/folder-trust.ts";
@@ -16,12 +16,6 @@ export function cliCommand(argv: string[], path?: string | null, id = argv[0] ??
   return commandArgs(argv, cliSettings(useConnection.getState().settings, id), path);
 }
 
-export function maintenanceCommand(harness: HarnessInfo, probe: HarnessProbe, cli = cliSettings(useConnection.getState().settings, harness.id)) {
-  const argv = probe.setup?.command;
-  if (!argv?.length) return;
-  return probe.setup?.executablePolicy === "configured-cli" ? checkedArgs(argv, cli, probe.path) : argv;
-}
-
 /** Only an explicit action starts the process. The panel attaches to its result. */
 export async function openInCli(action: { key: string; cwd: string; command?: string[]; title: string; note?: string; launch: Exclude<NonNullable<ParamsOf<"terminal.open">["launch"]>, { purpose: "script" }> }) {
   const client = useConnection.getState().client;
@@ -35,13 +29,18 @@ export async function openInCli(action: { key: string; cwd: string; command?: st
   useUi.getState().openTerminal(scope, { key, title, cwd, note, terminalId, launchId, attachOnly: true });
 }
 
-export function openMaintenance(harness: HarnessInfo, probe: HarnessProbe, cwd: string, cli?: CliSettings, sessionId?: string) {
-  const command = maintenanceCommand(harness, probe, cli);
-  if (!command) return;
-  const owner = { harness: harness.id, sessionId };
-  if (probe.installed) return openInCli({ key: "update:" + harness.id, cwd, title: "Update " + harness.displayName,
-    launch: { purpose: "update", owner, path: probe.path, version: probe.version } });
-  return openInCli({ key: "install:" + harness.id, cwd, title: "Install " + harness.displayName, command, launch: { purpose: "maintenance", owner } });
+export function openMaintenance(harness: HarnessInfo, probe: HarnessProbe, cwd: string, sessionId?: string) {
+  const command = probe.setup?.command;
+  if (probe.installed || !command?.length) return;
+  return openInCli({ key: "install:" + harness.id, cwd, title: "Install " + harness.displayName, command,
+    launch: { purpose: "maintenance", owner: { harness: harness.id, sessionId } } });
+}
+
+export function openCliUpdate(harness: HarnessInfo, preview: UpdatePreflight, cwd: string) {
+  const { path, version, selection, work } = preview;
+  return openInCli({ key: "update:" + harness.id, cwd, title: "Update " + harness.displayName,
+    launch: { purpose: "update", owner: { harness: harness.id }, path, version, selection,
+      confirmed: work.map(({ sessionId, team }) => ({ sessionId, teamId: team?.id })) } });
 }
 
 function openNative(params: ParamsOf<"cli.openNative">) {

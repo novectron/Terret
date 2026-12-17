@@ -2,7 +2,7 @@ import { isTeamMember } from "./session-membership.ts";
 import { ReleaseChecks } from "./release-checks.ts";
 import { recordStop } from "./session-entry.ts";
 import { isDeepStrictEqual } from "node:util";
-import { describeHarness, compareRelease, type Harness } from "@terret/harness-api";
+import { describeHarness, type Harness } from "@terret/harness-api";
 import { refreshServerPath, setupTool } from "@terret/platform";
 import { ErrorCode, RpcError, AcpAgentId, isHarnessReady, newAcpAgentId, type AcpAgent, type HarnessInfo, type HarnessProbe, type Settings } from "@terret/protocol";
 import { validateAcpCommand } from "./settings.ts";
@@ -88,7 +88,6 @@ export class HarnessRegistry {
 export class HarnessProbeState {
   readonly releases = new ReleaseChecks();
   readonly setupCache = new Map<string, { key: string; until: number; setup: HarnessProbe["setup"] }>();
-  readonly updates = new Map<string, NonNullable<HarnessProbe["setup"]>["updateResult"]>();
   readonly desktopRequests = new Map<string, Promise<HarnessProbe>>();
   setupChecks = 0;
   readonly toolsBeingChecked = new Map<string, ReturnType<typeof setupTool>>();
@@ -104,7 +103,6 @@ export function invalidateHarness(core: Pick<SessionCore, "probes" | "harnesses"
   core.probes.desktopRequests.delete(id);
   core.probes.setupCache.delete(id);
   core.probes.releases.invalidate(id);
-  core.probes.updates.delete(id);
   if (probeOnly) return;
   core.harnesses.get(id)?.invalidate?.();
   for (const entry of core.entries.values()) {
@@ -169,7 +167,6 @@ function desktopProbe(state: HarnessProbeState, adapter: Harness) {
     if (previous && (previous.path !== probe.path || previous.version !== probe.version)) {
       adapter.invalidate?.();
       state.releases.invalidate(adapter.id);
-      state.updates.delete(adapter.id);
     }
     state.installations.set(adapter.id, { path: probe.path, version: probe.version });
     return probe;
@@ -197,7 +194,7 @@ async function readDesktopProbe(state: HarnessProbeState, adapter: Harness) {
     const key = installationKey(probe);
     const cached = state.setupCache.get(adapter.id);
     if (cached?.key === key && cached.until > Date.now()) return { ...probe, setup: cached.setup };
-    const [details, git] = await Promise.all([adapter.setup!(probe, tool), tool("git")]);
+    const [details, git] = await Promise.all([adapter.setup?.(probe, tool), tool("git")]);
     const setup = { ...details, gitAvailable: !!git };
     return { ...probe, setup };
   } finally {
@@ -213,8 +210,7 @@ function checkTeamContract(adapter: Harness, probe: HarnessProbe) {
 
 export async function probeHarness(core: SessionCore, id: string, checkSetup = false): Promise<HarnessProbe> {
   const adapter = harness(core, id);
-  const probe = checkTeamContract(adapter, { ...await (checkSetup && adapter.setup ? desktopProbe(core.probes, adapter) : adapter.probe()) });
-  if (probe.setup) probe.setup = { ...probe.setup, updateResult: core.probes.updates.get(id) };
+  const probe = checkTeamContract(adapter, { ...await (checkSetup && (adapter.setup || adapter.updates) ? desktopProbe(core.probes, adapter) : adapter.probe()) });
   if (core.harnesses.get(id) !== adapter) throw new RpcError(ErrorCode.Conflict, "CLI settings changed during the check.");
   const missing = !probe.installed;
   if (isHarnessReady(probe)) {
@@ -233,13 +229,7 @@ export async function probeHarness(core: SessionCore, id: string, checkSetup = f
       if (entry.summary.harness === id && (isTeamMember(core, entry.summary.id) || core.turnQueue.tracks(entry.summary.id))) core.updateSummary(entry, {}, false);
     }
   }
-  const testedVersions = adapter.testedVersions;
-  if (!testedVersions) return probe;
-  const minimum = probe.installed ? compareRelease(probe.version, testedVersions.minimum) : undefined;
-  if (minimum === undefined) return { ...probe, testedVersions };
-  const latest = compareRelease(probe.version, testedVersions.latest);
-  const versionStatus = minimum < 0 ? "below-minimum" : latest && latest > 0 ? "newer-than-tested" : "tested";
-  return { ...probe, testedVersions, versionStatus };
+  return { ...probe, testedVersion: adapter.testedVersion };
 }
 
 export async function recoverySignedIn(core: SessionCore, harness: string) {

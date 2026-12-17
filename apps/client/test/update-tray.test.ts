@@ -15,7 +15,8 @@ vi.mock("../src/main/tray.ts", () => ({
 vi.mock("@terret/client-sdk", () => ({
   TerretClient: class {
     connect = async () => ({ settings: { server: {} } });
-    on(_name: string, cb: () => void) { mock.stopping = cb; }
+    request = async () => [];
+    on(name: string, cb: () => void) { if (name === "server.stopping") mock.stopping = cb; }
     onState() {}
     close() {}
   },

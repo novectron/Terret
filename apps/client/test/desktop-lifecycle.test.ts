@@ -21,7 +21,7 @@ vi.mock("../src/main/server-launcher.ts", async importOriginal => ({
   ...await importOriginal<typeof import("../src/main/server-launcher.ts")>(), liveServer: vi.fn(), stopServer: vi.fn(),
 }));
 vi.mock("../src/main/desktop-log.ts", () => ({ log: vi.fn(), logChromiumEvents: vi.fn() }));
-const host = vi.hoisted(() => ({ getEndpoint: vi.fn(async () => ({})), restore: vi.fn(), beforeQuit: vi.fn(), lastWindowClosed: vi.fn() }));
+const host = vi.hoisted(() => ({ getEndpoint: vi.fn(async () => ({})), restore: vi.fn(), beforeQuit: vi.fn(), lastWindowClosed: vi.fn(), setAppUpdate: vi.fn() }));
 const trayHost = vi.hoisted(() => vi.fn((_open: unknown, _watch: unknown, _has: unknown, _exit: () => void) => host));
 vi.mock("../src/main/tray-host.ts", () => ({ trayHost }));
 afterEach(() => { vi.resetModules(); vi.clearAllMocks(); vi.unstubAllEnvs(); });

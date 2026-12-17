@@ -114,6 +114,7 @@ it.each([
   "contrastLayout",
   "F6 cycles visible panes in both directions from text and terminal controls",
   "destructive confirmations default to Cancel and restore invoking focus",
+  "CLI updates confirm new work, restore focus and leave manual checks available",
   "native sheets trap focus and preserve the original invoker when dismissed",
   "label, accent text and focus meet contrast in the window and prompt bubbles",
   "keyboard terminal activation keeps the tab focused and Tab then reaches xterm",

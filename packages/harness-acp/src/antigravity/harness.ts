@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { compareRelease, isObject, type Harness, type UpdateProvider } from "@terret/harness-api";
+import { isObject, type Harness, type UpdateProvider } from "@terret/harness-api";
 import type { CommandOption, HarnessProbe } from "@terret/protocol";
 import { AcpError, SignInRequired, type Connection } from "../connection.ts";
 import type { Tool } from "../events.ts";
@@ -23,14 +23,13 @@ async function cliVersion(path: string) {
 }
 
 export class AntigravityHarness extends AcpHarness {
-  readonly testedVersions = { minimum: "1.5.1", latest: "1.5.30" };
+  readonly testedVersion = "1.5.30";
   readonly installInstructionsUrl = "https://antigravity.google/docs/getting-started?tab=cli";
-  setup() { return { updateUrl: this.installInstructionsUrl }; }
   readonly updates: UpdateProvider = {
     probe: async () => {
       const path = this.cliExecutable();
       if (!path) return;
-      return { path, version: await cliVersion(path), route: "manual", action: this.setup() };
+      return { path, version: await cliVersion(path), route: "manual", action: { updateUrl: this.installInstructionsUrl } };
     },
   };
   override readonly terminalCommands: Harness["terminalCommands"] = {
@@ -45,8 +44,6 @@ export class AntigravityHarness extends AcpHarness {
   protected override async inspectInstallation(probe: HarnessProbe) {
     if (!probe.path) throw new AcpError("Install the Antigravity CLI to use this agent.");
     probe.version = await cliVersion(probe.path);
-    if ((compareRelease(probe.version, this.testedVersions.minimum) ?? -1) < 0)
-      throw new AcpError(`Install Antigravity ${this.testedVersions.minimum} or later.`);
     const help = await inspect(probe.path, ["acp", "--help"]).catch(() => "");
     if (!/--login\b/.test(help)) throw new AcpError("Update Antigravity to a version with ACP terminal sign-in.");
   }

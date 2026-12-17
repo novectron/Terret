@@ -8,11 +8,6 @@ export function displayVersion(version?: string | null) {
 
 type Probes = Record<string, HarnessProbe | undefined>;
 
-export function newerVersionNote(probe?: HarnessProbe) {
-  const tested = probe?.versionStatus === "newer-than-tested" ? displayVersion(probe.testedVersions?.latest) : undefined;
-  return tested ? `Newer than tested (last tested ${tested})` : undefined;
-}
-
 /** CLI version output and probe errors can contain arbitrary text. Share only known fields. */
 export function diagnosticRows(paths: DiagnosticPaths, harnesses: Pick<HarnessInfo, "id" | "displayName">[], probes?: Probes): [string, string][] {
   const home = paths.homeDir;
@@ -22,7 +17,7 @@ export function diagnosticRows(paths: DiagnosticPaths, harnesses: Pick<HarnessIn
     let detail = probes ? "Unavailable" : "Unavailable (server offline)";
     if (probe?.installed) {
       const version = displayVersion(probe.version);
-      detail = [version ?? "Version unavailable", newerVersionNote(probe), probe.path ? displayPath(probe.path, home) : "Path unavailable"].filter(Boolean).join(" · ");
+      detail = [version ?? "Version unavailable", displayVersion(probe.testedVersion) && "Last tested " + probe.testedVersion, probe.path ? displayPath(probe.path, home) : "Path unavailable"].filter(Boolean).join(" · ");
     } else if (probe) detail = "Not installed";
     rows.push([displayName, detail]);
   }

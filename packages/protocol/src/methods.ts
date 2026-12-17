@@ -8,7 +8,7 @@ import { ConfigurationMethods } from "./configuration.ts";
 import { GoalPatch } from "./goals.ts";
 import { MemoryMethods } from "./memory.ts";
 import { ContextReading, RecordedTurn, UsageHistory } from "./usage-history.ts";
-import { LimitReading, ReleaseCheck } from "./harness.ts";
+import { LimitReading } from "./harness.ts";
 import { CodeReview } from "./code-review.ts";
 import { DraftEffort, HarnessCatalog, HarnessId, HarnessProbe, InputPart, McpServer, QuestionAnswers, RequestResponse, SessionSettings, SessionSettingsPatch, UserInput } from "./harness.ts";
 import { BrowserConversation, CommitBase, DiffResult, ForkPoint, HarnessInfo, HistoryUpdate, Project, ProjectGit, RewindChoices, RewindResult, SessionDraft, SessionEventEnvelope, SessionSnapshot, SessionSummary, SessionView, SyncedConversation, TurnCompletion, WorkingDiffTarget } from "./sessions.ts";
@@ -34,7 +34,8 @@ const TerminalInfo = z.object({
 const SessionRef = z.object({ sessionId: z.string() });
 export const TerminalLaunch = z.discriminatedUnion("purpose", [
   z.object({ purpose: z.literal("script"), projectId: z.string(), sessionId: z.string().optional(), name: ScriptName }),
-  z.object({ purpose: z.literal("update"), owner: CliOwner, path: z.string().nullable(), version: z.string().nullable() }),
+  z.object({ purpose: z.literal("update"), owner: CliOwner, path: z.string().min(1), version: z.string().nullable(),
+    selection: z.string().min(1), confirmed: z.array(z.object({ sessionId: z.string(), teamId: z.string().optional() })) }),
   z.object({ purpose: z.enum(["maintenance", "configuration", "interactive", "login"]), owner: CliOwner }),
   z.object({ purpose: z.literal("conversation"), owner: SessionRef, nativeId: z.string(), policyVersion: z.string().min(1) }),
 ]);
@@ -75,7 +76,7 @@ export const QueuedMessage = QueueContent.extend({ id: z.string(), held: z.boole
 export type QueuedMessage = z.infer<typeof QueuedMessage>;
 
 /** Bumped on any breaking change to methods or notifications. */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export const ClientKind = z.enum(["desktop", "tray", "cli", "test", "remote"]);
 export type ClientKind = z.infer<typeof ClientKind>;
@@ -129,7 +130,6 @@ export const Methods = {
   /** Probe an unsaved definition without registering or persisting it. */
   "harness.testAcp": { params: z.object({ agent: AcpAgent }), result: HarnessProbe },
   "harness.probe": { params: z.object({ harness: HarnessId, refresh: z.boolean().optional() }), result: HarnessProbe },
-  "harness.checkForUpdates": { params: z.object({ harness: HarnessId, refresh: z.boolean().optional() }), result: ReleaseCheck },
   "harness.defaultMode": { params: z.object({ harness: HarnessId, cwd: z.string().optional() }), result: z.object({ mode: SessionSettings.shape.mode.optional() }) },
   /** A session ID selects that harness's live catalog ahead of workspace defaults. */
   "harness.catalog": {

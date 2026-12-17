@@ -23,9 +23,11 @@ Run `npm run dev` to build the server and start Electron with renderer hot reloa
 
 Dependabot checks npm and GitHub Actions weekly with a seven-day cooldown for version updates. When bundled dependencies change, run `npm run build`, then `node scripts/third-party-notices.mjs`. Review and commit the refreshed [third-party notices](THIRD-PARTY-NOTICES.txt). Run `node scripts/third-party-notices.mjs --check` to reproduce the CI check. Maintainers can follow the [Windows release process](docs/development/releases.md) to verify a packaged build.
 
-Use the Codex CLI recorded in `packages/harness-codex/src/generated/VERSION` for `npm run generate -w @terret/harness-codex`. The generator checks the version, prepares the CLI output in a temporary folder and verifies the consolidated types against the originals before replacing the generated directory. An end-user CLI upgrade leaves the generator version and tested range unchanged.
+Use the Codex CLI recorded in `packages/harness-codex/src/generated/VERSION` for `npm run generate -w @terret/harness-codex`. The generator checks the version, prepares the CLI output in a temporary folder and verifies the consolidated types against the originals before replacing the generated directory. An end-user CLI upgrade leaves the generator version and tested version unchanged.
 
-Test installation detection and maintenance with fake commands. The optional `checkForUpdates` hook uses the installation's own release source. Expose it only for a recognized channel. A setup command can be available without a release lookup.
+Record the last CLI release you verified in the adapter's `testedVersion`. This is informational. Check actual feature support at the point of use. If only a version can identify an incompatibility, keep that check in the adapter and explain the missing feature. Test solo and team readiness separately.
+
+Test installation detection and maintenance with fake commands. Keep installation and prerequisite help in `setup`. Use an optional `updates` provider to inspect the configured CLI locally without signing in or starting a session. Return a release source only for a recognized distribution and channel. A vendor command can be available even when the latest version is unknown.
 
 ## Live tests
 

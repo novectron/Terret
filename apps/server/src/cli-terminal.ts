@@ -1,5 +1,5 @@
 import { isTeamMember } from "./session-membership.ts";
-import { busyForUpdate } from "./updates/preflight.ts";
+import type { UpdateCenter } from "./updates/center.ts";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute } from "node:path";
 import { BusyError } from "@terret/harness-api";
@@ -54,27 +54,24 @@ function resolveCliCommand(core: SessionCore, harness: string, command: string[]
   return [path, ...args];
 }
 
-export async function terminalCommand(core: SessionCore, params: ParamsOf<"terminal.open">) {
+export async function terminalCommand(core: SessionCore, params: ParamsOf<"terminal.open">, updates: UpdateCenter) {
   const { command, launch } = params;
   if (launch?.purpose === "conversation" || launch?.purpose === "script") return undefined;
   if (params.attachOnly || params.attachId) return command;
   if (launch?.purpose === "update") {
     const id = launch.owner.harness;
     await requireCliFolder(core, launch.owner, params.cwd, true);
-    const adapter = registry.harness(core, id);
-    core.probes.setupCache.delete(id);
-    adapter.invalidateProbe?.();
-    const current = await registry.probeHarness(core, id, true);
-    const setup = current.setup;
-    if (!current.installed || current.path !== launch.path || current.version !== launch.version || !setup?.command?.length)
-      throw new RpcError(ErrorCode.Conflict, "The installation changed. Check the harness again.");
-    if ([...core.entries.values()].some(e => busyForUpdate(core, e, id)))
-      throw new RpcError(ErrorCode.Conflict, "Wait for this harness to finish its work before updating.");
-    core.probes.updates.delete(id);
-    if (setup.executablePolicy !== "configured-cli") return setup.command;
-    const executable = adapter.cliExecutable?.();
-    if (!executable || executable !== current.path) throw new RpcError(ErrorCode.Conflict, "Check the configured CLI path again.");
-    return [executable, ...core.extraCliArgs(id), ...setup.command.slice(1)];
+    const { preview: current, action } = await updates.preflight(id);
+    if (current.path !== launch.path || current.version !== launch.version || current.selection !== launch.selection)
+      throw new RpcError(ErrorCode.Conflict, "The installation changed. Check for updates again.");
+    if (current.work.some(item => !launch.confirmed.some(ack => ack.sessionId === item.sessionId && ack.teamId === item.team?.id)))
+      throw new RpcError(ErrorCode.Conflict, "Review the newly affected work.", current);
+    const [file, ...args] = action.command;
+    const configured = action.executablePolicy === "configured-cli";
+    const executable = configured ? current.path : file;
+    if (!executable || !trustedFile(executable))
+      throw new RpcError(ErrorCode.Conflict, "The update executable is unavailable. Check the CLI setup.");
+    return configured ? [executable, ...core.extraCliArgs(id), ...args] : [executable, ...args];
   }
   if (launch?.purpose === "login") {
     await requireCliFolder(core, launch.owner, params.cwd, true);

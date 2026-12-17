@@ -37,10 +37,7 @@ export class OpenCodeHarness implements Harness {
     login: ["opencode", "auth", "login"], interactive: ["opencode"], loginExecutablePolicy: "configured-cli" as const,
   };
   readonly installInstructionsUrl = "https://opencode.ai/docs/";
-  readonly testedVersions = { minimum: "2.0.0", latest: "2.4.3" };
-  setup(probe: HarnessProbe): NonNullable<HarnessProbe["setup"]> {
-    return probe.installed ? updateAction() : {};
-  }
+  readonly testedVersion = "2.4.3";
   readonly updates: UpdateProvider = {
     probe: async () => {
       const path = this.cliExecutable();

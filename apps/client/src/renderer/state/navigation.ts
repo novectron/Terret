@@ -23,7 +23,7 @@ export function beginSessionCreation(): NewSessionIntent {
 }
 
 function eligibleProbe(probe: HarnessProbe | undefined) {
-  return !!probe && isHarnessReady(probe) && probe.versionStatus !== "below-minimum";
+  return !!probe && isHarnessReady(probe);
 }
 
 /** Preserve an authored draft. A blank one follows the most recently used ready solo harness. */

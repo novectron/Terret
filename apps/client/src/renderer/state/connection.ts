@@ -1,6 +1,7 @@
 import { errorText } from "../../shared/error-text.ts";
 import { TerretClient } from "@terret/client-sdk";
-import type { ServerInfo, Settings, SettingsPatch } from "@terret/protocol";
+import { watchUpdates } from "../../shared/updates.ts";
+import type { HarnessUpdateTarget, ServerInfo, Settings, SettingsPatch } from "@terret/protocol";
 import { connectDrafts } from "./draft-sync.ts";
 import { create } from "zustand";
 import type { TerretBridge } from "../../shared/bridge.ts";
@@ -17,6 +18,7 @@ type ConnectionStore = {
   draftError?: string;
   server: ServerInfo | undefined;
   settings: Settings | undefined;
+  updates: HarnessUpdateTarget[];
   client: TerretClient | undefined;
   updateSettings(patch: SettingsPatch): Promise<void>;
 };
@@ -26,6 +28,7 @@ export const useConnection = create<ConnectionStore>()((set, get) => ({
   error: undefined,
   server: undefined,
   settings: undefined,
+  updates: [],
   client: undefined,
   async updateSettings(patch) {
     const client = get().client;
@@ -90,7 +93,10 @@ async function attach(): Promise<void> {
       throw err;
     }
     backoff = 500;
-    set({ client, state: "open", server: hello.server, settings: liveSettings ?? hello.settings, error: undefined, draftError: undefined });
+    set({ client, updates: [], state: "open", server: hello.server, settings: liveSettings ?? hello.settings, error: undefined, draftError: undefined });
+    void watchUpdates(client, updates => {
+      if (useConnection.getState().client === client) set({ updates });
+    }).catch(() => {});
   } catch (err) {
     set({ state: "closed", error: errorText(err) });
     // Stay on recovery until the user retries or restores a backup.

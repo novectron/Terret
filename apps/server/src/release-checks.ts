@@ -1,5 +1,4 @@
-import { compareRelease, lookupRelease, type Harness, type UpdateInstallation } from "@terret/harness-api";
-import { ReleaseCheck, type HarnessProbe } from "@terret/protocol";
+import { compareRelease, lookupRelease, type UpdateInstallation } from "@terret/harness-api";
 
 type Release = { status: "unknown" | "error" | "current" | "available"; version?: string; checkedAt?: number };
 type Check = { key: string; until: number; controller: AbortController; result: Promise<Release> };
@@ -29,15 +28,6 @@ export class ReleaseChecks {
       const order = compareRelease(version, latest);
       return { status: order === undefined ? "unknown" : order < 0 ? "available" : "current", version: latest, checkedAt: Date.now() };
     });
-  }
-
-  async check(adapter: Pick<Harness, "id" | "checkForUpdates">, probe: HarnessProbe, refresh = false): Promise<ReleaseCheck> {
-    const channel = probe.setup?.updateChannel;
-    if (!probe.installed || !channel || !adapter.checkForUpdates) return { status: "unknown" };
-    const key = JSON.stringify([probe.path, probe.version, channel]);
-    const result = await this.run(adapter.id, key, refresh,
-      async signal => ReleaseCheck.parse(await adapter.checkForUpdates!(probe, signal)));
-    return result.status === "error" ? { status: "unknown" } : ReleaseCheck.parse(result);
   }
 
   private run(id: string, key: string, refresh: boolean, lookup: (signal: AbortSignal) => Promise<Release>) {

@@ -17,12 +17,13 @@ import { groupSidebarHistory, type HistoryEntry } from "./sidebar-history.ts";
 import { useSidebarHistory } from "./use-sidebar-history.ts";
 import { SessionRow } from "./SessionRow.tsx";
 import { SCREENS } from "./screens.ts";
+import { updateCount, updateLabel } from "../../shared/updates.ts";
 import { useUpdateState } from "./UpdateSettings.tsx";
 
 /** Projects → sessions, newest first, with live status. */
 export function Sidebar({ onNewSession }: { onNewSession: (projectId?: string | null) => void }) {
   const overrides = useShortcutOverrides();
-  const updates = useUpdateState();
+  const count = updateCount(useUpdateState(), useConnection(s => s.settings?.updates.app ?? "notify"), useConnection(s => s.updates));
   const setSettingsOpen = useUi((s) => s.setSettingsOpen);
   const toggleSidebar = useUi((s) => s.toggleSidebar);
   const { projects, sessions, selectedSessionId, selectedTeamId, screen, chooseFolder } = useWorkspace(useShallow(s => ({ projects: s.projects, sessions: s.sessions, selectedSessionId: s.selectedSessionId, selectedTeamId: s.selectedTeamId, screen: s.screen, chooseFolder: s.chooseFolder })));
@@ -121,11 +122,10 @@ export function Sidebar({ onNewSession }: { onNewSession: (projectId?: string | 
 
       <div className="sidebar-footer">
         {screenRows("footer")}
-        <button type="button" className="list-row" onClick={() => setSettingsOpen(true)}>
+        <button type="button" className="list-row" onClick={() => setSettingsOpen(true, count > 0)}>
           <SettingsIcon size={16} strokeWidth={1.75} className="icon" />
           <span className="label">Settings</span>
-          {updates?.phase === "available" && <small>Update available</small>}
-          {updates?.phase === "downloaded" && updates.canInstall && <small>Update ready</small>}
+          {count > 0 && <small aria-label={updateLabel(count)} title={updateLabel(count)}>{count} {count === 1 ? "update" : "updates"}</small>}
         </button>
       </div>
       {error && <Sheet title="Couldn’t open" onClose={() => setError("")}><p role="alert" className="sheet-error">{error}</p></Sheet>}

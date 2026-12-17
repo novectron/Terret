@@ -1,7 +1,12 @@
+import type { Settings, SettingsPatch, UpdatePolicy } from "@terret/protocol";
+import { useConnection } from "../state/connection.ts";
+import { useWorkspace } from "../state/workspace.ts";
+import { effectiveCapabilities } from "../state/effective-capabilities.ts";
+import { HarnessUpdate } from "./HarnessUpdate.tsx";
 import { useAction } from "../ui/use-action.ts";
 import { useEffect, useState } from "react";
 import type { UpdateState, UpdateWork } from "../../shared/updates.ts";
-import { Button, DestructiveSheet, FormRow } from "../ui/primitives.tsx";
+import { Button, DestructiveSheet, Switch } from "../ui/primitives.tsx";
 
 export function useUpdateState() {
   const [state, setState] = useState<UpdateState>();
@@ -31,15 +36,63 @@ function status(state: UpdateState) {
     case "preparingInstall": return "Preparing to restart…";
     case "installing": return "Restarting Terret…";
     case "disabled": return "Updates are unavailable for this build.";
-    default: return "Terret checks for updates every six hours.";
+    case "error": return "Check failed";
+    default: return "Not checked yet";
   }
 }
 
-export function UpdateSettings({ beforeInstall }: { beforeInstall(): Promise<boolean> }) {
+type Props = {
+  policies: Settings["updates"];
+  save(patch: SettingsPatch): Promise<boolean>;
+  beforeInstall(): Promise<boolean>;
+  onTerminal(): void;
+};
+
+export function UpdateSettings({ policies, save, beforeInstall, onTerminal }: Props) {
   const state = useUpdateState();
+  const client = useConnection(s => s.client);
+  const harnesses = useWorkspace(s => s.harnesses);
+  const targets = useConnection(s => s.updates);
+  const { pending, error, act } = useAction();
+  useEffect(() => {
+    if (client) void act(() => client.request("updates.list", { inspect: true }));
+  }, [client]);
+  function policy(name: string, value: UpdatePolicy, id?: string) {
+    return <label className="update-policy">{value === "notify" ? "Notify" : "Off"}
+      <Switch aria-label={"Automatic checks for " + name} checked={value === "notify"} disabled={!client}
+        onChange={event => {
+          const next = event.target.checked ? "notify" : "off";
+          void save({ updates: id ? { harnesses: { [id]: next } } : { app: next } });
+        }} />
+    </label>;
+  }
+  return <>
+    <div className="update-heading">
+      <div><h3 className="form-group-title">Automatic checks</h3>
+        <p>Enable notifications to check every six hours. Manual checks are always available.</p></div>
+      <Button variant="gray" disabled={pending} onClick={() => void act(() => Promise.all([
+        window.terret.updates.check(), client?.request("updates.check"),
+      ]))}>Check all</Button>
+    </div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {state && <AppUpdate state={state} beforeInstall={beforeInstall}
+      policy={state.phase !== "disabled" && policy("Terret", policies.app)} />}
+    <h3 className="form-group-title">Agent CLIs</h3>
+    <div className="form-group">
+      {harnesses.filter(h => effectiveCapabilities(h).updates).map(h => {
+        const target = targets.find(t => t.id === h.id);
+        return target && <HarnessUpdate key={h.id} harness={h} target={target} onTerminal={onTerminal}
+          policy={policy(h.displayName, policies.harnesses[h.id] ?? "notify", h.id)} />;
+      })}
+    </div>
+  </>;
+}
+
+function AppUpdate({ state, beforeInstall, policy }: {
+  state: UpdateState; beforeInstall: Props["beforeInstall"]; policy: React.ReactNode;
+}) {
   const [later, setLater] = useState(false);
   const { pending: busy, error, act } = useAction();
-  if (!state) return null;
   const updates = window.terret.updates;
 
   const install = (stopWork: boolean) => act(async () => {
@@ -50,32 +103,33 @@ export function UpdateSettings({ beforeInstall }: { beforeInstall(): Promise<boo
   });
   const checking = ["checking", "downloading", "preparingInstall", "installing"].includes(state.phase);
   const confirm = !later && state.work;
-  return <>
-    <h3 className="form-group-title">Updates</h3>
-    <div className="form-group">
-      <FormRow label={"Terret " + state.current} help={state.checkedAt
-        ? "Last checked " + new Date(state.checkedAt).toLocaleString() : undefined}>
-        {state.phase !== "disabled" && <Button variant="gray" disabled={busy || checking}
-          onClick={() => void act(updates.check)}>{state.phase === "error" ? "Retry" : "Check for updates"}</Button>}
-      </FormRow>
-      <div aria-live="polite">
-        <FormRow label={status(state)} help={state.phase === "downloaded" && state.canInstall && !confirm
-          ? "Terret will restart to finish updating." : undefined}>
-          {state.phase === "available" && <Button variant="filled" disabled={busy}
-            onClick={() => void act(updates.download)}>Download update</Button>}
-          {state.phase === "downloading" && <Button variant="gray"
-            onClick={() => void updates.cancelDownload()}>Cancel</Button>}
-          {state.phase === "downloaded" && state.canInstall && <Button variant="filled" disabled={busy}
-            onClick={() => void install(false)}>Restart and install</Button>}
-        </FormRow>
-        {confirm && <DestructiveSheet title="Stop work and install?" action="Stop work and install" disabled={busy}
-          onClose={() => setLater(true)} onConfirm={() => install(true)}>
-          <p className="sheet-text">{workSummary(confirm)}</p>
-        </DestructiveSheet>}
-        {(error || state.error) && <p className="form-error" role="alert">{error || state.error}</p>}
-      </div>
-      {state.releases && (state.error || state.available || state.downloaded) &&
-        <Button onClick={() => void act(() => window.terret.openExternal(state.releases!))}>View release notes</Button>}
+  return <section className="form-group update-row" aria-label="Terret">
+    <div className="update-line">
+      <h3>Terret {state.current}</h3>
+      {state.phase !== "disabled" && <Button variant="gray" disabled={busy || checking}
+        onClick={() => void act(updates.check)}>{state.phase === "error" ? "Retry" : "Check for updates"}</Button>}
+      {policy}
     </div>
-  </>;
+    <div className="update-line">
+      <div role="status">
+        {status(state)}
+        {state.downloaded && state.available && state.downloaded !== state.available &&
+          <p>Latest available {state.available}</p>}
+        {state.checkedAt && <p>Last checked {new Date(state.checkedAt).toLocaleString()}</p>}
+      </div>
+      {state.phase === "available" && <Button variant="filled" disabled={busy}
+        onClick={() => void act(updates.download)}>Download update</Button>}
+      {state.phase === "downloading" && <Button variant="gray"
+        onClick={() => void updates.cancelDownload()}>Cancel</Button>}
+      {state.phase === "downloaded" && state.canInstall && <Button variant="filled" disabled={busy}
+        onClick={() => void install(false)}>Restart and install</Button>}
+    </div>
+    {confirm && <DestructiveSheet title="Stop work and install?" action="Stop work and install" disabled={busy}
+      onClose={() => setLater(true)} onConfirm={() => install(true)}>
+      <p className="sheet-text">{workSummary(confirm)}</p>
+    </DestructiveSheet>}
+    {(error || state.error) && <p className="form-error" role="alert">{error || state.error}</p>}
+    {state.releases && (state.error || state.available || state.downloaded) &&
+      <Button onClick={() => void act(() => window.terret.openExternal(state.releases!))}>View release notes</Button>}
+  </section>;
 }

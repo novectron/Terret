@@ -95,6 +95,25 @@ it("applies the app update preference on attach, settings changes and reconnect"
   expect(policy).toHaveBeenLastCalledWith("notify");
 });
 
+it("counts enabled updates once with no window and ignores late snapshots", async () => {
+  const wait = Promise.withResolvers<unknown[]>();
+  mocks.request.mockImplementation(async method => method === "updates.list" ? wait.promise : []);
+  const host = trayHost(vi.fn(), () => false, () => false, vi.fn(), vi.fn());
+  await host.getEndpoint();
+  host.setAppUpdate({ current: "1", phase: "downloaded", available: "3", downloaded: "2", canInstall: true });
+  const row = { id: "demo", policy: "notify", status: "available", latest: "1.2.0" };
+  const changed = mocks.events.get("updates.changed")!;
+  changed([row, { ...row, id: "disabled", policy: "off" }, { ...row, id: "old", status: "unknown", comparison: "older" }]);
+  wait.resolve([]);
+  await wait.promise;
+  await vi.waitFor(() => expect(mocks.tooltip).toHaveBeenLastCalledWith("Terret · Idle · 2 updates available"));
+  mocks.events.get("settings.changed")!({ ...defaultSettings(), updates: { app: "off", harnesses: {} } });
+  expect(mocks.tooltip).toHaveBeenLastCalledWith("Terret · Idle · 1 update available");
+  changed([]);
+  expect(mocks.tooltip).toHaveBeenLastCalledWith("Terret · Idle");
+  mocks.request.mockResolvedValue([]);
+});
+
 it("observes a standalone server without opening a window or showing the last-close notice", async () => {
   const open = vi.fn(), exit = vi.fn();
   mocks.request.mockResolvedValue([]);

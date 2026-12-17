@@ -21,16 +21,14 @@ it("reports the candidate model check without replacing the selected model", () 
   expect(modelReadiness(context, harnessInfo.claude, "Claude Code", undefined, false, undefined, undefined).reason).toBeUndefined();
 });
 
-it("blocks sending below the supported version and accepts the tested floor", () => {
+it("lets a working solo CLI send independently of team support and the tested version", () => {
   const catalog = HarnessCatalog.parse({ models: [], modes: [], commands: [], });
   const settings = { model: null, mode: "default", effort: null, planMode: false } as const;
   const context = { settings, catalog, draft: true, team: false };
   const below = HarnessProbe.parse({ installed: true, version: "2.1.331", path: null,
-    auth: { state: "signed-in" }, team: { capable: false }, versionStatus: "below-minimum",
-    testedVersions: { minimum: "2.1.332", latest: "2.1.333" } });
+    auth: { state: "signed-in" }, team: { capable: false }, testedVersion: "2.1.333" });
   const reason = (probe: HarnessProbe) => modelReadiness(context, harnessInfo.claude, "Claude Code", probe, true, undefined, undefined).reason;
-  expect(reason(below)).toBe("Update Claude Code to 2.1.332 or later.");
-  expect(reason({ ...below, version: "2.1.332", versionStatus: "tested" })).toBeUndefined();
+  for (const version of [below.version, "2.1.333", "2.1.400", null]) expect(reason({ ...below, version })).toBeUndefined();
 });
 
 it("shares Goal with Claude before its first prompt and keeps provider actions and status distinct", () => {

@@ -7,6 +7,7 @@ import * as sessionReview from "../src/session-review.ts";
 import * as checkpoints from "../src/session-checkpoints.ts";
 import * as sessionOpsCreation from "../src/session-create.ts";
 import * as sessionOpsInput from "../src/session-input.ts";
+import { UpdateCenter } from "../src/updates/center.ts";
 import * as sessionOpsCli from "../src/cli-terminal.ts";
 import * as sessionOpsConfig from "../src/session-config.ts";
 import * as sessionOpsTranscript from "../src/session-transcript.ts";
@@ -27,12 +28,10 @@ import { TerretClient } from "@terret/client-sdk";
 import { formatItem, type FabricItem } from "@terret/acf-agent";
 import { ClaudeHarness } from "../../../packages/harness-claude/src/harness.ts";
 import { ConflictError, type Harness, type HarnessSession } from "@terret/harness-api";
-import { trustedFile } from "@terret/platform";
 import { applySessionEvent, CHATS_PROJECT_ID, ErrorCode, ModelOption, PROTOCOL_VERSION, NativeSessionRef, type Item, type NotificationOf, type QuestionItem, type RequestResponse, type SessionEvent, type SessionEventEnvelope, type SessionSummary, type UserInput } from "@terret/protocol";
 import { assistant, result } from "../../../packages/harness-claude/test/fake-query.ts";
 import { normalizeClaudePermission } from "../../../packages/harness-claude/src/modes.ts";
 import { turn } from "../../../packages/harness-codex/test/fake-codex.ts";
-import * as codexResolver from "../../../packages/harness-codex/src/resolve.ts";
 import { draft, joinMember, setup as harnessFixture } from "./fabric-fixture.ts";
 import { FakeHarness, type FakeSession } from "./fake-harness.ts";
 import { stopTestServer } from "./terminal-cleanup.ts";
@@ -1214,29 +1213,6 @@ it("looks up PRs and previews a moved Claude chat in its transcript folder", asy
   const read = vi.spyOn(harness.history, "read");
   await client.request("nativeSessions.preview", { harness: "claude", nativeId: session.nativeId!, cwd: next });
   expect(read).toHaveBeenCalledWith({ nativeId: session.nativeId, cwd });
-});
-
-it.each(["claude", "codex"] as const)("preserves the %s package-manager updater", async id => {
-  const cwd = tempDir("mgr-updater-");
-  const { sessions, claude, codex } = harnessFixture(cwd);
-  const adapter = id === "claude" ? claude : codex;
-  const file = join(cwd, id === "claude" ? "winget.exe" : "npm.cmd");
-  writeFileSync(file, "");
-  expect(trustedFile(file)).toBe(true);
-  if (id === "codex") {
-    const resolve = vi.spyOn(codexResolver, "resolveCodex").mockReturnValue({ file: process.execPath,
-      env: { CODEX_MANAGED_BY_NPM: "1", CODEX_MANAGED_PACKAGE_ROOT: join(cwd, "node_modules", "@openai", "codex") } });
-    onTestFinished(() => { resolve.mockRestore(); });
-    vi.mocked(codex.probe).mockRestore();
-    codex.configureCli({ extraArgs: ["-e", "console.log('codex-cli 0.172.0')", "--"] });
-  }
-  const probe = id === "claude" ? { ...await claude.probe(), path: join(cwd, "WinGet", "claude.exe") } : await codex.probe();
-  const setup = await adapter.setup(probe, async name => ({ git: process.execPath, node: process.execPath, winget: file, npm: file })[name]);
-  const args = id === "claude" ? ["upgrade", "Anthropic.ClaudeCode"] : ["install", "-g", "@openai/codex", "--prefix", cwd];
-  expect(setup.command).toEqual([file, ...args]);
-  const executable = vi.spyOn(adapter, "cliExecutable").mockReturnValue(process.execPath);
-  await expect(sessionOpsCli.terminalCommand(sessions, { key: "update:" + id, cwd, command: setup.command, cols: 80, rows: 24 })).resolves.toEqual([file, ...args]);
-  expect(executable).not.toHaveBeenCalled();
 });
 
 it("keeps failing preview and setup command output out of error messages and logs", async () => {
@@ -2723,20 +2699,12 @@ it.each(["claude", "codex", "third"] as const)("validates, applies and restores 
   expect(next.harness.configureCli).toHaveBeenLastCalledWith({ executable: null, extraArgs: [] });
 });
 
-it.each([
-  ["claude", "2.1.99", "below-minimum"], ["claude", "2.1.332-rc.1", "below-minimum"],
-  ["claude", "2.1.332", "tested"], ["claude", "2.1.333-rc.1", "tested"], ["claude", "2.1.333", "tested"],
-  ["codex", "0.99.0", "below-minimum"], ["codex", "v0.172.0+build.1", "tested"], ["codex", "0.200.0", "newer-than-tested"],
-  ["codex", "unknown", undefined],
-] as const)("checks %s %s against the adapter's tested versions", async (id, version, versionStatus) => {
-  const testedVersions = id === "claude" ? { minimum: "2.1.332", latest: "2.1.333" } : { minimum: "0.172.0", latest: "0.172.0" };
-  const harness = Object.assign(new FakeHarness(id), { testedVersions });
+it("reports the tested version independently of the installed CLI", async () => {
+  const harness = Object.assign(new FakeHarness(), { testedVersion: "1.2.0" });
   const probe = await harness.probe();
-  vi.spyOn(harness, "probe").mockResolvedValue({ ...probe, version });
+  vi.spyOn(harness, "probe").mockResolvedValue({ ...probe, version: "1.0.0" });
   const { client } = await start(tempDir("mgr-tested-"), harness);
-  const result = await client.request("harness.probe", { harness: id });
-  expect(result.testedVersions).toEqual(testedVersions);
-  expect(result.versionStatus).toBe(versionStatus);
+  expect(await client.request("harness.probe", { harness: harness.id })).toMatchObject({ testedVersion: "1.2.0", version: "1.0.0" });
 });
 
 it("shares concurrent desktop checks and invalidates the adapter catalog on a version change", async () => {
@@ -5543,12 +5511,13 @@ it("resolves pending requests and finishes the active turn through the event red
 it("resolves agent terminal sign-in on the server and rejects unavailable methods", async () => {
   const cwd = tempDir("mgr-terminal-login-");
   const { sessions, codex } = harnessFixture(cwd);
+  const updates = new UpdateCenter(sessions, () => {});
   const launch = { purpose: "login" as const, owner: { harness: codex.id } };
   const params = { key: "login", cwd, cols: 80, rows: 24, launch };
-  await expect(sessionOpsCli.terminalCommand(sessions, params)).rejects.toThrow("sign-in options");
+  await expect(sessionOpsCli.terminalCommand(sessions, params, updates)).rejects.toThrow("sign-in options");
   const method = { command: [process.execPath, "login"], env: { MODE: "interactive" } };
   Object.assign(codex, { terminalLogin: () => method });
-  expect(await sessionOpsCli.terminalCommand(sessions, params)).toEqual(method);
+  expect(await sessionOpsCli.terminalCommand(sessions, params, updates)).toEqual(method);
 });
 
 it("searches visible message text across saved chats with project and archive filters", async () => {

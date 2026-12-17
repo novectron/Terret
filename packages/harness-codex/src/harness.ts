@@ -1,5 +1,5 @@
 import { sandboxNotice } from "./sandbox-notice.ts";
-import { checkForUpdates, codexUpdate, npmInstall } from "./updates.ts";
+import { codexUpdate, npmInstall } from "./updates.ts";
 import { nativeSettings } from "./setting-fields.ts";
 import { launchFor } from "./launch-settings.ts";
 import { reviewTargets } from "./code-review.ts";
@@ -87,7 +87,8 @@ export class CodexHarness implements Harness {
   readonly archiveOwner = "native" as const;
   readonly id = "codex";
   readonly displayName = "Codex";
-  readonly testedVersions = { minimum: "0.172.0", latest: "0.177.3" };
+  readonly testedVersion = "0.177.3";
+  private readonly teamMinimum = "0.172.0";
   readonly instructionFiles = instructionFiles;
   readonly normalizeLaunch = launchFor;
   readonly configWatchRules = configWatchRules;
@@ -196,7 +197,6 @@ export class CodexHarness implements Harness {
   cliExecutable() { return this.resolve()?.file; }
   readonly nativeSettings = nativeSettings;
   readonly installInstructionsUrl = "https://developers.openai.com/codex/cli/";
-  readonly checkForUpdates = checkForUpdates;
   readonly updates: UpdateProvider = {
     probe: async tool => {
       const { executable, extraArgs = [] } = this.cli;
@@ -204,7 +204,7 @@ export class CodexHarness implements Harness {
       if (!launch) return;
       const [version, route] = await Promise.all([
         readVersion(launch, extraArgs),
-        codexUpdate(launch.file, launch, tool, () => readCli(launch, [...extraArgs, "--help"]), this.installInstructionsUrl),
+        codexUpdate(launch, tool, () => readCli(launch, [...extraArgs, "--help"]), this.installInstructionsUrl),
       ]);
       return { path: launch.file, version, ...route };
     },
@@ -217,15 +217,8 @@ export class CodexHarness implements Harness {
 
   async setup(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> {
     if (!probe.installed && this.cli.executable) return { hint: "Change or clear binary path." };
-    const hint = probe.installed && probe.team && !probe.team.capable ? probe.team.reason : undefined;
     const prerequisite = await tool("git") ? undefined : gitPrerequisite();
-
-    const launch = this.launch;
-    if (probe.installed) {
-      const { action, source } = await codexUpdate(probe.path ?? "", launch, tool,
-        async () => launch ? readCli(launch, [...this.cli.extraArgs ?? [], "--help"]) : null, this.installInstructionsUrl);
-      return { ...action, prerequisite, hint: hint ?? action?.hint, updateChannel: source?.kind };
-    }
+    if (probe.installed) return { prerequisite };
     const command = await npmInstall(tool);
     if (command) return { command, prerequisite };
     const powershell = await tool("powershell");
@@ -246,7 +239,6 @@ export class CodexHarness implements Harness {
   private utilityTimer: NodeJS.Timeout | undefined;
   private utilityRequests = 0;
   private warnedGoals = false;
-  private version?: Promise<{ value: string | null; team: HarnessProbe["team"]; error?: string }>;
   private background?: Promise<CodexActiveWork | undefined>;
 
   activeWork() {
@@ -292,24 +284,22 @@ export class CodexHarness implements Harness {
   configureCli(overrides: CliOverrides): void {
     this.cli = overrides;
     this.launch = undefined;
-    this.version = undefined;
     this.background = undefined;
     this.invalidate();
   }
 
   async probe(): Promise<HarnessProbe> {
     const launch = this.resolve(true);
-    this.version = undefined;
     if (!launch && !this.virtualCli) {
       return {
         ...initialProbe(null),
-        team: teamCapability(this.displayName, null, this.testedVersions.minimum),
+        team: teamCapability(this.displayName, null, this.teamMinimum),
         error: missingExecutable(this.displayName, this.cli.executable),
       };
     }
-    const { value: version, team, error } = await this.cliVersion();
+    const version = launch && await readVersion(launch, this.cli.extraArgs ?? []);
+    const team = teamCapability(this.displayName, version, this.teamMinimum);
     const probe = { ...initialProbe(launch?.file ?? null), installed: true, version, team };
-    if (error) return { ...probe, error };
     try {
       const account = await this.withUtility((c) => c.rpc.call("account/read", {}));
       const a = account.account;
@@ -607,21 +597,10 @@ export class CodexHarness implements Harness {
     return this.launch;
   }
 
-  private cliVersion() {
-    return this.version ??= (async () => {
-      const launch = this.resolve();
-      const value = launch && await readVersion(launch, this.cli.extraArgs ?? []);
-      const team = teamCapability(this.displayName, value, this.testedVersions.minimum);
-      return { value, team, error: team?.capable === false && (launch || !this.virtualCli) ? team.reason : undefined };
-    })();
-  }
-
   private async processConnector(args?: string[], env?: Record<string, string>, proxyCwd?: string): Promise<Connector> {
     const launch = this.resolve();
     if (!launch) throw new Error(missingExecutable(this.displayName, this.cli.executable));
     const cliArgs = this.cli.extraArgs;
-    const { error } = await this.cliVersion();
-    if (error) throw new Error(error);
     if (proxyCwd) return () => new ProcessTransport(launch.file, [...cliArgs ?? [], "app-server", "proxy"], {
       cwd: proxyCwd, env: { ...process.env, ...launch.env },
     });

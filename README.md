@@ -14,9 +14,9 @@ For now, build Terret from source on Windows x64. You'll need Git, Node.js 24 wi
 
 | Agent | What Terret needs |
 | --- | --- |
-| Claude Code | `claude` with an active login. Tested from 2.1.332. |
-| Codex | `codex` with app-server support and a login. Tested from 0.172.0. |
-| Antigravity | `agy` 1.5.1 or later with `acp --login` support and an eligible account. |
+| Claude Code | `claude` with an active login. |
+| Codex | `codex` with app-server support and a login. |
+| Antigravity | `agy` with `acp --login` support and an eligible account. |
 | OpenCode | `opencode` 2.x with an enabled chat model. |
 | Other ACP agents | A local command that speaks Agent Client Protocol over standard input and output. |
 

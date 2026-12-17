@@ -58,20 +58,23 @@ describe("terminals", () => {
       .toMatchObject({ exitCode: 9, terminalId: first.terminalId, buffer: expect.stringContaining("custom script") });
   });
 
-  it("checks for stale and concurrent update requests and reports failed verification", async () => {
-    const harness = Object.assign(new FakeHarness("demo"), {
-      setup: () => ({ command: [process.execPath, "-e", "setTimeout(() => process.exit(2), 2000)"] }),
-    });
+  it("revalidates updates, rejects concurrent launches and inspects locally on exit regardless of the exit code", async () => {
+    const install = { path: process.execPath, version: "1.0.0", route: "self" as const,
+      action: { command: [process.execPath, "-e", "setTimeout(() => process.exit(2), 2000)"] } };
+    const harness = Object.assign(new FakeHarness("demo"), { updates: { probe: async () => install } });
     const { connect, dataDir } = await start([harness]);
     const a = await connect(), b = await connect();
-    const launch = { purpose: "update" as const, owner: { harness: harness.id }, version: "1.0", path: null };
+    const { path, version, selection } = await a.request("updates.preflight", { target: harness.id });
+    const launch = { purpose: "update" as const, owner: { harness: harness.id }, version, path, selection, confirmed: [] };
     const request = { key: "update:demo", cwd: dataDir, cols: 80, rows: 24, launch };
+    await expect(a.request("terminal.open", { ...request, command: ["other"] })).rejects.toThrow(/Invalid params/);
     await expect(a.request("terminal.open", { ...request, launch: { ...launch, version: "old" } })).rejects.toThrow(/changed/);
-    const done = new Promise<void>(resolve => b.on("harness.changed", e => { if (e.cliChanged) resolve(); }));
+    const done = new Promise<void>(resolve => b.on("harness.changed", e => { if (e.harness === harness.id && !e.cliChanged) resolve(); }));
     await a.request("terminal.open", request);
     await expect(b.request("terminal.open", { ...request, key: "other" })).rejects.toThrow(/already running/);
+    install.version = "1.1.0";
     await done;
-    expect((await b.request("harness.probe", { harness: harness.id })).setup?.updateResult).toBe("failed");
+    expect(await b.request("updates.list")).toMatchObject([{ current: "1.1.0", status: "unknown" }]);
   });
 
   it("runs a shell, streams output, and lets a second client attach with scrollback", async () => {

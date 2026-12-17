@@ -11,12 +11,12 @@ A harness connects Terret to a CLI installed on your PC. Open **Settings → Har
 
 ## Update an installed CLI
 
-Check the installed version and the version last tested with Terret in **Settings → Harnesses**. A newer version can still run. A version below the supported minimum needs an upgrade.
+Open **Settings → Updates**. Compare **Installed**, **Last tested** and **Latest available**. Older and newer versions can both work. Individual features such as team delivery may require support from the CLI.
 
-1. Finish any active work for that agent. Find its **Updates** row.
-2. If **Check for updates** is available, use it to refresh the version check. Other CLIs check for updates when you run their updater.
-3. Choose **Update in terminal** and follow the prompts. For OpenCode this runs `opencode upgrade`. If you see **Update instructions**, follow the vendor's steps instead.
-4. Return to **Harnesses** and choose **Check again** to verify the installed version.
+1. Choose **Check** to refresh that agent. **Unknown** means Terret cannot confirm a release for this installation.
+2. Choose **Update in CLI** to open the vendor's updater, or follow **Update instructions** when shown. OpenCode uses `opencode upgrade`.
+3. If work is active, review the affected conversations and team members. **Cancel** leaves the terminal closed. **Continue** opens the updater. Terret leaves the work running, but the updater may interrupt it.
+4. Follow the terminal prompts. Terret reads the installed version again when the process exits. Follow any restart guidance for existing sessions.
 
 Update custom ACP commands yourself. [Updating Terret](updates.md) leaves your CLIs unchanged.
 

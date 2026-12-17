@@ -132,13 +132,6 @@ test("rejects a mismatched native send receipt", async () => {
   await expect(session.send(prompt)).rejects.toThrow("unrelated receipt");
 });
 
-test("offers the configured CLI's upgrade command only for installed OpenCode", async () => {
-  setup("late");
-  const probe = await harness.probe();
-  expect(harness.setup(probe)).toMatchObject({ command: ["opencode", "upgrade"], executablePolicy: "configured-cli" });
-  expect(harness.setup({ ...probe, installed: false }).command).toBeUndefined();
-});
-
 test("projects plans, child sessions, shell activity and resumed usage from OpenCode", async () => {
   const config = setup("parity");
   const session = await harness.resumeSession({ harness: harness.id, nativeId: "ses_one", cwd }, config);

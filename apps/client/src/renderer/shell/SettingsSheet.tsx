@@ -3,7 +3,7 @@ import { errorText } from "../../shared/error-text.ts";
 import { useShallow } from "zustand/react/shallow";
 import { flushDrafts } from "../state/draft-sync.ts";
 import { newAcpAgentId, type Settings, type SettingsPatch } from "@terret/protocol";
-import { Bell, Bot, Keyboard, Server, Settings2, SlidersHorizontal } from "lucide-react";
+import { Bell, Bot, Keyboard, RefreshCw, Server, Settings2, SlidersHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useConnection } from "../state/connection.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -23,14 +23,14 @@ import { Diagnostics } from "./Diagnostics.tsx";
 import { ConnectionBanner } from "./ConnectionBanner.tsx";
 import { AppearanceFields, AutoTitleField, ContinueAfterRestartField, IntegrationOptions, IntegrationsField, NameField, SettingInput, NotificationField, ServerPolicyField, SyncConversationsField } from "./SettingsFields.tsx";
 
-const tabs = [["General", Settings2], ["Harnesses", Bot], ["Defaults", SlidersHorizontal], ["Notifications", Bell], ["Shortcuts", Keyboard], ["Server", Server]] as const;
+const tabs = [["General", Settings2], ["Harnesses", Bot], ["Defaults", SlidersHorizontal], ["Notifications", Bell], ["Shortcuts", Keyboard], ["Updates", RefreshCw], ["Server", Server]] as const;
 type Tab = typeof tabs[number][0];
 
 export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
   settings: Settings; onSetup(): void; onPreviewAppearance(appearance: SettingsPatch["appearance"]): void;
 }) {
   const { client, updateSettings } = useConnection(useShallow(s => ({ client: s.client, updateSettings: s.updateSettings })));
-  const [tab, setTab] = useState<Tab>("General");
+  const [tab, setTab] = useState<Tab>(() => useUi.getState().showUpdates ? "Updates" : "General");
   const [native, setNative] = useState<string>();
   const [acp, setAcp] = useState<string>();
   const [error, setError] = useState<string>();
@@ -57,6 +57,12 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
   const close = async () => {
     if (await saved()) useUi.getState().setSettingsOpen(false);
   };
+
+  function onTerminal() {
+    const { selectedTeamId, screen } = useWorkspace.getState();
+    if (selectedTeamId || screen) useWorkspace.getState().select(null);
+    void close();
+  }
 
   if (native) return <NativeSettings harness={native} close={() => setNative(undefined)} />;
   return <Sheet title="Settings" onClose={() => void close()} status={<ConnectionBanner />}>
@@ -95,11 +101,6 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
             <SyncConversationsField value={settings.integrations.syncConversations} onChange={syncConversations => void save({ integrations: { syncConversations } })} />
           </div>
 
-          <UpdateSettings beforeInstall={async () => {
-            if (!await saved()) return false;
-            await flushDrafts();
-            return true;
-          }} />
           <h3 className="form-group-title">Setup</h3>
           <div className="form-group"><FormRow label="Welcome to Terret"><Button variant="gray" onClick={async () => {
             if (await saved()) { useUi.getState().setSettingsOpen(false); onSetup(); }
@@ -110,11 +111,7 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
             acpAgents={settings.acpAgents} editAcp={async id => { if (await saved()) setAcp(id ?? newAcpAgentId()); }}
             onEdit={(id, change) => save({ agents: { [id]: change } })}
             onNative={async h => { if (await saved()) setNative(h.id); }}
-            onTerminal={() => {
-              const { selectedTeamId, screen } = useWorkspace.getState();
-              if (selectedTeamId || screen) useWorkspace.getState().select(null);
-              void close();
-            }} />
+            onTerminal={onTerminal} />
           {acp && <AcpAgentEditor id={acp} agent={settings.acpAgents[acp]} close={() => setAcp(undefined)} />}
           <h3 className="form-group-title">Shared across harnesses</h3>
           <div className="form-group">
@@ -134,6 +131,11 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
           </div>
         </>}
         {tab === "Shortcuts" && <ShortcutEditor overrides={settings.shortcuts} save={save} />}
+        {tab === "Updates" && <UpdateSettings policies={settings.updates} save={save} onTerminal={onTerminal} beforeInstall={async () => {
+          if (!await saved()) return false;
+          await flushDrafts();
+          return true;
+        }} />}
         {tab === "Server" && <>
           <h3 className="form-group-title">Server</h3>
           <div className="form-group">
