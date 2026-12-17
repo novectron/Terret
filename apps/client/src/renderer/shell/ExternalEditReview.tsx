@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChatError } from "../ui/ChatError.tsx";
 import { Button, Sheet, SheetActions } from "../ui/primitives.tsx";
 import type { useExternalEditor } from "./use-external-editor.ts";
 
@@ -6,7 +7,7 @@ export function ExternalEditReview({ external }: { external: ReturnType<typeof u
   const [reviewEditor, setReviewEditor] = useState(false);
   return <>
     {external.edit?.status === "editing" && <div className="composer-warning" role="status">Save and close the draft in your editor to bring it back.</div>}
-    {external.edit?.status === "error" && <div className="composer-warning is-error" role="alert">{external.edit.message}</div>}
+    {external.edit?.status === "error" && <ChatError>{external.edit.message}</ChatError>}
     {external.edit?.status === "conflict" && <>
       <div className="composer-warning"><Button onClick={() => setReviewEditor(true)}>
         Review external edits

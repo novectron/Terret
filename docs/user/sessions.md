@@ -32,6 +32,8 @@ Open **Usage** in the sidebar to see tokens, reported costs and limits for every
 
 Some agents report no cost or no limits. Terret shows what the CLI reports and doesn’t estimate the rest.
 
+When an agent reaches a usage limit, the chat shows the reset date and time if the CLI provides one. You can keep queuing messages. To decide when they go out, turn off **Resume automatically when the usage limit resets** in the chat menu. Once the limit resets, choose **Resume** above the message box.
+
 ## OpenCode activity
 
 Open a subagent call in the transcript to read its conversation. If OpenCode reports a task list, Terret shows the steps and their progress. **Active work** lists running shells for the chat.

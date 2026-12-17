@@ -88,6 +88,7 @@
   gap: var(--space-2);
   padding: var(--space-6);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .empty-subtitle {
   margin: 0;
@@ -332,7 +333,40 @@
 }
 /* The close button is icon-only: pull its padding back so the X sits one gap from the label. */
 .composer-plan-indicator > .btn:last-child { margin-inline-start: calc(-1 * var(--space-1)); }
+.composer-notice, .composer-notice-message, .composer-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.composer-notice {
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.composer-notice-message {
+  flex: 1 1 21rem;
+  min-width: 0;
+}
+.composer-notice-message > .lucide { flex: none; color: var(--label-secondary); }
+.composer-notice-message strong { font: var(--text-headline); }
+.composer-notice-message p {
+  margin: var(--space-1) 0 0;
+  max-height: 16vh;
+  overflow: auto;
+  font: var(--text-callout);
+  color: var(--label-secondary);
+}
+.composer-notice-actions {
+  flex-wrap: wrap;
+  font: var(--text-footnote);
+}
+.composer-notice-actions [role="alert"] {
+  flex-basis: 100%;
+  color: var(--red);
+}
 .composer-send-reason {
+  overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--separator);
   display: flex;
@@ -783,16 +817,13 @@
   font: inherit;
 }
 .composer-warning {
+  overflow-wrap: anywhere;
   margin-bottom: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--amber) 12%, transparent);
   color: var(--amber);
   font: var(--text-footnote);
-}
-.composer-warning.is-error {
-  background: color-mix(in srgb, var(--red) 10%, transparent);
-  color: var(--red);
 }
 .slash-menu {
   transform-origin: left bottom;
@@ -895,7 +926,6 @@
 }
 .popover-content .auto-resume-checkbox { padding: var(--space-2) var(--space-3); padding-inline-start: calc(var(--space-3) + 14px + var(--space-2)); border-top: 1px solid var(--separator); font: var(--text-callout); color: var(--label); }
 .team-chip > .auto-resume-checkbox { margin-top: var(--space-3); }
-.session-limit-time { font: var(--text-footnote); color: var(--label-secondary); }
 .native-setting { width: 100%; }
 .native-settings { overflow-wrap: anywhere; }
 .native-settings > .form-row, .extension-entry > .form-row { padding-inline: 0; }

@@ -7,7 +7,7 @@ import { Button, FormRow } from "../ui/primitives.tsx";
 import { openMaintenance } from "./cli-terminal.ts";
 
 export function CliMaintenance({ harness, probe, cwd, onOpened, mode, beforeOpen, sessionId }: {
-  harness: HarnessInfo; probe?: HarnessProbe; cwd?: string | null; onOpened?(): void; mode?: "settings" | "onboarding"; sessionId?: string;
+  harness: HarnessInfo; probe?: HarnessProbe; cwd?: string | null; onOpened?(): void; mode?: "settings" | "onboarding" | "composer"; sessionId?: string;
   beforeOpen?(): Promise<HarnessProbe | undefined>;
 }) {
   const fallback = useConnection(s => s.server?.dataDir);
@@ -33,15 +33,19 @@ export function CliMaintenance({ harness, probe, cwd, onOpened, mode, beforeOpen
   };
   const instructions = probe?.installed === false && harness.installInstructionsUrl;
   if (!showAction && !prerequisite && !probe?.setup?.hint && !instructions) return null;
+  const link = instructions && <ExternalLink href={instructions}>Install instructions</ExternalLink>;
+  const actions = <>
+    {prerequisite && <ExternalLink href={prerequisite.url}>{prerequisite.label}</ExternalLink>}
+    {mode === "composer" && !prerequisite?.required && link}
+    {showAction && <Button variant="gray" disabled={opening || !directory} onClick={() => void run()}>Install in terminal</Button>}
+    {mode !== "composer" && link}
+    {error && <span role="alert">{error}</span>}
+  </>;
+  if (mode === "composer") return actions;
   const content = <div className="cli-maintenance">
     {probe?.setup?.hint && <span>{probe.setup.hint}</span>}
-    {prerequisite && <>
-      <span>{prerequisite.message}</span>
-      <ExternalLink href={prerequisite.url}>{prerequisite.label}</ExternalLink>
-    </>}
-    {showAction && <Button variant="gray" disabled={opening || !directory} onClick={() => void run()}>Install in terminal</Button>}
-    {instructions && <ExternalLink href={instructions}>Install instructions</ExternalLink>}
-    {error && <span role="alert">{error}</span>}
+    {prerequisite && <span>{prerequisite.message}</span>}
+    {actions}
   </div>;
   return mode ? <FormRow label="Installation" stacked={!!probe?.setup?.hint}>{content}</FormRow> : content;
 }

@@ -5,6 +5,7 @@ import { Paperclip } from "lucide-react";
 import { useEffect, useState } from "react";
 import { queuedRefresh } from "../state/queued-refresh.ts";
 import { Button } from "../ui/primitives.tsx";
+import { ChatError } from "../ui/ChatError.tsx";
 import { attachmentName, queuedPreview } from "./composer-input.ts";
 
 import { compactCommand } from "./composer-commands.ts";
@@ -64,7 +65,7 @@ export function QueuedMessages({ client, sessionId, team, limitHint, sending, on
         limitHint={limitHint} onAction={action => void act(row.id, action)} />)}</ol>
     </section>}
     {notice && <div className="composer-queue-hint" role="status">{notice}</div>}
-    {(error || reading?.error) && <div className="composer-warning is-error" role="alert">{error || reading?.error}</div>}
+    {(error || reading?.error) && <ChatError>{error || reading?.error}</ChatError>}
   </>;
 }
 

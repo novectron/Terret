@@ -347,17 +347,12 @@ details[open] > summary > .chevron {
   color: var(--label-secondary);
 }
 
-.item-notice,
-.item-error {
+.item-notice {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   font: var(--text-callout);
   color: var(--label-secondary);
-}
-.item-error > svg {
-  flex: none;
-  margin-top: var(--space-0_5);
 }
 /* A notice hangs its icon in the gutter like tool rows, so its text lines up with the reply column. */
 .item-notice > svg { flex: none; margin-block-start: var(--space-0_5); }
@@ -401,12 +396,6 @@ button.item-delegation:hover .chevron { color: var(--label); }
 .notice-detail > summary > .chevron { display: inline-block; margin-inline-start: var(--space-1); vertical-align: -1px; }
 .notice-detail > div {
   white-space: pre-wrap;
-}
-.item-error {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
-  color: var(--red);
 }
 .item-divider {
   display: flex;
@@ -671,15 +660,6 @@ fieldset.question { border: 0; padding: 0; margin: 0; min-width: 0; }
   color: var(--label-secondary);
 }
 
-.session-error {
-  max-width: var(--content-max);
-  margin: 0 auto var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
-  color: var(--red);
-  font: var(--text-callout);
-}
 .restore-path {
   display: flex;
   align-items: baseline;
