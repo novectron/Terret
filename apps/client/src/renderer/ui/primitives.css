@@ -470,6 +470,29 @@ details::details-content {
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
+.chat-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font: var(--text-callout);
+}
+.chat-error > svg {
+  flex: none;
+  margin-top: var(--space-0_5);
+  color: var(--red);
+}
+.chat-error > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chat-error[role="alert"] {
+  margin-bottom: var(--space-2);
+  max-height: 20vh;
+  overflow: auto;
+}
+.chat-error:has(> .btn) { align-items: center; }
 .composer-warning {
   display: flex;
   align-items: center;

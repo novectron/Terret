@@ -30,7 +30,7 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
   settings: Settings; onSetup(): void; onPreviewAppearance(appearance: SettingsPatch["appearance"]): void;
 }) {
   const { client, updateSettings } = useConnection(useShallow(s => ({ client: s.client, updateSettings: s.updateSettings })));
-  const [tab, setTab] = useState<Tab>(() => useUi.getState().showUpdates ? "Updates" : "General");
+  const [tab, setTab] = useState<Tab>(() => useUi.getState().settingsTab ?? "General");
   const [native, setNative] = useState<string>();
   const [acp, setAcp] = useState<string>();
   const [error, setError] = useState<string>();

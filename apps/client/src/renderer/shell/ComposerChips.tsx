@@ -148,8 +148,7 @@ export function ComposerChips({ target, content, changeContent, onError, leavePl
           </button>
         </span>
       ))}
-      {limitHint ? <span className="composer-queue-hint">{limitHint}</span> :
-        working && !empty && <span className="composer-queue-hint">{target.kind === "session" && target.fabricTurn ? "Will send after the team turn" : "Will send after the current turn"}</span>}
+      {!limitHint && working && !empty && <span className="composer-queue-hint">{target.kind === "session" && target.fabricTurn ? "Will send after the team turn" : "Will send after the current turn"}</span>}
     </div>
   </>;
 }

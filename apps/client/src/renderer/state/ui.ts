@@ -21,7 +21,7 @@ type UiStore = {
   panelWidth: number | null;
   setPanelWidth(width: number | null): void;
   settingsOpen: boolean;
-  showUpdates?: boolean;
+  settingsTab?: "Updates" | "Harnesses";
   keptWorktree: { path: string | null; deleted: boolean; warning?: string } | null;
   browser: { projectId?: string } | null;
   setBrowser(browser: UiStore["browser"]): void;
@@ -37,7 +37,7 @@ type UiStore = {
   toggleSidebar(): void;
   togglePanel(tab?: string): void;
   openPanel(tab: string): void;
-  setSettingsOpen(open: boolean, showUpdates?: boolean): void;
+  setSettingsOpen(open: boolean, tab?: UiStore["settingsTab"]): void;
   showChanges(target: string | null): void;
   openTerminal(scope: string, t: TerminalTab): void;
 };
@@ -72,7 +72,7 @@ export const useUi = create<UiStore>()(
         set({ panelOpen: !panelOpen, panelExpanded: false });
       },
       openPanel: (tab) => set({ panelOpen: true, panelTab: tab }),
-      setSettingsOpen: (settingsOpen, showUpdates) => set({ settingsOpen, showUpdates }),
+      setSettingsOpen: (settingsOpen, settingsTab) => set({ settingsOpen, settingsTab }),
       showChanges: (target) => set({ changesTarget: target, panelOpen: true, panelTab: "changes" }),
       openTerminal: (scope, tab) => {
         useTerminalLayouts.getState().update(scope, layout => openTab(layout, tab));

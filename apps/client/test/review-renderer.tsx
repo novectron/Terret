@@ -3331,6 +3331,93 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(action === "clear", "Local clear required sign-in");
   });
 
+  await test("usage limits explain the queue and offer Resume only after a manual reset", async render => {
+    const resetAt = Date.now() + 3_600_000;
+    const session = menuSession("limited", "claude", { rateLimitResetAt: resetAt });
+    menuWorkspace(session);
+    const resumes: ParamsOf<"session.resumeAfterLimit">[] = [];
+    connect((method, params) => {
+      if (method === "session.resumeAfterLimit") {
+        resumes.push(params as ParamsOf<"session.resumeAfterLimit">);
+        throw Error("Couldn’t resume");
+      }
+      if (method === "harness.catalog") return catalog;
+    });
+    const initial = useSessionView.getState();
+    const view = applySessionEvent(emptyView(settings), { type: "turn.completed", turnId, outcome: "failed", error: "Provider declined the request" });
+    useSessionView.setState({ sessionId: session.id, view });
+    const update = (patch: Partial<SessionSummary>) => flushSync(() => useWorkspace.setState({
+      sessions: { [session.id]: { ...session, autoResume: false, ...patch } },
+    }));
+    const notice = () => button(".content-composer .composer-notice");
+    try {
+      render(<Main />);
+      check(notice().textContent?.includes("automatically") && notice().querySelector("time")?.dateTime === new Date(resetAt).toISOString() &&
+        !notice().querySelector("button"), "Automatic resume timing was unclear");
+      check(button(".chat-error")?.textContent === "Provider declined the request" && !button(".chat-error[role=alert]"), "Lost or re-announced the failed turn");
+      update({ rateLimitResetAt: null });
+      check(notice().textContent?.includes("No reset time reported") && !notice().querySelector("time, button"), "Unknown reset time offered Resume");
+      update({ rateLimitResetAt: 0, limitResumeAt: resetAt });
+      click(".composer-notice button");
+      await waitForUi(() => !!notice().querySelector("[role=alert]"), "Resume failure was silent");
+      check(resumes.length === 1 && resumes[0]?.sessionId === session.id && resumes[0].resetAt === resetAt, "Resumed the wrong limit");
+      update({ rateLimitResetAt: 0 });
+      check(!notice(), "Stale limit after resume");
+      flushSync(() => useSessionView.setState({ view: { ...view, status: "error", statusMessage: "Session unavailable" } }));
+      check(button(".content-composer .chat-error[role=alert]")?.textContent === "Session unavailable", "Lost live session error");
+    } finally { render(null); useSessionView.setState(initial, true); }
+  });
+
+  await test("agent setup keeps the draft and shows only the actions for the current problem", async render => {
+    const previous = useConnection.getState(), ui = useUi.getState();
+    const settings = defaultSettings();
+    const missing = { ...probe(), installed: false, error: "Claude Code was not found.", setup: { command: ["installer"] } };
+    draftWorkspace();
+    useWorkspace.setState({ harnesses: [fixtureHarnesses.claude!, fixtureHarnesses.codex!], probes: { claude: missing } });
+    const calls: string[] = [];
+    connect((method, params) => {
+      if (method === "terminal.open") { calls.push((params as ParamsOf<"terminal.open">).key); throw Error("Terminal unavailable"); }
+      if (method === "harness.probe") return probe();
+      if (method === "harness.catalog") return catalog;
+    });
+    useConnection.setState({ settings, server: { ...previous.server!, dataDir: "C:/fixture" } });
+    const change = (claude?: HarnessProbe) => flushSync(() => useWorkspace.setState({ probes: { claude } }));
+    const setup = () => button(".composer-notice");
+    const send = () => button('[aria-label="Send"]');
+    try {
+      render(draftComposer);
+      edit(".composer-box textarea", "Keep my draft");
+      check(send().disabled && send().getAttribute("aria-describedby") === button(".composer-notice [role=status]").id &&
+        !button(".composer-send-reason") && setup().textContent?.includes("choose another agent"), "Missing or duplicate setup reason");
+      check(!calls.length && setup().querySelector("a")?.href === fixtureHarnesses.claude!.installInstructionsUrl, "Missing install guidance");
+      click(".composer-notice button");
+      await waitForUi(() => !!setup().querySelector("[role=alert]"), "Lost the terminal error");
+      check(calls.join() === "install:claude", "Wrong install action");
+      const prerequisite = { required: true, message: "Install Git first.", label: "Get Git", url: "https://git-scm.com/" };
+      change({ ...missing, setup: { prerequisite } });
+      check(setup().querySelectorAll("a").length === 1 && setup().querySelector("a")?.href === prerequisite.url &&
+        !setup().querySelector("[role=alert]"), "Missing Git kept the previous install actions");
+      change({ ...probe(false), setup: { prerequisite } });
+      check(setup().textContent?.includes(prerequisite.message) && setup().querySelector("a")?.href === prerequisite.url &&
+        !setup().textContent?.includes("Sign in"), "Sign-in took precedence over Git");
+      change(probe(false));
+      check(button(".composer-notice button").textContent?.trim() === "Sign in" && !setup().querySelector("a, [role=alert]"), "Stale install action");
+      click(".composer-notice button");
+      await waitForUi(() => calls.includes("login:claude"), "Missing sign-in action");
+      change({ ...probe(), ready: false, error: "CLI startup failed" });
+      check(setup().textContent?.includes("CLI startup failed") && !setup().textContent?.includes("Sign in"), "Startup failure asked for sign-in");
+      flushSync(() => useConnection.setState({ settings: { ...settings, agents: { claude: { executable: "missing.exe" } } } }));
+      change({ ...missing, setup: { hint: "Change or clear binary path." }, error: "Missing file: missing.exe" });
+      check(setup().textContent?.includes("missing.exe") && !setup().querySelector("a"), "Broken path offered installation");
+      click(".composer-notice button");
+      check(useUi.getState().settingsOpen && useUi.getState().settingsTab === "Harnesses", "Wrong settings destination");
+      change();
+      click(".composer-notice button:last-child");
+      await waitForUi(() => !setup() && !send().disabled, "Rechecking the CLI did not unblock Send");
+      check(document.querySelector("textarea")?.value === "Keep my draft" && !send().hasAttribute("aria-describedby"), "Recovery lost the draft or kept a stale reason");
+    } finally { render(null); useConnection.setState(previous, true); useUi.setState(ui, true); }
+  });
+
   await test("catalog and model errors retry in place without committing a failed choice", async render => {
     draftWorkspace();
     useWorkspace.setState({ catalogs: {} });
@@ -3344,15 +3431,15 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     render(draftComposer);
     await wait(35);
     edit(".composer-box textarea", "Hello");
-    check(button(".composer-send-reason").textContent?.includes("Catalog unavailable"), "Missing catalog error");
-    click(".composer-send-reason button");
+    check(button(".composer-notice").textContent?.includes("Catalog unavailable"), "Missing catalog error");
+    click(".composer-notice button");
     await wait(35);
-    check(!button(".composer-send-reason"), "Catalog did not recover");
+    check(!button(".composer-notice") && !button(".composer-send-reason"), "Catalog did not recover");
     pickNew();
     await wait(35);
-    const error = button(".composer-warning[role=alert]");
+    const error = button(".chat-error[role=alert]");
     check(error.textContent?.includes("select New. Using Old. Deadline expired") && !draftStore.getState().launch.model, "Failed choice committed");
-    click(".composer-warning[role=alert] button");
+    click(".chat-error[role=alert] button");
     await wait(35);
     check(draftStore.getState().launch.model === "New", "Validation retry did not commit");
   });
@@ -3700,7 +3787,8 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const harnesses = ["first", "third"].map(id => ({ id, displayName: "Harness " + id, capabilities: {},
       installInstructionsUrl: "https://example.com/" + id, terminalCommands: { interactive: [id], login: [id, "login"] } }));
     const account = "private@example.test";
-    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, setup: { command: ["installer", "first"] } }, third: { ...probe(), auth: { state: "signed-in", account, detail: "private org" } } } });
+    const missing = "Harness first was not found.";
+    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, error: missing, setup: { command: ["installer", "first"] } }, third: { ...probe(), auth: { state: "signed-in", account, detail: "private org" } } } });
     render(<SettingsSheet settings={defaultSettings()} onSetup={() => {}} onPreviewAppearance={() => {}} />);
     button("#tab-General").focus();
     flushSync(() => { key("ArrowDown"); });
@@ -3708,6 +3796,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const pane = () => document.querySelector<HTMLElement>(".settings-pane")!;
     const press = (label: string) => flushSync(() => [...pane().querySelectorAll("button")].find(b => b.textContent === label)!.click());
     check(document.activeElement?.id === "tab-Harnesses", "ArrowDown did not select and focus Harnesses");
+    check(pane().querySelector(".cli-status")?.textContent === missing, "Settings repeated the missing CLI status");
     check(pane().querySelectorAll("section").length === 3 && pane().querySelectorAll("a").length === 1, "Missing registered harness, or install link on an installed CLI");
     check(pane().querySelector('section[aria-label="Custom ACP agents"] .settings-agents-heading button')?.textContent === "Add ACP agent…",
       "ACP agents have no dedicated Add control");
@@ -3728,6 +3817,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       render(<AgentSettings compact agents={{}} onTerminal={() => {}} />);
       const section = (id: string) => document.querySelector('section[aria-label="Harness ' + id + '"]')!;
       check(section("first").querySelector("button.btn-gray")?.textContent === "Install in terminal", "Missing install button in setup");
+      check(section("first").querySelector(".cli-status")?.textContent === missing, "Setup repeated the missing CLI status");
       const link = section("first").querySelector("a")!;
       link.parentElement!.style.setProperty("--accent-text", "#123456");
       check(getComputedStyle(link).color === getComputedStyle(section("first")).color, "Setup instructions should use the label color");

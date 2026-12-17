@@ -179,6 +179,8 @@ it.each([
   "collapse holds the clicked line and scrolling up keeps follow paused",
   "a rejected first goal stays editable and retries on its created session",
   "goal entry points respect a pending model and allow signed-out local clear",
+  "usage limits explain the queue and offer Resume only after a manual reset",
+  "agent setup keeps the draft and shows only the actions for the current problem",
   "catalog and model errors retry in place without committing a failed choice",
   "a closed team chip shows configured effort before and after changing model",
   "team suggestion Review preloads the sheet and waits for Create team",

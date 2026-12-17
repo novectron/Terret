@@ -122,7 +122,7 @@ export function Sidebar({ onNewSession }: { onNewSession: (projectId?: string | 
 
       <div className="sidebar-footer">
         {screenRows("footer")}
-        <button type="button" className="list-row" onClick={() => setSettingsOpen(true, count > 0)}>
+        <button type="button" className="list-row" onClick={() => setSettingsOpen(true, count > 0 ? "Updates" : undefined)}>
           <SettingsIcon size={16} strokeWidth={1.75} className="icon" />
           <span className="label">Settings</span>
           {count > 0 && <small aria-label={updateLabel(count)} title={updateLabel(count)}>{count} {count === 1 ? "update" : "updates"}</small>}

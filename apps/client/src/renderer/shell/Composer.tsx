@@ -1,4 +1,5 @@
 import { Button } from "../ui/primitives.tsx";
+import { ChatError } from "../ui/ChatError.tsx";
 import { useUi } from "../state/ui.ts";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { ComposerEditor } from "./ComposerEditor.tsx";
@@ -14,8 +15,7 @@ import { draftStore, setDrafts } from "../state/composer-drafts.ts";
 import { useConnection } from "../state/connection.ts";
 import { useCatalog, useWorkspace } from "../state/workspace.ts";
 import { activeCatalog, useSessionView } from "../state/session-view.ts";
-import { CliSignIn } from "./CliSignIn.tsx";
-import { CliMaintenance } from "./CliMaintenance.tsx";
+import { ComposerSetup } from "./ComposerSetup.tsx";
 import { addQuote, emptyDraft, restoreQueuedInput, type ComposerDraft } from "./composer-input.ts";
 import { useExternalEditor } from "./use-external-editor.ts";
 import { composerCommandPlan, hostAction } from "./composer-commands.ts";
@@ -173,6 +173,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
     runConversationAction: conversation.run, recordPrompt: prompts.record, onSend, onSteer, onCompact,
   });
   const showReason = !!blocked && (!empty || attempts > 0 || !!cliProblem || !!permissionWarning || !!modelBlock);
+  const setupBlocksSend = info && showReason && (blocked === cliProblem || blocked === catalogState?.error);
+  // Existing sessions can keep running even if a prerequisite for starting a new CLI disappears.
+  const showSetup = info && (setupBlocksSend || (!isNew && connected && probe?.setup?.prerequisite?.required));
+  const sendError = error || content.shellError || shellError || gitError;
   const sendsMessage = action.kind === "send" || action.kind === "compact";
   const canSteer = working && !limitHint && !!onSteer && !content.plan && !content.goal && sendsMessage;
   const canInterrupt = working && !limitHint && sendsMessage && !shell?.running;
@@ -193,11 +197,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
         }).catch(showError);
       }} />
 
-    {probe && info && <CliMaintenance harness={info} probe={probe} cwd={cwd} sessionId={sessionId} />}
+    {showSetup && <ComposerSetup key={harness} harness={info} probe={probe} cwd={cwd} sessionId={sessionId}
+      canSwitch={isNew && harnesses.length > 1} catalogError={setupBlocksSend && !cliProblem ? catalogState?.error : undefined}
+      reasonId={setupBlocksSend ? reasonId : undefined} attempts={setupBlocksSend ? attempts : 0} />}
     {shellMode && <div className="composer-warning">This command runs as you, with your terminal permissions.</div>}
-    {(error || content.shellError || shellError || gitError) && <div className="composer-warning is-error" role="alert">{error || content.shellError || shellError || gitError}</div>}
+    {sendError && <ChatError>{sendError}</ChatError>}
     {!team && <ExternalEditReview external={external} />}
-    {modelError && <div className="composer-warning is-error" role="alert">{modelError.message} <Button onClick={retryModel}>Retry</Button></div>}
+    {modelError && <ChatError action={<Button variant="gray" onClick={retryModel}>Retry</Button>}>{modelError.message}</ChatError>}
     {conversation.sheets}
     <div className={isNew ? "composer-set" : undefined}>
       <div className="composer-box focus-field">
@@ -225,12 +231,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
           shellMode={shellMode} stopCommand={shell?.running && target.kind === "session" ?
             () => void client?.request("terminal.command.stop", { sessionId: target.sessionId, id: shell.running! }).catch(showError) : undefined}
           onStop={onStop} reasonId={showReason ? reasonId : undefined} blocked={blocked} onSend={() => void submit("send")} />
-        {showReason &&
+        {showReason && !setupBlocksSend &&
           <div id={reasonId} className="composer-send-reason" role="status">
             <span key={attempts}>{attempts > 0 && "Can’t send. "}{blocked}</span>
-            {blocked === catalogState?.error && <Button onClick={() => useWorkspace.getState().invalidateCatalogs(harness)}>Retry</Button>}
-            {blocked === cliProblem && probe?.installed && !probe.setup?.prerequisite?.required && <CliSignIn
-              harness={info} cwd={cwd} sessionId={sessionId} />}
           </div>}
       </div>
       {isNew && <ComposerPlace project={project} projectGit={projectGit} workspace={workspace} onError={showError} />}

@@ -43,7 +43,6 @@ export function TitleBar({ title }: { title: string }) {
   const project = useWorkspace(s => session && s.projects.find(p => p.id === session.projectId));
   const place = session && session.projectId !== CHATS_PROJECT_ID &&
     [project?.name, (session.worktree ?? session.sharedWorktree)?.branch].filter(Boolean).join(" · ");
-  const reset = session?.rateLimitResetAt ? new Date(session.rateLimitResetAt) : null;
   const shownPath = useDisplayPath(true);
   return (
     <header className="titlebar drag" {...colors}>
@@ -53,9 +52,6 @@ export function TitleBar({ title }: { title: string }) {
         <div className="titlebar-text">{session && !session.nativeGone ? <div className="session-heading"><SessionMenuTrigger key={session.id} session={session} />
           {enabled && session.team && session.presence && <PresenceDot presence={session.presence} label={!folder || session.presence !== "working"} />}
           {folder && <span className="session-folder no-drag" title={shownPath(folder)}>Working in {shortFolder(folder)}</span>}
-          {session.rateLimitResetAt !== 0 && <span className="session-limit-time">Usage limit{reset &&
-            <> · resets <time title={reset.toLocaleString()} dateTime={reset.toISOString()}>
-              {reset.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></>}</span>}
         </div> : draftHarness ? <DraftTitle title={title} /> : <div className="titlebar-title">{title}</div>}
           {place && <p title={shownPath(session.cwd)}>{place}</p>}</div>
       </div>

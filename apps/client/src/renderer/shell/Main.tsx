@@ -1,12 +1,16 @@
 import { useSessionActions } from "./use-session-actions.tsx";
 import { useSessionGoal, effectiveSettings } from "./use-session-goal.ts";
 import { useAction } from "../ui/use-action.ts";
+import { Clock3, Pause } from "lucide-react";
+import { usageDateTime } from "../usage/usage-date.ts";
+import { ComposerNotice } from "./ComposerNotice.tsx";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { useDisplayPath } from "../ui/path-display.ts";
 import { CHATS_PROJECT_ID, hasRunningTurn, type RequestResponse } from "@terret/protocol";
 import { forwardRef, useImperativeHandle, useMemo, useRef, useEffect } from "react";
 import { TranscriptActionsContext } from "../transcript/actions.ts";
 import { Button } from "../ui/primitives.tsx";
+import { ChatError } from "../ui/ChatError.tsx";
 import { useHarnessColors } from "../ui/harness-colors.ts";
 import { useConnection } from "../state/connection.ts";
 import { useUi } from "../state/ui.ts";
@@ -104,8 +108,11 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
   }, [selectedId]);
 
   if (loadError) return <main className="content" {...colors}><ConnectionBanner />
-    <div className="empty-state"><p role="alert">Could not load the workspace. {loadError}</p>
-      <Button disabled={!client} onClick={() => void useWorkspace.getState().load()}>Try again</Button></div></main>;
+    <div className="empty-state">
+      <strong>Couldn’t load the workspace</strong>
+      <p className="empty-subtitle" role="alert">{loadError}</p>
+      <Button variant="gray" disabled={!client} onClick={() => void useWorkspace.getState().load()}>Try again</Button>
+    </div></main>;
   if (!selectedId) return <NewSessionScreen {...{ probesChecked, colors, composer, send, changeGoal }} />;
 
   const settings = effectiveSettings(view, summary);
@@ -117,11 +124,10 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
       : attention && delegatedRequest ? { sessionId: attention.id, id: delegatedRequest.id, kind: delegatedRequest.kind, source: attention.title } : undefined
     : undefined;
   const resumeAt = summary?.limitResumeAt ?? null;
-  let limitHint: string | undefined;
-  if (resumeAt !== null) limitHint = "Will send when you resume";
-  else if (summary && summary.rateLimitResetAt !== 0) {
-    limitHint = summary.autoResume ? "Will send when the usage limit resets" : "Will send when you resume";
-  }
+  const limited = summary && summary.rateLimitResetAt !== 0;
+  const limitHint = resumeAt !== null ? "Resume to send queued messages."
+    : !limited ? undefined : summary.autoResume ? "Queued messages will send automatically after the reset."
+    : "Choose Resume after the reset to send queued messages.";
 
   return (
     <main className="content" {...colors}>
@@ -132,11 +138,6 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
         <span title={shownPath(backup.path)}>Original files backup</span>
         <HandoffBackupActions sessionId={summary.id} backup={backup} />
       </div>)}
-      {!gone && summary && client && (resumeAt !== null
-        ? <ResumeBanner key={selectedId} message="Usage limit has reset" resume={() =>
-          client.request("session.resumeAfterLimit", { sessionId: selectedId, resetAt: resumeAt })} />
-        : summary.team?.held && <ResumeBanner key={selectedId} message="Held · Team deliveries are paused."
-          resume={() => client.request("team.resume", { sessionId: selectedId })} />)}
       {view ? (
         view.items.length || view.children.length || working ? (
           <TranscriptActionsContext.Provider value={actions}>
@@ -156,9 +157,19 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
           <p className={viewError ? "empty-subtitle" : "empty-subtitle deferred-status"}>{viewError ?? "Loading…"}</p>
         </div>
       )}
-      {view?.status === "error" && view.statusMessage && <div className="session-error selectable" role="alert">{view.statusMessage}</div>}
       {sheets}
       <div className="content-composer">
+        {view?.status === "error" && view.statusMessage && <ChatError>{view.statusMessage}</ChatError>}
+        {!gone && summary && limited && <ComposerNotice icon={<Clock3 size={20} />}
+          title="Usage limit reached"
+          detail={<>{summary.rateLimitResetAt
+            ? <>Resets <time dateTime={new Date(summary.rateLimitResetAt).toISOString()}>{usageDateTime.format(summary.rateLimitResetAt)}</time>. </>
+            : "No reset time reported. "}{limitHint}</>} />}
+        {!gone && summary && client && (resumeAt !== null && limitHint
+          ? <ResumeNotice key={selectedId + ":" + resumeAt} title="Usage limit has reset" detail={limitHint} resume={() =>
+            client.request("session.resumeAfterLimit", { sessionId: selectedId, resetAt: resumeAt })} />
+          : summary.team?.held && <ResumeNotice key={selectedId} title="Team deliveries paused" detail="Resume to receive team messages."
+            resume={() => client.request("team.resume", { sessionId: selectedId })} />)}
         {!gone && summary && goal && <GoalIndicator harness={summary.harness} key={selectedId} sessionId={selectedId} goal={goal}
           working={working} continuing={!!view?.nativeFollowUp} inCli={view?.cliAttached} />}
         {!gone && request && client && (
@@ -216,21 +227,22 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
   );
 });
 
-function ResumeBanner({ message, resume }: { message: string; resume(): Promise<unknown> }) {
+function ResumeNotice({ title, detail, resume }: { title: string; detail: string; resume(): Promise<unknown> }) {
   const { pending, error, act } = useAction();
-  return (
-    <div className="banner" role="status" data-state={error ? "error" : "info"}>
-      <span>{error || message}</span>
-      <Button variant="gray" disabled={pending} onClick={() => void act(resume)}>Resume</Button>
-    </div>
-  );
+  return <ComposerNotice icon={<Pause size={20} />} title={title} detail={detail} actions={<>
+    <Button variant="gray" disabled={pending} onClick={() => void act(resume)}>Resume</Button>
+    {error && <span role="alert">{error}</span>}
+  </>} />;
 }
 
 function NewSessionScreen({ probesChecked, colors, composer, send, changeGoal }: {
   probesChecked: boolean; colors: ReturnType<typeof useHarnessColors>; composer: React.RefObject<ComposerHandle | null>;
 } & Pick<ReturnType<typeof useSessionGoal>, "send" | "changeGoal">) {
   if (!probesChecked) return <main className="content" {...colors}><ConnectionBanner />
-    <div className="empty-state" role="status">Checking harnesses…</div></main>;
+    <div className="empty-state" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <p className="empty-subtitle">Checking harnesses…</p>
+    </div></main>;
   return (
     <main className="content" {...colors}>
       <ConnectionBanner />

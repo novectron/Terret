@@ -1,4 +1,5 @@
 import { useHarnessInfo } from "../state/workspace.ts";
+import { ChatError } from "../ui/ChatError.tsx";
 import { useAction } from "../ui/use-action.ts";
 import { deliveryParts } from "@terret/acf-agent";
 import { CodeBlock, CopyButton } from "../ui/CodeBlock.tsx";
@@ -26,7 +27,6 @@ import {
   Search,
   SquareTerminal,
   Wrench,
-  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { useTranscriptActions } from "./actions.ts";
@@ -209,12 +209,7 @@ const OtherItem = memo(function OtherItem({ item, harness }: { harness?: string;
         </div>
       );
     case "error":
-      return (
-        <div className="item-error">
-          <XCircle size={14} />
-          <span className="selectable">{item.message}</span>
-        </div>
-      );
+      return <ChatError historical>{item.message}</ChatError>;
   }
 });
 
