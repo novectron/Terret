@@ -77,7 +77,10 @@ export function UpdateSettings({ policies, save, beforeInstall, onTerminal }: Pr
     {error && <p className="form-error" role="alert">{error}</p>}
     {state && <AppUpdate state={state} beforeInstall={beforeInstall}
       policy={state.phase !== "disabled" && policy("Terret", policies.app)} />}
-    <h3 className="form-group-title">Agent CLIs</h3>
+    <div className="update-heading">
+      <div><h3 className="form-group-title">Agent CLIs</h3>
+        {targets.some(t => t.action?.kind === "open-cli") && <p>Update in CLI starts the updater in Terret’s terminal.</p>}</div>
+    </div>
     <div className="form-group">
       {harnesses.filter(h => effectiveCapabilities(h).updates).map(h => {
         const target = targets.find(t => t.id === h.id);

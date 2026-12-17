@@ -1,5 +1,6 @@
 import type { SessionConfig } from "@terret/harness-api";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { codexUpdate } from "../src/updates.ts";
 import { CodexHarness } from "../src/index.ts";
 import { httpMcpServerArgs } from "../src/connection.ts";
 import * as resolve from "../src/resolve.ts";
@@ -36,7 +37,22 @@ it("shares a single replacement when concurrent utility callers discover a close
 });
 
 describe("Codex session launch", () => {
-  it("offers checks only for a confirmed npm CLI and leaves desktop upgrades with the app", async () => {
+  it("uses the exact WinGet package instead of the standalone command for a managed CLI", async () => {
+    const help = vi.fn(async () => " update   Update Codex");
+    const installed = { file: "C:/Microsoft/WinGet/Links/codex.exe", env: {} };
+    const url = "https://example.invalid/";
+    expect(await codexUpdate(installed, async name => name, help, url)).toMatchObject({
+      route: "winget", source: { kind: "winget", id: "OpenAI.Codex" },
+      action: { command: ["winget", "upgrade", "--id", "OpenAI.Codex", "--exact", "--source", "winget"] },
+    });
+    const missing = await codexUpdate(installed, async () => undefined, help, url);
+    expect(missing.action?.command).toBeUndefined();
+    expect(missing.action?.updateUrl).toBe(url);
+    expect(missing.source).toBeUndefined();
+    expect(help).not.toHaveBeenCalled();
+  });
+
+  it("uses npm for a confirmed npm CLI and leaves desktop upgrades with the app", async () => {
     const fake = new FakeCodex().on("account/read", () => ({ account: null, requiresOpenaiAuth: false }));
     vi.spyOn(resolve, "resolveCodex").mockReturnValue({ file: process.execPath, env: {
       CODEX_MANAGED_BY_NPM: "1", CODEX_MANAGED_PACKAGE_ROOT: "C:/prefix/node_modules/@openai/codex",

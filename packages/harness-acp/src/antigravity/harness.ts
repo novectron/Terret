@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { isObject, type Harness, type UpdateProvider } from "@terret/harness-api";
+import { isObject, wingetRoute, type Harness, type UpdateProvider } from "@terret/harness-api";
 import type { CommandOption, HarnessProbe } from "@terret/protocol";
 import { AcpError, SignInRequired, type Connection } from "../connection.ts";
 import type { Tool } from "../events.ts";
@@ -26,10 +26,16 @@ export class AntigravityHarness extends AcpHarness {
   readonly testedVersion = "1.5.30";
   readonly installInstructionsUrl = "https://antigravity.google/docs/getting-started?tab=cli";
   readonly updates: UpdateProvider = {
-    probe: async () => {
+    probe: async tool => {
       const path = this.cliExecutable();
       if (!path) return;
-      return { path, version: await cliVersion(path), route: "manual", action: { updateUrl: this.installInstructionsUrl } };
+      const version = await cliVersion(path);
+      const winget = await wingetRoute(path, "Google.AntigravityCLI", "agy", tool, this.installInstructionsUrl);
+      if (winget) return { path, version, ...winget };
+      const help = await inspect(path, ["--help"]).catch(() => "");
+      if (/^\s*update\s+\S/m.test(help))
+        return { path, version, route: "self", action: { command: ["agy", "update"], executablePolicy: "configured-cli" } };
+      return { path, version, route: "manual", action: { updateUrl: this.installInstructionsUrl } };
     },
   };
   override readonly terminalCommands: Harness["terminalCommands"] = {

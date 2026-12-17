@@ -14,9 +14,13 @@ A harness connects Terret to a CLI installed on your PC. Open **Settings → Har
 Open **Settings → Updates**. Compare **Installed**, **Last tested** and **Latest available**. Older and newer versions can both work. Individual features such as team delivery may require support from the CLI.
 
 1. Choose **Check** to refresh that agent. **Unknown** means Terret cannot confirm a release for this installation.
-2. Choose **Update in CLI** to open the vendor's updater, or follow **Update instructions** when shown. OpenCode uses `opencode upgrade`.
+2. Choose **Update in CLI** to open the vendor's updater, or follow **Update instructions** when shown.
 3. If work is active, review the affected conversations and team members. **Cancel** leaves the terminal closed. **Continue** opens the updater. Terret leaves the work running, but the updater may interrupt it.
 4. Follow the terminal prompts. Terret reads the installed version again when the process exits. Follow any restart guidance for existing sessions.
+
+For WinGet installations, Terret checks the matching CLI package. OpenCode runs `opencode upgrade` and uses its own installation method. For an npm install of OpenCode 2, Terret checks the official CLI release channel. Restart the OpenCode server to use an updated binary in existing sessions.
+
+Antigravity offers `agy update` when the installed CLI supports it. You can use it even when Terret has no release feed and shows **Unknown**. For the CLI bundled with the Codex desktop app, follow the desktop update instructions.
 
 Update custom ACP commands yourself. [Updating Terret](updates.md) leaves your CLIs unchanged.
 

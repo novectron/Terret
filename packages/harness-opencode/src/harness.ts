@@ -10,6 +10,7 @@ import { readChildren } from "./children.ts";
 import { catalog, listModels } from "./catalog.ts";
 import { history, messages } from "./history.ts";
 import { cliVersion, startServer, UnsupportedVersion, type Server } from "./server-process.ts";
+import { openCodeUpdate } from "./updates.ts";
 import { OpenCodeSession } from "./session.ts";
 
 function resolveOpenCode(override?: string | null) {
@@ -19,11 +20,6 @@ function resolveOpenCode(override?: string | null) {
     const binary = join(dirname(path), "node_modules", "@opencode", "cli", "bin", "opencode.exe");
     if (trustedFile(binary)) return binary;
   }
-}
-
-function updateAction() {
-  return { command: ["opencode", "upgrade"], executablePolicy: "configured-cli" as const,
-    hint: "Run opencode upgrade to check for updates.", restartNote: "Restart the OpenCode server to use the updated version in existing sessions." };
 }
 
 export class OpenCodeHarness implements Harness {
@@ -39,12 +35,11 @@ export class OpenCodeHarness implements Harness {
   readonly installInstructionsUrl = "https://opencode.ai/docs/";
   readonly testedVersion = "2.4.3";
   readonly updates: UpdateProvider = {
-    probe: async () => {
+    probe: async tool => {
       const path = this.cliExecutable();
       if (!path) return;
       const version = await cliVersion(path, this.cli.extraArgs).catch(() => null);
-      const npm = /[\\/]node_modules[\\/]@opencode[\\/]cli[\\/]/i.test(path);
-      return { path, version, route: npm ? "npm" : "self", action: updateAction() };
+      return { path, version, ...await openCodeUpdate(path, version, tool) };
     },
   };
   readonly capabilities: CapabilityFlags = {

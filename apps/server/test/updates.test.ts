@@ -146,6 +146,8 @@ it("refreshes the local version on terminal exit without losing a partial update
   const router = new Router();
   center.register(router);
   await router.dispatch("updates.check", {}, { clientId: "test" });
+  await center.refreshLocal("fake");
+  expect(changed.mock.lastCall![0][0]).toMatchObject({ current: "1.0.0", latest: "1.3.0", status: "available" });
   install.version = "1.2.0";
   await center.refreshLocal("fake");
   expect(changed.mock.lastCall![0][0]).toMatchObject({ current: "1.2.0", latest: "1.3.0", status: "available" });
@@ -176,6 +178,19 @@ it("distinguishes missing installations, unknown sources, failed lookups and man
   expect(await check()).toMatchObject([{ action: { kind: "link", url: install.action.updateUrl } }]);
   await expect(client.request("updates.preflight", { target: "fake" })).rejects.toThrow(/no CLI update command/);
   expect(lookup).toHaveBeenCalledOnce();
+});
+
+it("can report a release without enabling a command, including during a manual check with notifications off", async () => {
+  const { server, connect, install } = fixture();
+  install.action = undefined;
+  await server.start();
+  const client = await connect();
+  await client.request("settings.set", { updates: { harnesses: { fake: "off" } } });
+  lookup.mockResolvedValue("1.3.0");
+  const [row] = await client.request("updates.check");
+  expect(row).toMatchObject({ status: "available", policy: "off", latest: "1.3.0" });
+  expect(row?.action).toBeUndefined();
+  await expect(client.request("updates.preflight", { target: "fake" })).rejects.toThrow(/no CLI update command/);
 });
 
 it("requires confirmation of newly affected work and rejects stale commands without stopping sessions", async () => {

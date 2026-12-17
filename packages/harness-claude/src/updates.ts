@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { readSettingsFile, type SetupTool, type UpdateRoute } from "@terret/harness-api";
+import { readSettingsFile, wingetRoute, type SetupTool, type UpdateRoute } from "@terret/harness-api";
 import { folderKey } from "@terret/platform";
 import { claudeSettingsFile } from "./settings-files.ts";
 
@@ -18,13 +18,8 @@ function channel(args: string[]) {
 }
 
 export async function claudeUpdate(path: string, args: string[], tool: SetupTool, instructions: string): Promise<UpdateRoute> {
-  if (/[\\/]WinGet[\\/]/i.test(path)) {
-    const executable = await tool("winget");
-    const id = "Anthropic.ClaudeCode";
-    return executable ? { route: "winget", source: { kind: "winget", executable, id },
-      action: { command: [executable, "upgrade", id] } } :
-      { route: "winget", action: { hint: "See the Claude Code install instructions to update this WinGet installation.", updateUrl: instructions } };
-  }
+  const winget = await wingetRoute(path, "Anthropic.ClaudeCode", "claude", tool, instructions);
+  if (winget) return winget;
   const action = { command: ["claude", "update"], executablePolicy: "configured-cli" as const };
   const tag = channel(args);
   if (/[\\/]node_modules[\\/]@anthropic-ai[\\/]claude-code[\\/]/i.test(path)) {
