@@ -217,6 +217,12 @@ export class TerretServer {
           this.broadcast("harness.changed", { harness: id });
         }
         if (launch?.purpose === "maintenance") this.refreshCli(launch.owner.harness);
+        if (launch?.purpose === "login" || launch?.purpose === "interactive" || launch?.purpose === "configuration") {
+          const { harness } = launch.owner;
+          sessionOpsRegistry.invalidateHarness(this.sessions, harness, true);
+          this.sessions.harnesses.get(harness)?.invalidateProbe?.();
+          this.broadcast("harness.changed", { harness, cliChanged: true });
+        }
         if (launch?.purpose === "conversation") await sessionOpsCli.catchUpAfterCli(this.sessions, launch.owner.sessionId, launch.nativeId, () => !!this.stopping);
       },
       notifyClient: (clientId, method, params) => this.connections.get(clientId)?.notify(method, params),
@@ -268,7 +274,7 @@ export class TerretServer {
     registerNativeSettings(this.router, this.sessions);
     registerExtensions(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
     registerConfiguration(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
-    registerHarnessRoutes(this.router, this.sessions, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
+    registerHarnessRoutes(this.router, this.sessions, this.updates, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
     sessionOpsProjects.registerProjectRoutes(this.router, this.sessions);
     registerScriptRoutes(this.router, this.sessions);
     sessionOpsTranscript.registerTranscriptRoutes(this.router, this.sessions);

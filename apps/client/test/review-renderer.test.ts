@@ -117,6 +117,7 @@ it.each([
   "CLI updates confirm new work, restore focus and leave manual checks available",
   "native sheets trap focus and preserve the original invoker when dismissed",
   "label, accent text and focus meet contrast in the window and prompt bubbles",
+  "reattaching a finished update terminal leaves readiness checks to the server",
   "keyboard terminal activation keeps the tab focused and Tab then reaches xterm",
   "opening a browser attachment reports a bridge error and is retryable",
   "custom themes preview, refuse unreadable colors, save, import and delete",

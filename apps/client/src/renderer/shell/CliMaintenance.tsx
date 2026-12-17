@@ -1,6 +1,7 @@
 import { errorText } from "../../shared/error-text.ts";
 import type { HarnessInfo, HarnessProbe } from "@terret/protocol";
 import { useState } from "react";
+import { cliReadiness } from "../state/cli-readiness.ts";
 import { useConnection } from "../state/connection.ts";
 import { ExternalLink } from "../ui/ExternalLink.tsx";
 import { Button, FormRow } from "../ui/primitives.tsx";
@@ -14,9 +15,8 @@ export function CliMaintenance({ harness, probe, cwd, onOpened, mode, beforeOpen
   const directory = cwd ?? fallback;
   const [error, setError] = useState<string>();
   const [opening, setOpening] = useState(false);
-  if (mode !== "settings" && probe?.installed && !probe.setup?.prerequisite?.required) return null;
-  const canMaintain = (candidate: HarnessProbe) => !candidate.installed && !!candidate.setup?.command?.length;
-  const showAction = probe && canMaintain(probe);
+  const { required, canInstall, instructions } = cliReadiness(harness, probe);
+  if (mode !== "settings" && probe?.installed && !required) return null;
   const prerequisite = probe?.setup?.prerequisite;
   const run = async () => {
     if (!directory || !probe) return;
@@ -24,20 +24,19 @@ export function CliMaintenance({ harness, probe, cwd, onOpened, mode, beforeOpen
     setError(undefined);
     try {
       const checked = beforeOpen ? await beforeOpen() : probe;
-      if (!checked || checked.installed !== probe.installed || !canMaintain(checked)) return;
+      if (!checked || !cliReadiness(harness, checked).canInstall) return;
       await openMaintenance(harness, checked, directory, sessionId);
       onOpened?.();
     }
     catch (err) { setError(errorText(err)); }
     finally { setOpening(false); }
   };
-  const instructions = probe?.installed === false && harness.installInstructionsUrl;
-  if (!showAction && !prerequisite && !probe?.setup?.hint && !instructions) return null;
+  if (!canInstall && !prerequisite && !probe?.setup?.hint && !instructions) return null;
   const link = instructions && <ExternalLink href={instructions}>Install instructions</ExternalLink>;
   const actions = <>
     {prerequisite && <ExternalLink href={prerequisite.url}>{prerequisite.label}</ExternalLink>}
-    {mode === "composer" && !prerequisite?.required && link}
-    {showAction && <Button variant="gray" disabled={opening || !directory} onClick={() => void run()}>Install in terminal</Button>}
+    {mode === "composer" && link}
+    {canInstall && <Button variant="gray" disabled={opening || !directory} onClick={() => void run()}>Install in terminal</Button>}
     {mode !== "composer" && link}
     {error && <span role="alert">{error}</span>}
   </>;

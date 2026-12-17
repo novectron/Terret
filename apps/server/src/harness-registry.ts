@@ -1,5 +1,4 @@
 import { isTeamMember } from "./session-membership.ts";
-import { ReleaseChecks } from "./release-checks.ts";
 import { recordStop } from "./session-entry.ts";
 import { isDeepStrictEqual } from "node:util";
 import { describeHarness, type Harness } from "@terret/harness-api";
@@ -86,7 +85,6 @@ export class HarnessRegistry {
 }
 
 export class HarnessProbeState {
-  readonly releases = new ReleaseChecks();
   readonly setupCache = new Map<string, { key: string; until: number; setup: HarnessProbe["setup"] }>();
   readonly desktopRequests = new Map<string, Promise<HarnessProbe>>();
   setupChecks = 0;
@@ -102,7 +100,6 @@ export function listHarnesses(core: Pick<SessionCore, "harnesses">): HarnessInfo
 export function invalidateHarness(core: Pick<SessionCore, "probes" | "harnesses" | "entries" | "log">, id: string, probeOnly = false): void {
   core.probes.desktopRequests.delete(id);
   core.probes.setupCache.delete(id);
-  core.probes.releases.invalidate(id);
   if (probeOnly) return;
   core.harnesses.get(id)?.invalidate?.();
   for (const entry of core.entries.values()) {
@@ -164,10 +161,7 @@ function desktopProbe(state: HarnessProbeState, adapter: Harness) {
     if (!cached || cached.setup !== probe.setup)
       state.setupCache.set(adapter.id, { key: installationKey(probe), setup: probe.setup, until: Date.now() + 30_000 });
     const previous = state.installations.get(adapter.id);
-    if (previous && (previous.path !== probe.path || previous.version !== probe.version)) {
-      adapter.invalidate?.();
-      state.releases.invalidate(adapter.id);
-    }
+    if (previous && (previous.path !== probe.path || previous.version !== probe.version)) adapter.invalidate?.();
     state.installations.set(adapter.id, { path: probe.path, version: probe.version });
     return probe;
   }).finally(() => {

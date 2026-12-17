@@ -4,7 +4,7 @@ import type { Store } from "./store.ts";
 type TaskWorktree = { task: string; folder: string; branch: string; generation: number; base: string; baseline: string | null;
   createdAt: number; finalCheckpoint: string | null; folderIdentity: string | null; state: "creating" | "ready" | "removing" | "removed" };
 type ReviewWorktree = { task: string; review: string; folder: string; reviewer: string | null; folderIdentity: string | null };
-const transcriptMovesKey = "native-folder-moves";
+export const transcriptMovesKey = "native-folder-moves";
 
 export class WorktreeRepo {
   private readonly store: Store;

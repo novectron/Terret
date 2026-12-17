@@ -14,7 +14,8 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { spawn } from "node:child_process";
 import { BrowserWindow, Notification, app, dialog, ipcMain, nativeTheme, powerMonitor, shell, systemPreferences } from "electron";
 import { IPC, TITLEBAR, type TextExport, type SystemAppearance, type ThemeSource, type WindowColors } from "../shared/bridge.ts";
-import { backupChoices, deletableBackup, deleteBackup, restoreBackup, validateBackup } from "@terret/store/backups";
+import { deletableBackup } from "@terret/store/backups";
+import { backupJob } from "./backup-jobs.ts";
 import { dataDir, iconPath, isRendererDocument, loadRendererDocument, preloadScript, rendererDocument } from "./paths.ts";
 import { saveText } from "./save-text.ts";
 import { createUpdates } from "./updates/updater.ts";
@@ -216,10 +217,10 @@ function startDesktop() {
     return host.getEndpoint();
   });
 
-  handle(IPC.listBackups, () => backupChoices(dataDir()));
+  handle(IPC.listBackups, () => backupJob(dataDir(), { action: "list" }));
   const backupAction = async (window: BrowserWindow, name: string, remove: boolean) => {
     const dir = dataDir();
-    const choice = remove ? deletableBackup(dir, name) : validateBackup(dir, name);
+    const choice = remove ? deletableBackup(dir, name) : await backupJob(dir, { action: "validate", name });
     const action = remove ? "Delete backup" : "Restore backup";
     const effect = remove ? "This permanently deletes the backup, including its saved attachments. Your current data stays in place."
       : "Running turns will stop. Terret saves the current state before replacing the store, team databases and attachments.";
@@ -228,13 +229,13 @@ function startDesktop() {
       buttons: ["Cancel", action], defaultId: 0, cancelId: 0, noLink: true });
     if (confirm.response !== 1) return false;
     if (remove) {
-      deleteBackup(dir, name);
+      await backupJob(dir, { action: "delete", name });
       return true;
     }
-    validateBackup(dir, name);
+    await backupJob(dir, { action: "validate", name });
     // Each renderer re-enters the loading screen. IPC.endpoint waits for the restored store.
     for (const window of BrowserWindow.getAllWindows()) window.reload();
-    await host.restore(() => restoreBackup(dir, name));
+    await host.restore(() => backupJob(dir, { action: "restore", name }));
     return true;
   };
   const performBackupAction = (remove: boolean) => (window: BrowserWindow, name: string) => {

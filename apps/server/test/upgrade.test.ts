@@ -229,8 +229,15 @@ it.each([
   [mainFile, "UPDATE _migrations SET name='other' WHERE id=2", "migration history"],
   [mainFile, "DELETE FROM _migrations WHERE id=2", "migration history"],
   [mainFile, "INSERT INTO composer_drafts VALUES ('new','{}')", "composer_drafts"],
+  [mainFile, "INSERT INTO schedules VALUES ('later', '{}', NULL, 1)", "schedule format"],
+  [mainFile, "INSERT INTO kv VALUES ('native-folder-moves', '[false]')", "transcript move format"],
+  [mainFile, `INSERT INTO schedules VALUES ('later', '{"title":"t","prompt":"p","target":{"sessionId":"s"},"timezone":"UTC","at":1,"intervalMinutes":null}', NULL, 1);
+    INSERT INTO scheduled_runs (schedule_id, due, state) VALUES ('later', 1, 'future')`, "scheduled run state"],
+  [mainFile, "INSERT INTO native_location_moves VALUES ('agent', 'id', '{}', 'folder', 0)", "native_location_moves"],
+  [mainFile, "INSERT INTO handoff_recovery VALUES ('id','s','from','to','work','git','retained','{}')", "handoff recovery format"],
   [mainFile, "INSERT INTO _migrations VALUES (999, 'future', '')", "unknown migration"],
   ["teams/one.sqlite", "INSERT INTO outbox (id, kind, payload, created_at) VALUES ('id', 'test', 'broken', 0)", "team data format"],
+  ["teams/one.sqlite", "INSERT INTO tasks (id,title,criteria,expected_paths) VALUES ('id', 'test', '{}', '[]')", "team data format"],
   ["teams/one.sqlite", "PRAGMA user_version = 5", "data format"],
   ["teams/one.sqlite", "UPDATE _migrations SET name='future'", "migration history"],
   ["teams/one.sqlite", "INSERT INTO _migrations VALUES (999, 'future', 0)", "unknown migration"],
@@ -250,6 +257,22 @@ it.each([
   await expect(restoreBackup(dir, backup)).rejects.toThrow(problem);
   expect(listBackups(dir)).toHaveLength(1);
   expect(existsSync(join(dir, restoreMarker))).toBe(false);
+});
+
+it.each(["unknown", "9.2.0"])("preserves unreadable nested draft fields from writer %s", async version => {
+  const dir = folder(), file = join(dir, mainFile);
+  const store = Store.open(file);
+  const saved = JSON.stringify({ ...blankDraft, text: "draft", launch: { harness: "demo", projectId: null, future: true } });
+  store.setJson(versionKey, version);
+  store.db.prepare("INSERT INTO composer_drafts VALUES ('new', ?)").run(saved);
+  store.close();
+  await expect(openDataFolder(dir)).rejects.toThrow("composer_drafts");
+  const name = await createBackup(dir);
+  await expect(restoreBackup(dir, name)).rejects.toThrow("composer_drafts");
+  const db = new DatabaseSync(file, { readOnly: true });
+  try { expect(db.prepare("SELECT draft FROM composer_drafts").get()?.draft).toBe(saved); }
+  finally { db.close(); }
+  expect(inspectDatabase(file).version).toBe(version);
 });
 
 it.each(["unknown", "9.2.0"])("refuses settings that would lose a field from writer %s", async version => {

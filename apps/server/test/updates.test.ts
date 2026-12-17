@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { TerretClient } from "@terret/client-sdk";
-import { lookupRelease, type UpdateInstallation } from "@terret/harness-api";
+import { lookupRelease, type Harness, type UpdateInstallation } from "@terret/harness-api";
 import { UpdateSnapshot } from "@terret/protocol";
 import { TerretServer } from "../src/server.ts";
 import { terminalCommand } from "../src/cli-terminal.ts";
@@ -20,9 +20,9 @@ vi.mock("@terret/platform", async original => ({
 const lookup = vi.mocked(lookupRelease);
 afterEach(() => { vi.useRealTimers(); lookup.mockReset(); });
 
-function pendingRelease() {
-  let resolve!: (version: string) => void;
-  const promise = new Promise<string>(done => { resolve = done; });
+function deferred<T = string>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
 
@@ -53,7 +53,7 @@ function fixture(scheduleUpdates = false) {
 it("shares checks across clients and exposes only the public snapshot on reconnect", async () => {
   const { server, harness, probe, connect } = fixture();
   const readiness = vi.spyOn(harness, "probe");
-  const pending = pendingRelease();
+  const pending = deferred();
   lookup.mockReturnValueOnce(pending.promise);
   await server.start();
   const a = await connect(), b = await connect();
@@ -117,9 +117,24 @@ it("skips disabled startup and periodic work, permits a manual refresh and stops
   expect(probe).toHaveBeenCalledTimes(4);
 });
 
+it("retains local actions if notifications are disabled during the first inspection", async () => {
+  const { server, connect, probe } = fixture(true);
+  const slow = deferred<UpdateInstallation | undefined>();
+  probe.mockReturnValueOnce(slow.promise);
+  await server.start();
+  const client = await connect();
+  await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+  await client.request("settings.set", { updates: { harnesses: { fake: "off" } } });
+  slow.resolve(undefined);
+  await vi.waitFor(async () => expect(await client.request("updates.list")).toMatchObject([{
+    installed: true, current: "1.0.0", status: "unknown", policy: "off", action: { kind: "open-cli" },
+  }]));
+  expect(lookup).not.toHaveBeenCalled();
+});
+
 it("cancels outdated responses when the user changes policy or replaces the CLI", async () => {
   const { server, connect } = fixture(true);
-  const stale = pendingRelease();
+  const stale = deferred();
   lookup.mockReturnValueOnce(stale.promise);
   await server.start();
   const client = await connect();
@@ -127,13 +142,42 @@ it("cancels outdated responses when the user changes policy or replaces the CLI"
   await client.request("settings.set", { updates: { harnesses: { fake: "off" } } });
   expect(lookup.mock.calls[0]![1].aborted).toBe(true);
   stale.resolve("9.0.0");
-  expect(await client.request("updates.list")).toMatchObject([{ status: "unknown", policy: "off" }]);
+  await expect(client.request("updates.list")).resolves.toMatchObject([{ status: "unknown", policy: "off", current: "1.0.0",
+    installed: true, action: { kind: "open-cli" } }]);
   lookup.mockReturnValueOnce(new Promise(() => {}));
   const refresh = client.request("updates.check");
   await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
   await client.request("settings.set", { agents: { fake: { extraArgs: "--other" } } });
   expect(lookup.mock.calls[1]![1].aborted).toBe(true);
   expect(await refresh).toMatchObject([{ status: "unknown", current: null }]);
+});
+
+it("reconciles external replacements and removal even with checks disabled", async () => {
+  const { server, connect, harness, probe, install } = fixture();
+  server.settings.update({ updates: { harnesses: { fake: "off" } } });
+  await server.start();
+  const client = await connect();
+  const ready = await harness.probe();
+  const inspect = () => client.request("harness.probe", { harness: harness.id, refresh: true });
+  const list = () => client.request("updates.list", { inspect: true });
+  lookup.mockResolvedValue("1.2.0");
+  await client.request("updates.check", { target: harness.id });
+  const readiness = vi.spyOn(harness as Harness, "probe");
+  install.version = "1.2.0";
+  readiness.mockResolvedValue({ ...ready, path: install.path, version: install.version });
+  await inspect();
+  expect(await list()).toMatchObject([{ current: "1.2.0", status: "current", policy: "off" }]);
+  install.path += ".new";
+  readiness.mockResolvedValue({ ...ready, path: install.path, version: install.version });
+  await inspect();
+  expect(await list()).toMatchObject([{ current: "1.2.0", status: "unknown" }]);
+  probe.mockResolvedValue(undefined);
+  readiness.mockResolvedValue({ ...ready, installed: false });
+  await inspect();
+  const [missing] = await list();
+  expect(missing).toMatchObject({ installed: false, current: null });
+  expect(missing?.action).toBeUndefined();
+  expect(lookup).toHaveBeenCalledOnce();
 });
 
 it("refreshes the local version on terminal exit without losing a partial update or reusing a different feed", async () => {

@@ -9,9 +9,11 @@ export function checkTeamData(db: DatabaseSync) {
     UNION ALL SELECT 1 FROM dispatch_results WHERE NOT json_valid(result)
     UNION ALL SELECT 1 FROM outbox WHERE NOT json_valid(payload)
     UNION ALL SELECT 1 FROM work_cards WHERE json_type(payload) <> 'object'
+    UNION ALL SELECT 1 FROM tasks WHERE json_type(criteria) <> 'array' OR json_type(expected_paths) <> 'array'
     UNION ALL SELECT 1 FROM reviews WHERE (criteria IS NOT NULL AND json_type(criteria) <> 'array')
       OR (checks_state IS NOT NULL AND NOT json_valid(checks_state))
     UNION ALL SELECT 1 FROM submissions WHERE json_type(files) <> 'array' OR json_type(overlaps) <> 'array'
+      OR json_type(declared) <> 'array' OR json_type(undeclared) <> 'array' OR json_type(before_claim) <> 'array'
       OR json_type(suggestions) <> 'array' OR json_type(unknown_overlaps) <> 'array'
     LIMIT 1`).get();
   if (invalid) throw new Error("an unsupported team data format");

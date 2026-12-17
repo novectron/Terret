@@ -23,7 +23,7 @@ async function cliVersion(path: string) {
 }
 
 export class AntigravityHarness extends AcpHarness {
-  readonly testedVersion = "1.5.30";
+  readonly testedVersion = "1.6.0";
   readonly installInstructionsUrl = "https://antigravity.google/docs/getting-started?tab=cli";
   readonly updates: UpdateProvider = {
     probe: async tool => {

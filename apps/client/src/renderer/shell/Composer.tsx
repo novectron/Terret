@@ -140,7 +140,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   });
   const reviewSession = soloSession && !(target.kind === "session" && target.cliAttached) && canReview(soloSession, catalog)
     ? soloSession : undefined;
-  const { cliProblem, permissionWarning, modelBlock, reason } = modelReadiness(
+  const { cliProblem, required, permissionWarning, modelBlock, reason } = modelReadiness(
     pickerContext, info, info?.displayName ?? harness, probe, probesChecked, catalogState?.error, pendingModel, adapter);
   const unsupported = attachmentTypes && attachments.some(({ part }) =>
     part.type !== "skill" && !attachmentTypes.includes(part.type === "document" ? part.mediaType : part.type));
@@ -175,7 +175,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   const showReason = !!blocked && (!empty || attempts > 0 || !!cliProblem || !!permissionWarning || !!modelBlock);
   const setupBlocksSend = info && showReason && (blocked === cliProblem || blocked === catalogState?.error);
   // Existing sessions can keep running even if a prerequisite for starting a new CLI disappears.
-  const showSetup = info && (setupBlocksSend || (!isNew && connected && probe?.setup?.prerequisite?.required));
+  const showSetup = info && (setupBlocksSend || (!isNew && connected && required));
   const sendError = error || content.shellError || shellError || gitError;
   const sendsMessage = action.kind === "send" || action.kind === "compact";
   const canSteer = working && !limitHint && !!onSteer && !content.plan && !content.goal && sendsMessage;

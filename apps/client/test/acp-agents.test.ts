@@ -1,4 +1,5 @@
 import { effectiveCapabilities } from "../src/renderer/state/effective-capabilities.ts";
+import { cliReadiness } from "../src/renderer/state/cli-readiness.ts";
 import { HarnessProbe, isHarnessReady } from "@terret/protocol";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -28,6 +29,12 @@ it("allows a ready CLI with unknown authentication and gives guidance without in
   const probe = HarnessProbe.parse({ installed: true, ready: true, version: null, path: null,
     auth: { state: "unknown" }, team: { capable: false } });
   expect(isHarnessReady(probe)).toBe(true);
+  expect(cliReadiness(agent, { ...probe, terminalLogin: true })).toMatchObject({ ready: true, needsLogin: false });
+  const signedOut = { ...probe, auth: { ...probe.auth, state: "signed-out" as const } };
+  expect(cliReadiness(agent, signedOut)).toMatchObject({ needsLogin: true, terminalLogin: false });
+  const prerequisite = { required: true, message: "Install Git", label: "Git", url: "https://git-scm.com/" };
+  expect(cliReadiness(agent, { ...signedOut, terminalLogin: true, setup: { prerequisite } }))
+    .toMatchObject({ required: prerequisite, needsLogin: false, switchAccount: false });
   expect(isHarnessReady({ ...probe, auth: { ...probe.auth, state: "signed-out" } })).toBe(false);
   const html = renderToStaticMarkup(createElement(CliSignIn, { harness: agent }));
   expect(html).toContain("CLI");

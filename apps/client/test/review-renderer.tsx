@@ -858,6 +858,26 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     }
   });
 
+  await test("reattaching a finished update terminal leaves readiness checks to the server", async render => {
+    const previous = useTerminalLayouts.getState();
+    const session = menuSession("finished-update");
+    menuWorkspace(session);
+    const key = "update:" + session.harness;
+    const scope = "session:" + session.id;
+    let probes = 0;
+    connect(method => {
+      if (method === "harness.probe") { probes++; return probe(); }
+      if (method === "terminal.open") return { terminalId: "finished", buffer: "", exitCode: 0 };
+    });
+    useTerminalLayouts.setState({ layouts: { [scope]: { active: key, visible: [key], next: 2,
+      tabs: [{ key, title: "Update", attachOnly: true, terminalId: "finished" }] } } });
+    try {
+      render(<div style={{ display: "flex", height: 240 }}><TerminalPanel /></div>);
+      await waitForUi(() => !!document.querySelector(".terminal-banner"), "Finished terminal did not attach");
+      check(!probes, "The update terminal triggered a sign-in check");
+    } finally { render(null); useTerminalLayouts.setState(previous, true); }
+  });
+
   await test("keyboard terminal activation keeps the tab focused and Tab then reaches xterm", async render => {
     const previous = useTerminalLayouts.getState();
     const session = menuSession("terminal-audit");
