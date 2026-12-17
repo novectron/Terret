@@ -1,7 +1,6 @@
 import { describeHarness } from "@terret/harness-api";
 import { draftStore } from "../src/renderer/state/composer-drafts.ts";
 import { useWorkspace } from "../src/renderer/state/workspace.ts";
-import { OpenCodeHarness } from "@terret/harness-opencode";
 import { ClaudeHarness } from "@terret/harness-claude";
 import { CodexHarness } from "@terret/harness-codex";
 import { fakeQueryFactory } from "../../../packages/harness-claude/test/fake-query.ts";
@@ -12,7 +11,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { CliMaintenance } from "../src/renderer/shell/CliMaintenance.tsx";
-import { maintenanceCommand, openConfigurationCli, openConversation, openMaintenance, openSandboxSetup, openSignIn } from "../src/renderer/shell/cli-terminal.ts";
+import { openCliUpdate, openConfigurationCli, openConversation, openMaintenance, openSandboxSetup, openSignIn } from "../src/renderer/shell/cli-terminal.ts";
 import { useConnection } from "../src/renderer/state/connection.ts";
 import { useTerminalLayouts } from "../src/renderer/state/terminal-layout.ts";
 import { useUi } from "../src/renderer/state/ui.ts";
@@ -28,9 +27,9 @@ const info = (id: keyof typeof adapters) => describeHarness(adapters[id]);
 
 const tool = async (name: string) => name;
 const probe = HarnessProbe.parse({ installed: true, version: "1.0.0", path: "C:/CLI/agent.exe",
-  team: { capable: false }, auth: { state: "signed-out" }, versionStatus: "below-minimum", testedVersions: { minimum: "2.0.0", latest: "2.0.1" } });
+  team: { capable: false }, auth: { state: "signed-out" }, testedVersion: "2.0.1" });
 
-it.each(["claude", "codex"] as const)("shows a quiet version note and opens the %s update only on request", async id => {
+it.each(["claude", "codex"] as const)("opens the %s update only on request", async id => {
   const client = new TerretClient({ url: "ws://localhost", token: "test", client: { kind: "test", name: "test" } });
   const request = vi.spyOn(client, "request").mockResolvedValue({ terminalId: "t", buffer: "", exitCode: null, title: id });
   const connection = useConnection.getState(), ui = useUi.getState();
@@ -38,17 +37,12 @@ it.each(["claude", "codex"] as const)("shows a quiet version note and opens the 
   useConnection.setState({ client, settings: { ...defaultSettings(), agents: {
     [id]: { executable: "C:/My CLI/agent.exe", extraArgs: '--profile "account one"' },
   } } });
-  const checked = { ...probe, setup: { command: [...info(id).terminalCommands.interactive, "update"], executablePolicy: "configured-cli" as const } };
-  const markup = renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: checked }));
-  expect(markup).toContain("Requires version 2.0.0 or later.");
-  expect(renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: checked, mode: "settings" })))
-    .toContain("Update in terminal");
-  expect(renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: { ...probe, version: "2.0.0", versionStatus: "tested" } }))).toBe("");
+  expect(renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe }))).toBe("");
   expect(request).not.toHaveBeenCalled();
-  await openMaintenance(info(id), checked, "C:/work");
+  await openCliUpdate(info(id), { target: id, path: probe.path!, version: probe.version, selection: "checked", work: [] }, "C:/work");
   const key = "update:" + id;
   expect(request).toHaveBeenCalledWith("terminal.open", expect.objectContaining({ key, cwd: "C:/work",
-    launch: { purpose: "update", owner: { harness: id }, path: probe.path, version: probe.version } }));
+    launch: { purpose: "update", owner: { harness: id }, path: probe.path, version: probe.version, selection: "checked", confirmed: [] } }));
   expect(request.mock.calls[0]?.[1]).not.toHaveProperty("command");
   expect(useUi.getState()).toMatchObject({ panelTab: "terminal", panelOpen: true });
   expect(useTerminalLayouts.getState().layouts.new).toMatchObject({ active: key, visible: [key] });
@@ -56,12 +50,12 @@ it.each(["claude", "codex"] as const)("shows a quiet version note and opens the 
 });
 
 it.each(["claude", "codex"] as const)("offers the official %s instructions and installer for a missing install", async id => {
-  const absent = { ...probe, installed: false, versionStatus: undefined, path: null, version: null };
+  const absent = { ...probe, installed: false, path: null, version: null };
   const missing = { ...absent, setup: await adapters[id].setup(absent, tool) };
   const markup = renderToStaticMarkup(createElement(CliMaintenance, { harness: info(id), probe: missing }));
   expect(markup).toContain(id === "claude" ? "https://code.claude.com/docs/en/setup" : "https://developers.openai.com/codex/cli/");
   expect(markup).toMatch(/<button[^>]*btn-gray[^>]*>Install in terminal<\/button>/);
-  expect(maintenanceCommand(info(id), missing)).toEqual(id === "claude" ? ["winget", "install", "Anthropic.ClaudeCode"] : ["npm", "install", "-g", "@openai/codex"]);
+  expect(missing.setup.command).toEqual(id === "claude" ? ["winget", "install", "Anthropic.ClaudeCode"] : ["npm", "install", "-g", "@openai/codex"]);
 });
 
 it.each([
@@ -88,25 +82,6 @@ it.each(["claude", "codex"] as const)("directs a missing %s override back to the
   adapter.configureCli({ executable: "missing.exe" });
   onTestFinished(() => adapter.configureCli({}));
   expect(await adapter.setup({ ...probe, installed: false, path: null }, tool)).toEqual({ hint: "Change or clear binary path." });
-});
-
-it("uses the adapter's executable policy for CLI maintenance", () => {
-  const harness = info("codex");
-  const cli = { executable: "configured.exe", extraArgs: "" };
-  const setup = { command: ["launcher", "update"], executablePolicy: "configured-cli" as const };
-  expect(maintenanceCommand(harness, { ...probe, setup }, cli)).toEqual([probe.path, "update"]);
-  expect(maintenanceCommand(harness, { ...probe, setup: { command: ["codex", "update"] } }, cli)).toEqual(["codex", "update"]);
-});
-
-it("offers maintenance for a saved custom CLI within the tested version range", () => {
-  const custom = { ...probe, version: "0.172.0", versionStatus: "tested" as const, testedVersions: { minimum: "0.172.0", latest: "0.172.0" }, setup: { command: ["codex", "update"], executablePolicy: "configured-cli" as const } };
-  const markup = (checked: HarnessProbe) => renderToStaticMarkup(createElement(CliMaintenance, {
-    harness: info("codex"), probe: checked, mode: "settings", cli: { executable: "custom.exe", extraArgs: "" },
-  }));
-  expect(markup(custom)).toContain("Update in terminal");
-  const newer = markup({ ...custom, version: "0.173.0", versionStatus: "newer-than-tested" });
-  expect(newer).toContain("Newer than tested (last tested 0.172.0)");
-  expect(newer).toContain("Update in terminal");
 });
 
 it.each(["claude", "codex"] as const)("opens sign-in, install and conversation terminals in Terret for %s", async harness => {
@@ -235,16 +210,6 @@ it("puts a configuration terminal in the owning chat even while another chat is 
   }));
   expect(useTerminalLayouts.getState().layouts["session:owner"]?.tabs.at(-1)?.terminalId).toBe("configuration-terminal");
   expect(useTerminalLayouts.getState().layouts["session:selected"]).toBeUndefined();
-});
-
-it("offers the configured OpenCode updater from Settings on a current installation", () => {
-  const adapter = new OpenCodeHarness();
-  const harness = describeHarness(adapter);
-  const checked = { ...probe, version: "2.4.3", versionStatus: "tested" as const, setup: adapter.setup(probe) };
-  expect(renderToStaticMarkup(createElement(CliMaintenance, { harness, probe: checked, mode: "settings" })))
-    .toContain("Update in terminal");
-  expect(maintenanceCommand(harness, checked)).toEqual([probe.path, "upgrade"]);
-  expect(adapter.setup({ ...probe, installed: false }).command).toBeUndefined();
 });
 
 it("opens an agent login in the terminal without sending its command to the renderer", async () => {

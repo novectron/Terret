@@ -26,7 +26,9 @@ Terret is a Windows Electron client and a local Node.js server. Workspaces expor
 
 ### CLI maintenance
 
-Adapters describe installation and update actions through `setup`. A recognized update channel can also provide `checkForUpdates`. The server shares concurrent lookups and caches confirmed results for an hour. Before running an update, it checks the executable and version again and checks for active sessions. The client opens the terminal only after the user chooses an action.
+Adapters describe installation and prerequisites through `setup`. Their optional `updates` providers inspect local installations and identify vendor commands, instructions and release sources. The server's `UpdateCenter` schedules enabled checks, shares concurrent lookups and caches confirmed results for an hour. The adapter's `testedVersion` provides context. Feature checks such as team delivery support stay separate from solo readiness.
+
+Settings and the tray combine the server's snapshot and events with the desktop updater state. Before a CLI update, `updates.preflight` identifies the installation and lists affected sessions and team members. The server resolves the command again just before launch and requires confirmation of any new work. Terminal exit triggers a local version check. Only the desktop installer can request that Terret stop work for an update.
 
 ## Session flow
 

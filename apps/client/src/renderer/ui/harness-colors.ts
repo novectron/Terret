@@ -4,7 +4,7 @@ import { useConnection } from "../state/connection.ts";
 import { harnessBranding, type Colors } from "../harness-presentation.ts";
 
 /** Let the window's color-scheme pick the shade even when the OS theme changes. */
-function harnessPalette(harness?: string) {
+export function harnessPalette(harness?: string) {
   if (!harness || !Object.hasOwn(harnessBranding, harness)) return;
   const { light, dark } = harnessBranding[harness]!;
   return (role: keyof Colors) => `light-dark(${light[role]}, ${dark[role]})`;

@@ -13,6 +13,8 @@ export const HarnessUpdateTarget = z.strictObject({
   current: z.string().nullable(),
   testedVersion: z.string().optional(),
   comparison: z.enum(["older", "equal", "newer"]).optional(),
+  latestBeyondTested: z.boolean().optional(),
+  hint: z.string().optional(),
   latest: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
   status: z.enum(["unknown", "checking", "current", "available", "error"]),
   route: z.enum(["self", "npm", "winget", "manual"]).optional(),
@@ -39,7 +41,7 @@ export type UpdatePreflight = z.infer<typeof UpdatePreflight>;
 
 export const UpdateSnapshot = z.array(HarnessUpdateTarget);
 export const UpdateMethods = {
-  "updates.list": { params: z.strictObject({}).optional(), result: UpdateSnapshot },
+  "updates.list": { params: z.strictObject({ inspect: z.boolean().optional() }).optional(), result: UpdateSnapshot },
   "updates.check": { params: z.strictObject({ target: HarnessId.optional() }).optional(), result: UpdateSnapshot },
   "updates.preflight": { params: z.strictObject({ target: HarnessId }), result: UpdatePreflight },
 };

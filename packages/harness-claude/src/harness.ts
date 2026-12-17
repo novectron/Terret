@@ -66,7 +66,8 @@ const CATALOG_TTL_MS = 60_000;
 export class ClaudeHarness implements Harness {
   readonly id = "claude";
   readonly displayName = "Claude Code";
-  readonly testedVersions = { minimum: "2.1.332", latest: "2.1.346" };
+  readonly testedVersion = "2.1.346";
+  private readonly teamMinimum = "2.1.332";
   readonly capabilities = capabilities;
 
   readonly conversationExport = "text" as const;
@@ -167,11 +168,7 @@ export class ClaudeHarness implements Harness {
   async setup(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> {
     if (!probe.installed && this.cli.executable) return { hint: "Change or clear binary path." };
     if (!await tool("git")) return { prerequisite: gitPrerequisite(this.displayName) };
-    if (probe.installed) {
-      if (!probe.path) return {};
-      const route = await claudeUpdate(probe.path, this.cli.extraArgs ?? [], tool, this.installInstructionsUrl);
-      return route.action ?? {};
-    }
+    if (probe.installed) return {};
     const winget = await tool("winget");
     return winget ? { command: [winget, "install", "Anthropic.ClaudeCode"] }
       : { hint: "Use the native Windows installer in the Claude Code install instructions." };
@@ -222,7 +219,7 @@ export class ClaudeHarness implements Harness {
     if (!exe) {
       return {
         ...initialProbe(null),
-        team: teamCapability(this.displayName, null, this.testedVersions.minimum),
+        team: teamCapability(this.displayName, null, this.teamMinimum),
         error: missingExecutable(this.displayName, executable),
       };
     }
@@ -238,7 +235,7 @@ export class ClaudeHarness implements Harness {
     } catch {
       // Auth can fail independently of version discovery.
     }
-    return { ...probe, version, team: teamCapability(this.displayName, version, this.testedVersions.minimum) };
+    return { ...probe, version, team: teamCapability(this.displayName, version, this.teamMinimum) };
   }
 
   async catalog(cwd: string): Promise<HarnessCatalog> {

@@ -160,27 +160,14 @@ export const HarnessCatalog = z.object({
 });
 export type HarnessCatalog = z.infer<typeof HarnessCatalog>;
 
-export const ReleaseCheck = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("unknown") }),
-  z.object({ status: z.literal("current") }),
-  z.object({ status: z.literal("available"), version: z.string().regex(/^\d+\.\d+\.\d+$/) }),
-]);
-export type ReleaseCheck = z.infer<typeof ReleaseCheck>;
-
 export const HarnessProbe = z.object({
   terminalLogin: z.boolean().optional(),
   /** A usable CLI can have no account to report. Explicit sign-out still blocks use. */
   ready: z.boolean().optional(),
-  testedVersions: z.object({ minimum: z.string(), latest: z.string() }).optional(),
-  versionStatus: z.enum(["below-minimum", "tested", "newer-than-tested"]).optional(),
+  testedVersion: z.string().optional(),
   setup: z.object({
-    updateChannel: z.string().optional(),
-    updateUrl: z.url({ protocol: /^https$/ }).optional(),
-    restartNote: z.string().optional(),
-    updateResult: z.enum(["failed", "unchanged", "unconfirmed", "updated"]).optional(),
     gitAvailable: z.boolean().optional(),
     command: z.array(z.string()).min(1).optional(),
-    executablePolicy: z.literal("configured-cli").optional(),
     hint: z.string().optional(),
     prerequisite: z.object({ required: z.boolean(), message: z.string(), label: z.string(), url: z.url({ protocol: /^https$/ }) }).optional(),
   }).optional(),

@@ -1,11 +1,12 @@
-import type { NativeContext, UpdatePolicy } from "@terret/protocol";
+import { updateCount, updateLabel, watchUpdates, type UpdateState } from "../shared/updates.ts";
+import type { HarnessUpdateTarget, NativeContext, UpdatePolicy } from "@terret/protocol";
 import { TerretClient } from "@terret/client-sdk";
 import type { Endpoint } from "../shared/bridge.ts";
 import { isAlive } from "./detached-launch.ts";
 import { log } from "./desktop-log.ts";
 import { dataDir, serverScript } from "./paths.ts";
 import { ensureServer, liveServer, matchesBuild, prepareServerUpdate, stopServer } from "./server-launcher.ts";
-import { watchActivity } from "./tray-activity.ts";
+import { watchActivity, type TrayStatus } from "./tray-activity.ts";
 import { DesktopTray, notify, playTone } from "./tray.ts";
 
 /** Keep a single observer through window close/reopen. Only a window can start a replacement server. */
@@ -21,6 +22,18 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
   let updating: "preparing" | "installing" | undefined;
   let closedWindow = false;
   let retry: NodeJS.Timeout | undefined;
+
+  let app: UpdateState | undefined;
+  let appPolicy: UpdatePolicy = "off";
+  let targets: HarnessUpdateTarget[] = [];
+  let activity: TrayStatus | undefined;
+
+  function render() {
+    if (!tray || !activity) return;
+    const count = updateCount(app, appPolicy, targets);
+    tray.update(count ? { ...activity, label: activity.label + " · " + updateLabel(count),
+      icon: activity.icon === "Normal" ? "Amber" : activity.icon } : activity);
+  }
 
   function finish() {
     if (stopped) return;
@@ -79,13 +92,18 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
       const { settings } = await client.connect();
       tray = new DesktopTray(() => open(), async () => { if (!updating) await client.request("server.shutdown"); }, log);
       log(`Tray attached to server ${endpoint.pid} (desktop ${process.pid})`);
-      tray.update({ label: "Checking activity…", icon: "Normal", running: true, policy: settings.server.onLastClientDisconnect });
+      targets = [];
+      activity = { label: "Checking activity…", icon: "Normal", running: true, policy: settings.server.onLastClientDisconnect };
+      render();
+      void watchUpdates(client, rows => {
+        if (observer === client) { targets = rows; render(); }
+      }).catch(log);
       // An expensive team snapshot must not hold up the window's own connection.
       void watchActivity(client, settings, {
         watching: id => observer !== client || watching(id), log,
         notify: alert => notify(alert, open), play: sound => void playTone(sound).catch(log),
-        update(status) { if (observer === client) tray?.update(status); },
-        updatePolicy(policy) { if (observer === client) updatePolicy?.(policy); },
+        update(status) { if (observer === client) { activity = status; render(); } },
+        updatePolicy(policy) { if (observer === client) { appPolicy = policy; updatePolicy?.(policy); render(); } },
       }).then(() => {
         if (closedWindow && !hasWindow() && observer === client) lastWindowClosed();
       }).catch(err => { log(err); client.close(); });
@@ -126,6 +144,7 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
 
   return {
     getEndpoint,
+    setAppUpdate(state: UpdateState) { app = state; render(); },
     cancelUpdate,
     async prepareForUpdate(stopWork: boolean) {
       if (updating || restoring || stopped || attaching || !endpoint || !observer)

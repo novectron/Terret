@@ -18,7 +18,6 @@ export function modelReadiness(context: PickerContext, info: HarnessInfo | undef
   const cliProblem = draft && probesChecked && !probe ? "CLI status unavailable. Check again in Settings → Harnesses."
     : draft && probe?.setup?.prerequisite?.required ? probe.setup.prerequisite.message
     : probe?.installed === false ? (probe.error && errorText(probe.error)) || "Install " + name + " to send a message."
-    : probe?.versionStatus === "below-minimum" ? (probe.testedVersions ? "Update " + name + " to " + probe.testedVersions.minimum + " or later." : "Update " + name + " to send a message.")
     : probe?.auth.state === "signed-out" ? name + " is not signed in."
     : probe?.ready === false ? (probe.error && errorText(probe.error)) || name + " is not ready. Check its setup in Settings."
     : undefined;

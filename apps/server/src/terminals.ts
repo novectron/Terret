@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { UpdateCenter } from "./updates/center.ts";
 import type { SessionCore } from "./session-core.ts";
 import { terminalCommand } from "./cli-terminal.ts";
 import { projectScript } from "./project-scripts.ts";
@@ -18,7 +19,7 @@ type Options = {
   dataDir: string; notifyClient: NotifyClient; log: Logger; workerScript?: string;
   prepareResume(ref: Conversation, cwd: string): Promise<{ cwd: string; command: string[] }>;
   restoreResume(ref: Conversation): void;
-  onExit(launch: WorkerTab["launch"], exitCode?: number): Promise<void>;
+  onExit(launch: WorkerTab["launch"]): Promise<void>;
 };
 const WORKER_ENDED = "\r\n[Terminal worker stopped. This process has ended.]\r\n";
 
@@ -179,7 +180,7 @@ export class TerminalManager {
   private cliExited(tab: Tab) {
     if (this.stopped) return;
     void this.inTabOrder(tab.key, async () => {
-      await this.finishLaunch(tab.launch, tab.exitCode ?? undefined);
+      await this.finishLaunch(tab.launch);
       // Acknowledge only after catch-up. A crash before this point replays the exit.
       if (tab.launch?.purpose === "conversation" && !tab.lost && !this.stopped) {
         await (await this.backend()).execute({ op: "caughtUp", params: { terminalId: tab.terminalId } });
@@ -187,10 +188,10 @@ export class TerminalManager {
     }).catch(err => this.opts.log.warn("could not refresh after CLI exit", { key: tab.key, err: String(err) }));
   }
 
-  private finishLaunch(launch: WorkerTab["launch"], exitCode?: number) {
+  private finishLaunch(launch: WorkerTab["launch"]) {
     if (launch?.purpose === "conversation" && this.active().some(tab => tab.launch?.purpose === "conversation" &&
       tab.launch.owner.sessionId === launch.owner.sessionId && tab.launch.nativeId === launch.nativeId)) return;
-    return this.opts.onExit(launch, exitCode);
+    return this.opts.onExit(launch);
   }
 
   /** A close or detach may follow an open while the first worker is still starting. */
@@ -208,12 +209,11 @@ export class TerminalManager {
     return this.inTabOrder(req.key, async () => {
       if (req.launch?.purpose === "update" && this.byKey(req.key)?.exitCode === null)
         throw new RpcError(ErrorCode.Conflict, "An update is already running for this harness.");
-      const resolved = await resolveCommand();
-      return this.attach(clientId, { ...req, ...(resolved && !Array.isArray(resolved) ? resolved : { command: resolved }) });
+      return this.attach(clientId, req, resolveCommand);
     });
   }
 
-  private async attach(clientId: string, req: ParamsOf<"terminal.open">): Promise<ResultOf<"terminal.open">> {
+  private async attach(clientId: string, req: ParamsOf<"terminal.open">, resolveCommand: () => ReturnType<typeof terminalCommand>): Promise<ResultOf<"terminal.open">> {
     const host = await this.backend();
     let tab = this.byKey(req.key);
     if (req.attachId && req.attachId !== tab?.terminalId) {
@@ -226,7 +226,10 @@ export class TerminalManager {
       const matchingTab = ref && tab && (tab.exitCode === null || req.launchId && req.launchId === tab.launchId) ? tab : undefined;
       const attachId = req.attachId ?? matchingTab?.terminalId;
       const opening = ref && !req.attachOnly && !attachId ? { ref, launchId: req.launchId ?? randomUUID() } : undefined;
-      const path = req.attachOnly || attachId ? "" : await refreshedPath();
+      const resolved = await resolveCommand();
+      // Update preflight has just refreshed the server PATH for the selected installation.
+      const path = req.attachOnly || attachId ? "" : req.launch?.purpose === "update" ? process.env.PATH ?? "" : await refreshedPath();
+      const command = resolved && !Array.isArray(resolved) ? resolved : { command: resolved };
       const confirmed = opening && await this.opts.prepareResume(opening.ref, req.cwd);
       if (this.host !== host) {
         if (opening) await this.finishLaunch(opening.ref);
@@ -234,7 +237,7 @@ export class TerminalManager {
       }
       if (opening) this.uncertainLaunches.set(req.key, opening);
       try {
-        const id = await host.execute({ op: "open", path, params: { ...req, ...confirmed, launchId: opening?.launchId ?? req.launchId, attachId } });
+        const id = await host.execute({ op: "open", path, params: { ...req, ...command, ...confirmed, launchId: opening?.launchId ?? req.launchId, attachId } });
         tab = id ? this.tabs.get(id) : undefined;
       } catch (err) {
         if (err instanceof RpcError) {
@@ -338,7 +341,7 @@ export class TerminalManager {
   }
 }
 
-export function registerTerminalRoutes(router: Router, sm: SessionCore, terminals: TerminalManager) {
+export function registerTerminalRoutes(router: Router, sm: SessionCore, terminals: TerminalManager, updates: UpdateCenter) {
   const ok = { ok: true as const };
   router
     .handle("terminal.closeTab", async ({ key }) => (await terminals.closeTab(key), ok))
@@ -348,7 +351,7 @@ export function registerTerminalRoutes(router: Router, sm: SessionCore, terminal
         const opened = await terminals.open(ctx.clientId, { ...p, cwd, key }, async () => [command]);
         return { ...opened, script: { key, cwd } };
       }
-      return terminals.open(ctx.clientId, p, () => terminalCommand(sm, p));
+      return terminals.open(ctx.clientId, p, () => terminalCommand(sm, p, updates));
     })
     .handle("terminal.write", async ({ terminalId, data }) => (await terminals.write(terminalId, data), ok))
     .handle("terminal.resize", async ({ terminalId, cols, rows }) => (await terminals.resize(terminalId, cols, rows), ok))

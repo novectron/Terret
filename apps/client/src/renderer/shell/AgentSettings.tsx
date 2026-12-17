@@ -57,13 +57,11 @@ export function AgentSettings({ agents, acpAgents, editAcp, onEdit, onTerminal, 
           <div className="cli-status" role="status">
             {probe ? probe.installed ? "Installed" + (version ? " · " + version : "") : "Not installed" : probesChecked && !checking ? "Status unavailable" : "Checking…"}
             {probe?.installed && (signedIn ? " · Signed in" : ready ? " · Ready" : probe.auth.state === "signed-out" ? " · Signed out" : " · Sign-in status unknown")}
-            {!compact && probe?.installed && probe.versionStatus !== "newer-than-tested" && displayVersion(probe.testedVersions?.latest) &&
-              <div>Last tested {displayVersion(probe.testedVersions?.latest)}</div>}
             {probe?.error && !ready && <div>{probe.error}</div>}
             {!compact && home && probe?.path && <div className="mono"><PathText path={displayPath(probe.path, home)} /></div>}
           </div>
         </FormRow>
-        <CliMaintenance harness={h} probe={probe} mode={compact ? "onboarding" : "settings"} cli={agents[h.id]} beforeOpen={checkedAction} onOpened={onTerminal} />
+        <CliMaintenance harness={h} probe={probe} mode={compact ? "onboarding" : "settings"} beforeOpen={checkedAction} onOpened={onTerminal} />
         {probe?.installed && (account || showLogin) && <FormRow label="Account">
           <div className="cli-account-actions">
             {account && <PrivateValue value={account} harness={h.displayName} compactLabel />}

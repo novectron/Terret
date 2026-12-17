@@ -29,7 +29,6 @@ import type {
   HarnessCatalog,
   Item,
   LimitReading,
-  ReleaseCheck,
   RateLimitWindow,
   NativeSessionRef,
   HarnessId,
@@ -245,7 +244,8 @@ export interface Harness {
   activeWork?(): ActiveWorkProvider | undefined | Promise<ActiveWorkProvider | undefined>;
   readonly id: HarnessId;
   readonly displayName: string;
-  readonly testedVersions?: { minimum: string; latest: string };
+  /** The last CLI release tested with Terret. Informational only. */
+  readonly testedVersion?: string;
   readonly capabilities: CapabilityFlags;
   normalizeLaunch?(launch: NonNullable<SessionSettings["launch"]>): Record<string, unknown> | undefined;
   /** Delivery receipt and native instruction guarantees required for team membership. */
@@ -378,7 +378,6 @@ export interface Harness {
   readonly terminalCommands: HarnessInfo["terminalCommands"];
   readonly installInstructionsUrl?: string;
   readonly updates?: UpdateProvider;
-  checkForUpdates?(probe: HarnessProbe, signal: AbortSignal): Promise<ReleaseCheck>;
   setup?(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> | NonNullable<HarnessProbe["setup"]>;
   readonly nativeSettings?: Readonly<Record<string, NativeSettingDescriptor>>;
   /** Drops cached config (models, skills, MCP) after it changed on disk. */

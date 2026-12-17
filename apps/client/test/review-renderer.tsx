@@ -8,7 +8,7 @@ import type { TerretClient } from "@terret/client-sdk";
 import { applySettingsPatch, applySessionEvent, CHATS_PROJECT_ID, defaultSettings, emptyView, Item, PALETTES, PendingRequest, Project, SessionSummary,
   SessionView, SyncedConversation, type HarnessInfo, type ParamsOf, type SessionSnapshot } from "@terret/protocol";
 import { createRef, useState, type ComponentProps, type ReactNode } from "react";
-import { HarnessCatalog, HarnessProbe, SettingsPatch, TeamDetail, type TeamDecision, type TeamThread } from "@terret/protocol";
+import { HarnessCatalog, HarnessProbe, RpcError, SettingsPatch, TeamDetail, type TeamDecision, type TeamThread } from "@terret/protocol";
 import { CommitFiles } from "../src/renderer/panels/CommitFiles.tsx";
 import { AgentDefinition } from "../src/renderer/shell/AgentDefinition.tsx";
 import { HandoffBackupActions } from "../src/renderer/panels/HandoffBackupActions.tsx";
@@ -687,16 +687,73 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const installs: boolean[] = [];
     try {
       window.terret = { ...bridge, updates: { ...bridge.updates, getState: async () => ({
-        phase: "downloaded", current: "1", downloaded: "2", canInstall: true, work: { turns: 1, teams: 0, terminals: 0 },
+        phase: "downloaded", current: "1", downloaded: "2", available: "3", canInstall: true, work: { turns: 1, teams: 0, terminals: 0 },
       }), install: async stop => { installs.push(stop); } } };
-      render(<UpdateSettings beforeInstall={async () => true} />); await wait(15);
+      render(<UpdateSettings policies={defaultSettings().updates} save={async () => true} onTerminal={() => {}} beforeInstall={async () => true} />); await wait(15);
       check(document.activeElement?.textContent === "Cancel" && button("dialog").textContent?.includes("1 agent turn"), "Missing running work alert");
       press("Cancel");
       check(!installs.length && !button("dialog"), "Cancel attempted to install");
+      check(document.body.innerText.includes("Terret 2 is ready") && document.body.innerText.includes("Latest available 3"),
+        "A newer release hid the staged installer");
       press("Restart and install"); await wait(15);
       press("Stop work and install"); await wait(15);
       check(installs.join() === "false,true" && !button("dialog"), "Update did not wait for explicit permission to stop work");
     } finally { window.terret = bridge; }
+  });
+
+  await test("CLI updates confirm new work, restore focus and leave manual checks available", async render => {
+    const previous = useConnection.getState(), workspace = useWorkspace.getState(), ui = useUi.getState();
+    const agent = fixtureHarnesses.claude!;
+    const preview = { target: agent.id, path: "C:/fixture/agent.exe", version: "1.0.0", selection: "checked",
+      work: [{ sessionId: "solo", title: "Solo chat" }] };
+    const calls: ParamsOf<"terminal.open">[] = [];
+    let checked = false, opened = false;
+    const settings = defaultSettings();
+    const changes: SettingsPatch[] = [];
+    connect((method, params) => {
+      if (method === "updates.check") checked = true;
+      if (method === "updates.preflight") return preview;
+      if (method === "terminal.open") {
+        calls.push(params as ParamsOf<"terminal.open">);
+        if (calls.length === 1) throw new RpcError(409, "Review", { ...preview, work: [...preview.work,
+          { sessionId: "member", title: "Team chat", team: { id: "team", name: "Crew", displayName: "Scout" } }] });
+        return { terminalId: "test" };
+      }
+    });
+    useWorkspace.setState({ harnesses: [agent] });
+    useConnection.setState({ settings, server: { ...previous.server!, dataDir: "C:/fixture" }, updates: [{
+      id: agent.id, kind: "harness", current: preview.version, installed: true, testedVersion: "1.1.0", comparison: "older",
+      status: "available", latest: "1.2.0", latestBeyondTested: true, policy: "off", action: { kind: "open-cli" },
+    }] });
+    const press = (text: string) => flushSync(() => [...document.querySelectorAll("button")].find(b => b.textContent === text)!.click());
+    try {
+      render(<UpdateSettings policies={{ app: "off", harnesses: { [agent.id]: "off" } }}
+        save={async patch => { changes.push(patch); return true; }} onTerminal={() => { opened = true; }} beforeInstall={async () => true} />);
+      await wait(20);
+      check(document.body.innerText.includes("Older than tested") && document.body.innerText.includes("Newer than tested"),
+        "Missing tested release context");
+      press("Check"); await wait(15);
+      check(checked, "Off prevented a manual check");
+      click(".update-policy input");
+      check(changes[0]?.updates?.harnesses?.[agent.id] === "notify", "Switch did not update the selected policy");
+      const opener = button(".update-row .btn-gray");
+      opener.focus();
+      press("Update in CLI"); await wait(20);
+      check(document.activeElement?.textContent === "Cancel", "Cancel did not receive focus");
+      press("Cancel"); await wait(20);
+      check(!calls.length && !button("dialog") && document.activeElement === opener, "Cancel launched a command or lost focus");
+      press("Update in CLI"); await wait(20); press("Continue"); await wait(20);
+      check(button("dialog").textContent?.includes("Crew · Scout") && !opened, "New work was not confirmed");
+      press("Continue"); await wait(20);
+      const launch = calls.at(-1)?.launch;
+      check(opened && launch?.purpose === "update" && launch.confirmed[1]?.teamId === "team" && !calls.at(-1)?.command,
+        "Missing team confirmation or unexpected command");
+    } finally {
+      render(null);
+      useConnection.setState(previous, true);
+      useWorkspace.setState(workspace, true);
+      useUi.setState(ui, true);
+    }
   });
 
   await test("native sheets trap focus and preserve the original invoker when dismissed", async render => {
@@ -3639,7 +3696,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const harnesses = ["first", "third"].map(id => ({ id, displayName: "Harness " + id, capabilities: {},
       installInstructionsUrl: "https://example.com/" + id, terminalCommands: { interactive: [id], login: [id, "login"] } }));
     const account = "private@example.test";
-    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, setup: { command: ["installer", "first"] } }, third: { ...probe(), setup: { command: ["third", "update"] }, auth: { state: "signed-in", account, detail: "private org" } } } });
+    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, setup: { command: ["installer", "first"] } }, third: { ...probe(), auth: { state: "signed-in", account, detail: "private org" } } } });
     render(<SettingsSheet settings={defaultSettings()} onSetup={() => {}} onPreviewAppearance={() => {}} />);
     button("#tab-General").focus();
     flushSync(() => { key("ArrowDown"); });
@@ -3650,7 +3707,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(pane().querySelectorAll("section").length === 3 && pane().querySelectorAll("a").length === 1, "Missing registered harness, or install link on an installed CLI");
     check(pane().querySelector('section[aria-label="Custom ACP agents"] .settings-agents-heading button')?.textContent === "Add ACP agent…",
       "ACP agents have no dedicated Add control");
-    check(pane().textContent?.includes("Install in terminal") && pane().textContent?.includes("Update in terminal"), "Incorrect maintenance actions");
+    check(pane().textContent?.includes("Install in terminal") && !pane().textContent?.includes("Update in CLI"), "Incorrect maintenance actions");
     check(!pane().innerHTML.includes(account) && !pane().innerHTML.includes("private org"), "Identity visible on open");
     press("Show…");
     check(pane().textContent?.includes("signed in to Harness third?") && !pane().innerHTML.includes(account), "Confirmation disclosed the account");
@@ -3675,12 +3732,6 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
         "Setup instructions touch the edge of the card");
       check(!section("third").querySelector("a"), "Setup offered install instructions for an installed CLI");
       check(!section("third").querySelector("button") && !section("first").querySelector("input"), "Setup exposed advanced or signed-in actions");
-      const hint = "Check for updates in the CLI.";
-      flushSync(() => useWorkspace.setState({ probes: { third: { ...probe(), setup: { hint, command: ["third", "update"] } } } }));
-      check(!section("third").querySelector(".cli-maintenance"), "Setup showed routine update guidance");
-      render(<AgentSettings agents={{}} onTerminal={() => {}} />);
-      check(section("third").querySelector(".cli-maintenance")?.textContent?.includes(hint), "Settings hid update guidance");
-      render(<AgentSettings compact agents={{}} onTerminal={() => {}} />);
       flushSync(() => useWorkspace.setState({ probes: { third: probe(false) } }));
       check(section("third").querySelector("button")?.textContent?.trim() === "Sign in", "Setup omitted sign-in");
       const ready = { ...probe(), ready: true, auth: { state: "unknown" as const, account: null, detail: null } };
@@ -3807,7 +3858,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const old = { executable: "npm-managed.cmd", extraArgs: "" };
     const edited = { executable: "native.exe", extraArgs: "--verbose" };
     const settings = { ...defaultSettings(), agents: { codex: old } };
-    const npm = { ...probe(), path: "npm-managed.exe", setup: { command: ["npm.cmd", "install"] } };
+    const npm = { ...probe(), installed: false, path: null, setup: { command: ["npm.cmd", "install"] } };
     let finish!: (value: HarnessProbe) => void;
     const commands: ParamsOf<"terminal.open">[] = [];
     connect((method, params) => {
@@ -3826,11 +3877,9 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       click(".cli-maintenance button");
       await wait(10);
       check(!commands.length, "The npm action ran while the saved override was being checked");
-      finish({ ...probe(), path: "resolved-native.exe", setup: { command: ["codex", "update"], executablePolicy: "configured-cli" as const } });
+      finish({ ...probe(), path: "resolved-native.exe" });
       await wait(15);
-      const request = commands.at(0);
-      check(commands.length === 1 && !request?.command && request?.launch?.purpose === "update" && request.launch.path === "resolved-native.exe",
-        "The updater was not delegated to the server for the checked executable");
+      check(!commands.length, "The installer ran after the CLI became available");
       flushSync(() => useWorkspace.setState({ probes: { codex: { ...probe(), installed: false, setup: { hint: "Change or clear binary path." } } } }));
       check(!document.querySelector("section button") && document.querySelector("section")?.textContent?.includes("Change or clear binary path."),
         "A missing override still offered a terminal action");

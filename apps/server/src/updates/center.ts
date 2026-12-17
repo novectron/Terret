@@ -1,6 +1,6 @@
 import { compareRelease, type Harness, type UpdateInstallation, type UpdateProvider } from "@terret/harness-api";
 import { refreshServerPath, setupTool } from "@terret/platform";
-import { ErrorCode, HarnessUpdateTarget, RpcError, type ReleaseCheck, type Settings, type UpdatePolicy } from "@terret/protocol";
+import { ErrorCode, HarnessUpdateTarget, RpcError, type Settings, type UpdatePolicy } from "@terret/protocol";
 import type { Router } from "../router.ts";
 import type { SessionCore } from "../session-core.ts";
 import { preflight } from "./preflight.ts";
@@ -17,7 +17,7 @@ function sourceKey({ path, route, source }: UpdateInstallation) {
 }
 
 function initial(adapter: Harness, policy: UpdatePolicy): HarnessUpdateTarget {
-  return { id: adapter.id, kind: "harness", policy, testedVersion: adapter.testedVersions?.latest,
+  return { id: adapter.id, kind: "harness", policy, testedVersion: adapter.testedVersion,
     installed: null, current: null, status: "unknown" };
 }
 
@@ -29,7 +29,7 @@ function inspected(previous: HarnessUpdateTarget, installation?: UpdateInstallat
   return {
     id, kind: "harness", policy, testedVersion, installed: !!installation, current, status: "unknown",
     comparison: order === undefined ? undefined : order < 0 ? "older" : order > 0 ? "newer" : "equal",
-    route: installation?.route, restartNote: action?.restartNote,
+    route: installation?.route, hint: action?.hint, restartNote: action?.restartNote,
     action: action?.command?.length ? { kind: "open-cli" } : action?.updateUrl ? { kind: "link", url: action.updateUrl } : undefined,
   };
 }
@@ -47,20 +47,27 @@ export class UpdateCenter {
   }
 
   register(router: Router) {
-    router.handle("updates.list", () => this.list())
+    router.handle("updates.list", async params => {
+      if (params?.inspect) await Promise.all([...this.targets.values()].map(target => {
+        if (target.state.installed === null && !target.pending) return this.refreshLocal(target.state.id);
+      }));
+      return this.list();
+    })
       .handle("updates.check", async params => {
         const targets = params?.target ? [this.target(params.target)] : [...this.targets.values()];
         await Promise.all(targets.map(target => this.check(target, true)));
         return this.list();
       })
-      .handle("updates.preflight", async ({ target: id }) => {
-        const target = this.target(id);
-        const installation = await this.inspect(target).catch(() => {
-          throw new RpcError(ErrorCode.Conflict, "Could not inspect this installation. Check the CLI settings.");
-        });
-        if (this.targets.get(id) !== target) throw new RpcError(ErrorCode.Conflict, "The CLI settings changed. Check again.");
-        return preflight(this.core, id, installation);
-      });
+      .handle("updates.preflight", async ({ target }) => (await this.preflight(target)).preview);
+  }
+
+  async preflight(id: string) {
+    const target = this.target(id);
+    const installation = await this.inspect(target).catch(() => {
+      throw new RpcError(ErrorCode.Conflict, "Could not inspect this installation. Check the CLI settings.");
+    });
+    if (this.targets.get(id) !== target) throw new RpcError(ErrorCode.Conflict, "The CLI settings changed. Check again.");
+    return preflight(this.core, id, installation);
   }
 
   private target(id: string) {
@@ -121,7 +128,9 @@ export class UpdateCenter {
 
   private publish(target: Target, state: HarnessUpdateTarget) {
     if (this.targets.get(state.id) !== target) return;
-    target.state = HarnessUpdateTarget.parse(state);
+    const beyond = state.status === "available" && state.latest && state.testedVersion &&
+      (compareRelease(state.latest, state.testedVersion) ?? 0) > 0;
+    target.state = HarnessUpdateTarget.parse({ ...state, latestBeyondTested: beyond || undefined });
     this.changed(this.list());
   }
 
@@ -145,17 +154,6 @@ export class UpdateCenter {
     }
   }
 
-  /** Existing clients still ask for a simple release verdict. */
-  async release(id: string, refresh = false): Promise<ReleaseCheck> {
-    const target = this.target(id);
-    if (target.state.policy === "off" && !refresh) return { status: "unknown" };
-    await this.check(target, refresh);
-    if (this.targets.get(id) !== target) return { status: "unknown" };
-    const { status, latest } = target.state;
-    return status === "available" && latest ? { status, version: latest } :
-      { status: status === "current" ? "current" : "unknown" };
-  }
-
   /** Terminal exit only warrants local inspection, even with notifications enabled. */
   async refreshLocal(id: string) {
     const old = this.target(id);
@@ -177,7 +175,6 @@ export class UpdateCenter {
       if (order !== undefined) state.status = order < 0 ? "available" : "current";
     }
     this.publish(target, state);
-    return installation;
   }
 
   private reset(old: Target): Target {

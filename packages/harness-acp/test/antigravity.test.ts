@@ -46,15 +46,15 @@ it("reads the installed version without connecting to ACP or assuming custom age
   expect(describeHarness(custom).capabilities.updates).toBe(false);
 });
 
-it("distinguishes a missing binary, old release, sign-in and entitlement", async () => {
+it("distinguishes a missing binary, missing terminal sign-in, sign-in and entitlement", async () => {
   const agent = new AntigravityHarness();
   expect(agent.terminalCommands.login).toEqual(["agy", "acp", "--login"]);
   agent.configureCli({ executable: join(tmpdir(), "missing-agy.exe") });
   expect(await agent.updates.probe(async () => undefined)).toBeUndefined();
   expect(await agent.probe()).toMatchObject({ installed: false, ready: false });
   agent.configureCli({ executable: process.execPath });
-  inspect.mockResolvedValueOnce({ stdout: "1.5.0", stderr: "" });
-  expect(await agent.probe()).toMatchObject({ ready: false, version: "1.5.0", error: expect.stringContaining("1.5.1") });
+  inspect.mockResolvedValueOnce({ stdout: "1.5.0", stderr: "" }).mockResolvedValueOnce({ stdout: "acp", stderr: "" });
+  expect(await agent.probe()).toMatchObject({ ready: false, version: "1.5.0", error: expect.stringContaining("ACP terminal sign-in") });
   const status = fixture("status");
   expect(await status.agent.probe()).toMatchObject({ ready: false, auth: { state: "signed-out" } });
   expect(status.calls().map(c => c.method)).toEqual(["initialize", "auth/status"]);

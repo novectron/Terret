@@ -979,6 +979,33 @@ p.scope-file { margin: 0; }
   padding: 0 var(--space-5) var(--space-5);
 }
 .settings-pane > .form-group + .form-group { margin-top: var(--space-4); }
+.update-heading, .update-line, .update-policy, .update-line h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.update-heading { justify-content: space-between; margin: var(--space-5) 0 var(--space-3); }
+.update-line { flex-wrap: wrap; }
+.update-line > :first-child { margin-right: auto; }
+.update-line h3, .update-line h4, .update-heading h3 { margin: 0; font: var(--text-headline); }
+.update-line > span, .update-policy, .update-versions, .update-row p:not(.form-error), .update-heading p {
+  font: var(--text-callout);
+  color: var(--label-secondary);
+}
+.update-row { padding: var(--space-3) var(--space-4); overflow-wrap: anywhere; }
+.update-row + .update-row { border-top: 1px solid var(--separator); }
+.update-row p, .update-heading p { margin: var(--space-1) 0 0; }
+.update-policy { min-width: 88px; justify-content: flex-end; cursor: pointer; }
+.update-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.update-versions, .update-line + .update-line { margin-top: var(--space-2); }
+.update-versions b { color: var(--label); font-weight: 500; }
+.update-versions small { display: block; font: var(--text-footnote); }
+.update-work { padding-left: var(--space-5); overflow-wrap: anywhere; }
 .first-run {
   position: fixed;
   inset: 0;

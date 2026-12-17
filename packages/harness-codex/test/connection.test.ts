@@ -52,15 +52,11 @@ describe("Codex session launch", () => {
     expect(missing?.action?.command).toBeUndefined();
     expect(fake.connections).toBe(0);
     const installed = await harness.probe();
-    const npm = await harness.setup(installed, async name => name);
-    expect(npm.updateChannel).toBe("npm");
-    expect(npm.command).toEqual(["npm", "install", "-g", "@openai/codex", "--prefix", "C:/prefix"]);
-    const changed = await harness.setup({ ...installed, path: "C:/other/codex.exe" }, async name => name);
-    expect(changed.command).toBeUndefined();
-    expect(changed.updateChannel).toBeUndefined();
-    const desktop = await harness.setup({ ...installed, path: "C:/Program Files/WindowsApps/OpenAI.Codex_1/app/resources/codex.exe" }, async name => name);
-    expect(desktop.command).toBeUndefined();
-    expect(desktop.hint).toContain("desktop app");
+    expect((await harness.setup(installed, async name => name)).command).toBeUndefined();
+    vi.mocked(resolve.resolveCodex).mockReturnValue({ file: "C:/Program Files/WindowsApps/OpenAI.Codex_1/app/resources/codex.exe", env: {} });
+    const desktop = await harness.updates.probe(async name => name);
+    expect(desktop?.action?.command).toBeUndefined();
+    expect(desktop?.action?.hint).toContain("desktop app");
   });
 
   it("uses the configured executable and global argv for the version probe, account reader and session", async () => {
@@ -79,15 +75,18 @@ describe("Codex session launch", () => {
     ]);
   });
 
-  it("requires the minimum CLI version before starting an app-server", async () => {
+  it("uses the app-server handshake independently of team support", async () => {
     const harness = new CodexHarness({ log() {} });
+    const fake = new FakeCodex().on("account/read", () => ({ account: null, requiresOpenaiAuth: false }));
+    launch.mockImplementation(fake.connector);
     harness.configureCli({ executable: process.execPath, extraArgs: ["-e", "console.log('codex-cli 0.171.9')", "--"] });
     onTestFinished(() => harness.dispose());
     const probe = await harness.probe();
-    expect(probe).toMatchObject({ installed: true, version: "0.171.9", error: expect.stringContaining("Update Codex to 0.172.0") });
-    expect(await harness.setup(probe, async () => undefined)).toMatchObject({ hint: "Update Codex to 0.172.0 or later" });
-    await expect(harness.createSession({ cwd: "C:/work", mode: "ask" })).rejects.toThrow("Update Codex to 0.172.0");
-    expect(launch).not.toHaveBeenCalled();
+    expect(probe).toMatchObject({ installed: true, version: "0.171.9", auth: { state: "signed-in" },
+      team: { capable: false, reason: expect.stringContaining("team instructions") } });
+    expect(probe.error).toBeNull();
+    const session = await harness.createSession({ cwd: "C:/work", mode: "ask" });
+    await session.close();
   });
 
   it.each([true, false])("offers a standalone update only if the installed CLI advertises it (%s)", async advertised => {
@@ -97,7 +96,8 @@ describe("Codex session launch", () => {
         ${JSON.stringify(advertised ? "  update   Update Codex" : "  login    Sign in")} : 'codex-cli 0.173.0')`, "--"] });
     onTestFinished(() => harness.dispose());
     const setup = await harness.setup(await harness.probe(), async () => undefined);
-    expect(setup.command).toEqual(advertised ? ["codex", "update"] : undefined);
+    const update = await harness.updates.probe(async () => undefined);
+    expect(update?.action?.command).toEqual(advertised ? ["codex", "update"] : undefined);
     expect(setup.prerequisite).toMatchObject({ required: false });
   });
 

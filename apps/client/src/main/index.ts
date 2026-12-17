@@ -354,6 +354,7 @@ function startDesktop() {
         const locked = state.phase === "preparingInstall" || state.phase === "installing";
         if (locked !== preparing) win?.setEnabled(!locked);
         preparing = locked;
+        host.setAppUpdate(state);
         win?.webContents.send(IPC.updates.changed, state);
       },
       prepare: host.prepareForUpdate,
@@ -365,6 +366,7 @@ function startDesktop() {
       },
     });
     appUpdates = updates;
+    host.setAppUpdate(updates.state());
     handle(IPC.updates.getState, updates.state);
     handle(IPC.updates.check, () => updates.check());
     handle(IPC.updates.download, () => updates.download());

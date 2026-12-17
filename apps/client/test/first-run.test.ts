@@ -142,15 +142,18 @@ it("retries all workspace lists after a failed initial load", async () => {
   expect(request.mock.calls.map(([method]) => method)).toEqual(Array(2).fill(["harness.list", "project.list", "session.list"]).flat());
 });
 
-it("chooses a ready CLI over the most recent signed-in CLI below its minimum version", async () => {
+it("keeps the most recent ready CLI even when older than tested", async () => {
   const pending = checks();
   useWorkspace.setState({ sessions: { old: session("old", "codex", 5) } });
   useConnection.setState({ state: "open" });
   const request = vi.mocked(useConnection.getState().client!.request);
+  const probeRequest = request.getMockImplementation()!;
+  const catalog = HarnessCatalog.parse({ models: [], commands: [], modes: [] });
+  request.mockImplementation((method, params) => method === "harness.catalog" ? Promise.resolve(catalog) : probeRequest(method, params));
   const checking = useWorkspace.getState().refreshProbes();
-  pending.get("codex")!({ ...status(true), versionStatus: "below-minimum" });
+  pending.get("codex")!({ ...status(true), version: "0.1.0", testedVersion: "1.0.0" });
   pending.get("claude")!(status(true));
   await checking;
-  expect(draftStore.getState().launch.harness).toBe("claude");
-  expect(request.mock.calls.some(([method]) => method === "harness.catalog")).toBe(false);
+  expect(draftStore.getState().launch.harness).toBe("codex");
+  expect(request).toHaveBeenCalledWith("harness.catalog", { harness: "codex", cwd: undefined });
 });
