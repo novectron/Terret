@@ -1,0 +1,90 @@
+/*
+ * Design tokens. Apple HIG principles (clarity, deference, depth) rendered with
+ * solid, layered surfaces: no blur, glass or Mica, so it looks the same on every
+ * Windows machine. Semantic names only; components never use raw colors.
+ */
+
+:root {
+  --switch-thumb: #fff;
+  /* Typography: HIG-style ramp at desktop sizes. Scripts Noto Sans lacks fall back to the system font. */
+  --font-system: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-noto: "Noto Sans Variable", var(--font-system);
+  --font-ui: var(--font-noto);
+  --font-display: var(--font-noto);
+  --font-reply: var(--font-noto);
+  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --text-large-title: 600 28px/34px var(--font-display);
+  --text-title1: 600 22px/28px var(--font-display);
+  --text-title2: 600 18px/24px var(--font-display);
+  --text-headline: 600 14px/20px var(--font-ui);
+  --text-body: 400 14px/21px var(--font-ui);
+  --text-callout: 400 13px/18px var(--font-ui);
+  --text-footnote: 400 12px/16px var(--font-ui);
+  --code-size: 12px;
+  --text-code: 400 var(--code-size)/18px var(--font-mono);
+  --text-caption: 400 11px/14px var(--font-ui);
+
+  /* 8-pt grid (with 4-pt half steps for tight controls). */
+  --space-0_5: 2px;
+  --space-1: 4px;
+  --space-1_5: 6px;
+  --space-2: 8px;
+  --space-2_5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  --sidebar-width: 264px;
+  --panel-width: 380px;
+  --content-max: 760px;
+  --control-height-sm: 24px;
+  --control-height: 28px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 250ms;
+}
+
+:root {
+  --accent: var(--terret-accent, var(--theme-accent));
+  --accent-contrast: var(--terret-accent-contrast, var(--theme-accent-contrast));
+  --destructive-fill: #bb2634;
+  --destructive-contrast: #ffffff;
+}
+
+:root[data-font="system"] {
+  --font-ui: var(--font-system);
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+:root[data-reply-font="system"] { --font-reply: var(--font-system); }
+
+/* Density changes the control size, reading size and the widest common gap. */
+:root[data-density="compact"] {
+  --control-height: 26px;
+  --text-body: 400 13px/19px var(--font-ui);
+  --space-4: 12px;
+}
+:root[data-density="spacious"] {
+  --control-height: 32px;
+  --control-height-sm: 28px;
+  --text-body: 400 15px/23px var(--font-ui);
+  --space-4: 20px;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after,
+:root[data-reduced-motion="true"] ::details-content {
+  animation: none !important;
+  transition: none !important;
+}

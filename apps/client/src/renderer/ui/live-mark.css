@@ -1,0 +1,57 @@
+/* Six dots in three mirrored pairs that drift from shape to shape: a ring, a wave, two groups, one cluster and an arrow. */
+.live-mark { flex: none; display: block; inline-size: 20px; block-size: 20px; overflow: visible; fill: var(--accent); }
+/* The minifier drops an animation shorthand without a name, so these stay separate. */
+.live-mark circle {
+  animation-duration: 6s;
+  animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+  animation-iteration-count: infinite;
+}
+/* Without motion the dots rest as the ring. */
+.live-mark circle:nth-child(1) { transform: translate(-4px, -6.9px); animation-name: live-mark-1-left; }
+.live-mark circle:nth-child(2) { transform: translate(4px, -6.9px); animation-name: live-mark-1-right; }
+.live-mark circle:nth-child(3) { transform: translate(-8px, 0px); animation-name: live-mark-2-left; }
+.live-mark circle:nth-child(4) { transform: translate(8px, 0px); animation-name: live-mark-2-right; }
+.live-mark circle:nth-child(5) { transform: translate(-4px, 6.9px); animation-name: live-mark-3-left; }
+.live-mark circle:nth-child(6) { transform: translate(4px, 6.9px); animation-name: live-mark-3-right; }
+@keyframes live-mark-1-left {
+  0%, 100% { transform: translate(-4px, -6.9px) scale(1); }
+  20% { transform: translate(-2.4px, 3.4px) scale(1.1); }
+  40% { transform: translate(-7.6px, -3px) scale(0.95); }
+  60% { transform: translate(-1.9px, -3.3px) scale(1.1); }
+  80% { transform: translate(0px, -6.8px) scale(1.35); }
+}
+@keyframes live-mark-1-right {
+  0%, 100% { transform: translate(4px, -6.9px) scale(1); }
+  20% { transform: translate(2.4px, 3.4px) scale(1.1); }
+  40% { transform: translate(7.6px, -3px) scale(0.95); }
+  60% { transform: translate(1.9px, -3.3px) scale(1.1); }
+  80% { transform: translate(0px, -6.8px) scale(1.35); }
+}
+@keyframes live-mark-2-left {
+  0%, 100% { transform: translate(-8px, 0px) scale(1); }
+  20% { transform: translate(-5.8px, -3px) scale(1); }
+  40% { transform: translate(-3.4px, 0px) scale(1.15); }
+  60% { transform: translate(-3.8px, 0px) scale(1.1); }
+  80% { transform: translate(-4.2px, 0px) scale(1.1); }
+}
+@keyframes live-mark-2-right {
+  0%, 100% { transform: translate(8px, 0px) scale(1); }
+  20% { transform: translate(5.8px, -3px) scale(1); }
+  40% { transform: translate(3.4px, 0px) scale(1.15); }
+  60% { transform: translate(3.8px, 0px) scale(1.1); }
+  80% { transform: translate(4.2px, 0px) scale(1.1); }
+}
+@keyframes live-mark-3-left {
+  0%, 100% { transform: translate(-4px, 6.9px) scale(1); }
+  20% { transform: translate(-9.2px, 3.4px) scale(0.85); }
+  40% { transform: translate(-7.6px, 3px) scale(0.95); }
+  60% { transform: translate(-1.9px, 3.3px) scale(1.1); }
+  80% { transform: translate(-8.4px, 6.8px) scale(0.9); }
+}
+@keyframes live-mark-3-right {
+  0%, 100% { transform: translate(4px, 6.9px) scale(1); }
+  20% { transform: translate(9.2px, 3.4px) scale(0.85); }
+  40% { transform: translate(7.6px, 3px) scale(0.95); }
+  60% { transform: translate(1.9px, 3.3px) scale(1.1); }
+  80% { transform: translate(8.4px, 6.8px) scale(0.9); }
+}

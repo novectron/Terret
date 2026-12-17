@@ -1,0 +1,51 @@
+{
+  "name": "@terret/client",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Terret desktop client (Electron + React).",
+  "main": "out/main/index.js",
+  "scripts": {
+    "predev": "install-electron",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "prestart": "install-electron",
+    "start": "electron-vite preview",
+    "package": "electron-vite build && electron-builder --win --config electron-builder.yml --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "@fontsource-variable/noto-sans": "^5.3.1",
+    "@terret/acf-agent": "*",
+    "@terret/client-sdk": "*",
+    "@terret/platform": "*",
+    "@terret/protocol": "*",
+    "@terret/store": "*",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "dompurify": "^3.5.1",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.91.0",
+    "mermaid": "^12.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "shiki": "4.6.1",
+    "vite": "^8.4.2",
+    "zustand": "^5.1.0"
+  },
+  "productName": "Terret",
+  "author": "Terret"
+}

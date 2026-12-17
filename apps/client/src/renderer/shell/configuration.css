@@ -1,0 +1,12 @@
+.configuration-detail { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.configuration-command {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: inherit;
+  color: var(--label);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+}

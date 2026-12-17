@@ -1,0 +1,10 @@
+{
+  "name": "@terret/git",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Git helpers for the Terret server: turn checkpoints, diffs and worktrees. Never touches the user's index or branches.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@terret/platform": "*", "@terret/protocol": "*" }
+}

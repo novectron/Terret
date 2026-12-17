@@ -1,0 +1,76 @@
+/* The neutral resting dots have enough contrast to stay visible between pulses. */
+.working-indicator {
+  --mark-size: 5px;
+  --mark-gap: 2.5px;
+  --period: calc(6 * var(--dur-base));
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 21px;
+  block-size: 1lh;
+}
+
+.working-indicator[data-sidebar] {
+  --mark-size: 3.5px;
+  --mark-gap: 1.5px;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.working-indicator::before {
+  display: none;
+  content: "";
+  inline-size: var(--mark-size);
+  block-size: var(--mark-size);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.working-indicator-track {
+  display: flex;
+  align-items: center;
+  gap: var(--mark-gap);
+}
+
+.working-indicator-track > span {
+  display: block;
+  inline-size: var(--mark-size);
+  block-size: var(--mark-size);
+  border-radius: 50%;
+  background: var(--label-secondary);
+  animation: working-breathe-size var(--period) var(--ease-out) infinite;
+  animation-delay: calc(var(--step) * var(--period) * 0.18);
+}
+
+.working-indicator-track > span::before {
+  content: "";
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: working-breathe var(--period) var(--ease-out) infinite;
+  animation-delay: inherit;
+}
+
+.working-indicator-track > :nth-child(1) { --step: 0; }
+.working-indicator-track > :nth-child(2) { --step: 1; }
+.working-indicator-track > :nth-child(3) { --step: 2; }
+
+@keyframes working-breathe {
+  0%, 80%, 100% { opacity: 0; }
+  40% { opacity: 1; }
+}
+
+@keyframes working-breathe-size {
+  0%, 80%, 100% { transform: scale(0.8); }
+  40% { transform: scale(1); }
+}
+
+:root[data-reduced-motion="true"] .working-indicator::before {
+  display: block;
+}
+
+:root[data-reduced-motion="true"] .working-indicator-track {
+  display: none;
+}

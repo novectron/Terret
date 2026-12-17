@@ -1,0 +1,31 @@
+.code-block { position: relative; min-width: 0; }
+.code-block pre {
+  margin-block: 0 var(--space-3);
+  overflow-x: auto;
+  user-select: text;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
+  font: var(--text-code);
+  font-variant-ligatures: none;
+}
+.code-block pre[data-wrap="true"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+.syntax-token { color: var(--light); }
+[data-theme="dark"] .syntax-token { color: var(--dark); }
+.code-actions {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+}
+.code-block:is(:hover, :focus-within) .code-actions { opacity: 1; pointer-events: auto; }
+.copy-status { font: var(--text-footnote); color: var(--label-secondary); }

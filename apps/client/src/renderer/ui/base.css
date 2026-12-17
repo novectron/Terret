@@ -1,0 +1,111 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  accent-color: var(--accent);
+  font: var(--text-body);
+  color: var(--label);
+  background: var(--bg-window);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: default;
+}
+
+:focus {
+  outline: none;
+}
+:where(:focus-visible) {
+  border-radius: var(--radius-sm);
+}
+:focus-visible,
+.focus-field:has(> :is(input, textarea):focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.focus-field > :is(input, textarea):focus-visible { outline: none; }
+
+/* Keep the selection tint local to each palette. */
+::selection, ::highlight(reply-quote) {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+[data-chat-harness] {
+  --accent: var(--harness-accent);
+  --accent-contrast: var(--harness-button-text);
+  accent-color: var(--accent);
+}
+
+:root, [data-chat-harness] {
+  /* Both hover endpoints preserve contrast with the same foreground in linear RGB. */
+  --accent-hover: color-mix(in srgb-linear, var(--accent) 88%,
+    rgb(from var(--accent-contrast) calc(224 - r * 0.78) calc(224 - g * 0.78) calc(224 - b * 0.78)));
+  /* Keep text and focus visible over the window, controls and tinted prompt bubbles. */
+  --accent-text: light-dark(color-mix(in srgb, var(--accent) 40%, black), color-mix(in srgb, var(--accent) 23%, white));
+  --focus-ring: light-dark(color-mix(in srgb, var(--accent) 45%, black), color-mix(in srgb, var(--accent) 35%, white));
+}
+
+/* Thin scrollbars appear on hover. */
+::-webkit-scrollbar {
+  width: var(--space-2_5);
+  height: var(--space-2_5);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: content-box;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background-color: var(--label-quaternary);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--label-tertiary);
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.selectable {
+  user-select: text;
+  cursor: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

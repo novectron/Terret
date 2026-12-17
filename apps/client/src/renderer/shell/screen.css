@@ -1,0 +1,21 @@
+.screen { flex: 1; min-height: 0; overflow: auto; }
+.screen-content { width: min(var(--content-max), 100% - 2 * var(--space-6)); margin-inline: auto; padding-block: var(--space-6); }
+.screen-content > .details-note:first-child { margin-top: 0; }
+.titlebar h1 { margin: 0; }
+.screen-section { margin-top: var(--space-6); }
+.screen-section h2 { margin: 0 0 var(--space-1); font: var(--text-headline); }
+/* Pulled back by the row inset, so row content lines up with the headings. */
+.screen-list { margin: 0 calc(-1 * var(--space-2)); padding: 0; list-style: none; }
+.screen-row { display: flex; align-items: center; gap: var(--space-1); }
+.screen-row-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3);
+  min-height: var(--control-height); padding: var(--space-1_5) var(--space-2);
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--label); text-align: start;
+}
+button.screen-row-main:hover { background: var(--bg-hover); }
+button.screen-row-main[aria-pressed="true"] { background: var(--bg-selected); }
+.screen-row-text { flex: 1; min-width: 0; display: grid; font: var(--text-callout); }
+.screen-row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-row small { font: var(--text-footnote); color: var(--label-secondary); }
+.screen-row-accessory { flex: none; }
+@container (width < 480px) { .screen-row-accessory { display: none; } }

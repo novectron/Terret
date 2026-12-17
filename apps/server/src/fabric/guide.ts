@@ -1,0 +1,18 @@
+import { coreGuideText, decisionsGuideText, reviewsGuideText, teamGuideText } from "@terret/acf-agent";
+import type { TerretGuideParams } from "@terret/protocol";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { TEAM_SUGGESTION_RULE } from "./team-suggestion.ts";
+import { delegationGuide } from "../delegation-guide.ts";
+
+const topics = new Map([["core", { text: coreGuideText }]]);
+
+/** Only advertise guide topics available to the current session. */
+export function terretGuide({ topic = "core" }: TerretGuideParams, team?: { shared: boolean }, canSuggest?: boolean, delegation = false): CallToolResult {
+  const guide = team && topic === "team" ? { text: teamGuideText({ shared: team.shared }) }
+    : team && topic === "decisions" ? { text: decisionsGuideText }
+    : team && topic === "reviews" ? { text: reviewsGuideText() }
+    : delegation && topic === "delegation" ? delegationGuide : topics.get(topic);
+  const list = `Available topics: core${team ? ", team, decisions, reviews" : ""}${delegation ? ", delegation" : ""}`;
+  const text = guide ? [guide.text, ...(canSuggest ? [TEAM_SUGGESTION_RULE] : []), list].join("\n\n") : list;
+  return { content: [{ type: "text", text }] };
+}

@@ -1,0 +1,86 @@
+import { readDecision, decisionThread } from "./decision-records.ts";
+import { unseenMessages } from "./message-records.ts";
+import type { Store } from "./store.ts";
+import { refuse, type ActiveActor, type JsonValue, type Result } from "./types.ts";
+import { chunkById, nonempty, object, reviewById, taskById, taskValue } from "./work-records.ts";
+
+export const checksSharedWork = (op: string) => op === "raise" || op === "claim" || op === "submit";
+
+type Version = { kind: "task" | "decision"; subject: string; version: number };
+
+export function activityPosition(store: Store): number {
+  return Number(store.db.prepare("SELECT coalesce(max(version), 0) AS version FROM activity").get()!.version);
+}
+
+export function acknowledge(store: Store, agent: string, versions: Version[]): void {
+  const record = store.db.prepare(`INSERT INTO acknowledgments (agent, kind, subject, version) VALUES (?, ?, ?, ?)
+    ON CONFLICT(agent, kind, subject) DO UPDATE SET version = max(version, excluded.version)`);
+  for (const { kind, subject, version } of versions) record.run(agent, kind, subject, version);
+}
+
+export function acknowledgeOwnChanges(store: Store, agent: string, after: number): void {
+  const versions = store.db.prepare(`SELECT kind, subject, max(version) AS version FROM activity
+    WHERE version > ? AND kind IN ('task', 'decision') GROUP BY kind, subject`).all(after) as Version[];
+  acknowledge(store, agent, versions);
+}
+
+export function acknowledgeStart(store: Store, agent: string, turn: number): void {
+  const rows = store.db.prepare("SELECT versions FROM delivery_items WHERE turn = ? AND mode <> 'steer'").all(turn);
+  acknowledge(store, agent, rows.flatMap(row => JSON.parse(row.versions as string) as Version[]));
+}
+
+export function unseenVersion(store: Store, agent: string, kind: Version["kind"], subject: string): Version | undefined {
+  return store.db.prepare(`SELECT a.kind, a.subject, max(a.version) AS version FROM activity a
+    LEFT JOIN acknowledgments r ON r.agent = ? AND r.kind = a.kind AND r.subject = a.subject
+    WHERE a.kind = ? AND a.subject = ? AND a.version > coalesce(r.version, 0)
+    GROUP BY a.kind, a.subject`).get(agent, kind, subject) as Version | undefined;
+}
+
+export function sharedItem(store: Store, { kind, subject }: Version): JsonValue {
+  return kind === "task" ? taskValue(store, taskById(store, subject)!) : readDecision(store, subject)!;
+}
+
+export function checkAcknowledgments(store: Store, actor: ActiveActor, scope: { thread?: string; work?: true; decision?: string }): Result | undefined {
+  if (actor.kind !== "agent") return;
+  const agent = actor.id;
+  const versions = scope.work ? store.db.prepare(`SELECT a.kind, a.subject, max(a.version) AS version FROM activity a
+    LEFT JOIN acknowledgments r ON r.agent = ? AND r.kind = a.kind AND r.subject = a.subject
+    WHERE a.kind IN ('task', 'decision') AND a.version > coalesce(r.version, 0)
+    GROUP BY a.kind, a.subject ORDER BY version`).all(agent) as Version[] : [];
+  if (scope.decision) {
+    const current = unseenVersion(store, agent, "decision", scope.decision);
+    if (current) versions.push(current);
+  }
+  if (scope.thread && !scope.work) {
+    const row = scope.thread === "general" ? store.db.prepare("SELECT decision AS id FROM goal").get() :
+      store.db.prepare("SELECT id FROM decisions WHERE thread = ? UNION SELECT decision FROM disputes WHERE thread = ?")
+        .get(scope.thread, scope.thread);
+    if (typeof row?.id === "string") {
+      const current = unseenVersion(store, agent, "decision", row.id);
+      if (current) versions.push(current);
+    }
+  }
+  const justRefused = store.db.prepare("SELECT 1 FROM refused_writers WHERE agent = ?").get(agent);
+  const messages = scope.thread && (!justRefused || versions.length) ? unseenMessages(store, actor, scope.thread) : [];
+  if (!versions.length && !messages.length) return;
+  acknowledge(store, agent, versions);
+  const mark = store.db.prepare("UPDATE inbox SET acknowledged = 1 WHERE agent = ? AND thread = ? AND number = ?");
+  for (const message of messages) mark.run(agent, message.thread, message.number);
+  store.db.prepare("INSERT OR IGNORE INTO refused_writers VALUES (?)").run(agent);
+  return {
+    ...refuse("unread_items", "Read the items below before changing shared work."),
+    items: [...versions.map(v => ({ kind: v.kind, item: sharedItem(store, v) })), ...messages.map(item => ({ kind: "message", item }))],
+  };
+}
+
+export function workThread(store: Store, op: string, args: Record<string, unknown>): string {
+  const body = op === "raise" && object(args.body) ? args.body : {};
+  if (op === "raise" && args.kind === "switch_mode" && body.scope === "thread" && nonempty(body.thread)) return body.thread;
+  const id = op === "raise" ? body.task ?? (args.kind === "assign" ? body.id : undefined) : args.id;
+  const kind = op === "raise" ? body.kind : args.kind;
+  if (kind === "dispute" && nonempty(id)) return decisionThread(store, id) ?? "general";
+  const task = nonempty(id) ? kind === "chunk" ? chunkById(store, id)?.task :
+    kind === "review" ? reviewById(store, id)?.task ?? id : id :
+    nonempty(body.finding) ? store.db.prepare("SELECT task FROM findings WHERE id = ?").get(body.finding)?.task : undefined;
+  return nonempty(task) ? taskById(store, task)?.thread ?? "general" : "general";
+}

@@ -1,0 +1,563 @@
+/* ── Button ─────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1_5);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: var(--text-callout);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.btn-plain {
+  background: transparent;
+  color: var(--label);
+  font-weight: 400;
+}
+.btn-plain:hover {
+  background: var(--bg-hover);
+}
+.btn-plain:active {
+  background: var(--bg-pressed);
+}
+.btn-gray {
+  background: color-mix(in srgb, var(--label) 12%, transparent);
+  color: var(--label);
+}
+.btn-gray:hover {
+  background: color-mix(in srgb, var(--label) 19%, transparent);
+}
+.btn-gray:active {
+  background: color-mix(in srgb, var(--label) 24%, transparent);
+}
+.btn-filled {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.btn-filled:hover {
+  background: var(--accent-hover);
+}
+.btn-destructive {
+  background: transparent;
+  color: var(--red);
+}
+.btn-destructive:hover {
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+}
+/* In a sheet the destructive action is the one being confirmed: give it a real button. */
+.sheet-actions .btn-destructive { background: var(--destructive-fill); color: var(--destructive-contrast); }
+.sheet-actions .btn-destructive:hover:not(:disabled) { background: color-mix(in srgb, var(--destructive-fill) 88%, black); }
+
+.btn-icon {
+  width: var(--control-height);
+  padding: 0;
+}
+.btn-icon.is-active {
+  color: var(--label);
+  background: var(--bg-selected);
+}
+.btn-round {
+  border-radius: var(--radius-pill);
+}
+
+.btn-small { height: var(--control-height-sm); }
+.btn-icon.btn-small { width: var(--control-height-sm); }
+.btn-small.btn-plain[aria-pressed="true"] { background: var(--bg-selected); }
+
+a:any-link { color: var(--label); }
+.markdown a:any-link, .link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  text-align: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.markdown a:any-link:hover, .link-button:hover { text-decoration: underline; }
+
+/* ── Segmented control ──────────────────────────────────── */
+/*
+ * Equal segments that fill the control edge to edge. 1fr columns in an
+ * intrinsically sized grid all take the widest label's width, and every
+ * label uses the same weight so selection never changes the layout.
+ */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--control-height);
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+}
+.segmented button {
+  position: relative;
+  white-space: nowrap;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: var(--text-callout);
+  font-weight: 500;
+  color: var(--label-secondary);
+  text-align: center;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+/* Hairline dividers, hidden next to the selected segment. */
+.segmented button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: var(--space-1_5);
+  width: 1px;
+  background: var(--separator-strong);
+}
+.segmented button[aria-checked="true"]::before,
+.segmented button[aria-checked="true"] + button::before {
+  opacity: 0;
+}
+.segmented button:hover {
+  color: var(--label);
+  background: var(--bg-hover);
+}
+.segmented button[aria-checked="true"] {
+  background: var(--bg-segment-selected);
+  color: var(--label);
+}
+
+/* ── List rows (sidebar, menus) ─────────────────────────── */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: var(--text-callout);
+  color: var(--label);
+  text-align: left;
+}
+.list-row:hover {
+  background: var(--bg-hover);
+}
+.list-row[aria-current="true"] {
+  background: var(--bg-selected);
+}
+.list-row .icon {
+  flex: none;
+  color: var(--label-secondary);
+}
+.list-row .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row .accessory {
+  flex: none;
+  font: var(--text-footnote);
+  color: var(--label-tertiary);
+}
+
+/* Centered on the letters (baseline to cap height), not the line box with its descender room. */
+.harness-logo { flex: none; translate: 0 0.5px; }
+.harness-dot {
+  display: inline-block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+
+/* ── Section header ─────────────────────────────────────── */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-2) var(--space-1);
+  font: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label-tertiary);
+}
+
+/* ── Sheet (modal dialog) ───────────────────────────────── */
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  color: inherit;
+  background: var(--scrim);
+  -webkit-app-region: no-drag;
+  place-items: center;
+  transition: opacity var(--dur-base) var(--ease-out), display var(--dur-base) allow-discrete, overlay var(--dur-base) allow-discrete;
+}
+.sheet-scrim[open] { display: grid; }
+.sheet-scrim:not([open]) { opacity: 0; pointer-events: none; }
+.sheet-scrim::backdrop { background: transparent; }
+@starting-style {
+  .sheet-scrim[open] { opacity: 0; }
+}
+.sheet {
+  outline-offset: -2px;
+  width: min(560px, calc(100vw - 64px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  -webkit-app-region: initial;
+  border-radius: var(--radius-xl);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--separator);
+  animation: sheet-rise var(--dur-base) var(--ease-out);
+}
+.sheet[data-size="wide"] {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 64px));
+  height: min(42rem, calc(100vh - 96px));
+}
+.sheet:focus-visible { outline: none; }
+.sheet[data-size="wide"] > .sheet-body { display: flex; flex: 1; min-height: 0; }
+.sheet-top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--bg-elevated);
+}
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-6) var(--space-2);
+  font: var(--text-title2);
+}
+.sheet-body {
+  padding: var(--space-2) var(--space-6) var(--space-6);
+}
+
+/* ── Grouped form (HIG inset grouped list) ──────────────── */
+.form-group-title {
+  margin: var(--space-5) 0 var(--space-2);
+  font: var(--text-headline);
+}
+.form-group {
+  border-radius: var(--radius-lg);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+.form-row + .form-row {
+  border-top: 1px solid var(--separator);
+}
+.form-row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.segmented button:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+.form-row .form-label {
+  font: var(--text-body);
+}
+.form-row .form-help {
+  font: var(--text-footnote);
+  color: var(--label-secondary);
+  margin-top: var(--space-0_5);
+  overflow-wrap: anywhere;
+}
+
+/* ── Status dot ─────────────────────────────────────────── */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--label-quaternary);
+}
+.status-dot[data-state="ok"] {
+  background: var(--green);
+}
+.status-dot[data-state="attention"] {
+  background: var(--amber);
+}
+.status-dot[data-state="error"] {
+  background: var(--red);
+}
+.status-dot[data-state="info"] {
+  background: var(--label-secondary);
+}
+
+/* ── Chip ───────────────────────────────────────────────── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1_5);
+  height: var(--control-height);
+  padding: 0 var(--space-2_5);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: var(--text-footnote);
+  color: var(--label-secondary);
+}
+.chip:hover {
+  background: var(--bg-hover);
+  color: var(--label);
+}
+
+/* A load that finishes quickly shows nothing; only a slow one says so, fading in. */
+.deferred-status { animation: fade-in var(--dur-base) ease 400ms both; }
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-rise {
+  from { translate: 0 var(--space-2); }
+}
+.form-row:not(.form-row-stacked) > :first-child {
+  flex: 1 1 auto;
+  min-width: min-content;
+}
+.form-row:not(.form-row-stacked) > :is(input:not([type="checkbox"]), select) {
+  width: min(55%, 15rem);
+  min-width: 0;
+}
+
+/* Chromium's in-page picker keeps native form and keyboard behavior in the sheet palette. */
+select, select::picker(select) { appearance: base-select; }
+select {
+  width: min(100%, 15rem);
+  min-width: 0;
+  min-height: var(--control-height);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  color: var(--label);
+  font: var(--text-callout);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+}
+select::picker-icon, select option::checkmark {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+}
+select::picker-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--label-secondary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5m-10-6 5-5 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+select option::checkmark {
+  color: var(--accent-text);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+select::picker(select) {
+  padding: var(--space-1);
+  font: var(--text-callout);
+  color: var(--label);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+select option { min-height: var(--control-height); padding-inline: var(--space-2); border-radius: var(--radius-sm); }
+select option:checked, select option:hover { background: var(--bg-selected); }
+select:disabled, select option:disabled { color: var(--label-tertiary); }
+select:disabled { background: var(--bg-tertiary); border-color: var(--separator); opacity: 0.65; }
+
+.path-component { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+.reveal, details::details-content {
+  interpolate-size: allow-keywords;
+  height: auto;
+  overflow: visible clip;
+  overflow-clip-margin: 3px;
+  transition: height var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out),
+    margin-block-start var(--dur-base) var(--ease-out);
+}
+.reveal[inert], details:not([open])::details-content {
+  height: 0;
+  opacity: 0;
+}
+.reveal[inert] { margin-block-start: 0; }
+@starting-style {
+  .reveal { height: 0; opacity: 0; margin-block-start: 0; }
+}
+details::details-content {
+  transition-property: height, opacity, content-visibility;
+  transition-behavior: allow-discrete;
+}
+:is(.list-row, .menu-item, .project-toggle, .settings-switch, .picker-option,
+    .chip, .titlebar-menu, .sidebar-team-head, .turn-changes) {
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--separator-strong);
+  border-top-color: var(--label-secondary);
+  animation: spin calc(4 * var(--dur-base)) var(--ease-out) infinite;
+}
+.spinner-sm {
+  width: 11px;
+  height: 11px;
+  border-width: 1.5px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sheet-text {
+  margin: 0 0 var(--space-3);
+  font: var(--text-body);
+  color: var(--label);
+}
+.sheet-note {
+  font: var(--text-callout);
+  color: var(--label-secondary);
+}
+.sheet-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sheet-checkbox input { margin: 0; accent-color: var(--accent); }
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.composer-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sheet-error {
+  font: var(--text-callout);
+  color: var(--red);
+}
+
+.settings-switch {
+  appearance: none;
+  flex: none;
+  --switch-width: 34px;
+  --switch-height: var(--space-5);
+  --switch-inset: calc(var(--space-0_5) + 1px);
+  --switch-thumb-size: calc(var(--switch-height) - 2 * var(--switch-inset));
+  width: var(--switch-width);
+  height: var(--switch-height);
+  margin: 0;
+  padding: var(--space-0_5);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-tertiary);
+}
+.settings-switch::before {
+  content: "";
+  display: block;
+  width: var(--switch-thumb-size);
+  height: var(--switch-thumb-size);
+  border-radius: 50%;
+  background: var(--switch-thumb);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.settings-switch:checked {
+  background: var(--accent);
+}
+.settings-switch:checked::before {
+  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+}
+
+@media (forced-colors: active) {
+  :root, [data-chat-harness] {
+    --separator: CanvasText;
+    --separator-strong: ButtonText;
+    --focus-ring: Highlight;
+  }
+
+  /* Chromium suppresses shadows and fills. Inset outlines keep control sizes unchanged. */
+  button:not(:focus-visible), select:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  button:disabled, select:disabled { outline-color: GrayText; }
+  :focus-visible, .focus-field:has(> :is(input, textarea):focus-visible) {
+    outline-color: Highlight;
+  }
+  .transcript:focus-visible { outline-offset: -2px; }
+  ::selection, ::highlight(conversation-find), ::highlight(reply-quote) {
+    background: Highlight;
+    color: HighlightText;
+  }
+  :is(button, [role="option"]):is([aria-checked="true"], [aria-selected="true"], [aria-current="true"], [aria-pressed="true"]),
+  .review-cell[data-selected] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    & * { color: inherit !important; }
+  }
+  .segmented button[aria-checked="true"]:focus-visible { outline-color: HighlightText; }
+  .settings-switch { appearance: auto; }
+  .settings-switch::before { display: none; }
+  .status-dot, .harness-dot, .working-indicator::before, .working-indicator-track > span, .meter-fill {
+    forced-color-adjust: none;
+    background: CanvasText !important;
+  }
+  .working-indicator-track > span::before { display: none; }
+  .live-mark { fill: CanvasText; }
+  .status-dot:is([data-state="attention"], [data-presence="blocked"], [data-presence="held"], [data-task="in_review"]) {
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+  .status-dot:is([data-state="error"], [data-presence="error"]) { border-radius: 0; }
+  .status-dot[data-presence="offline"] { background: Canvas !important; border-color: CanvasText; }
+  .review-cell.diff-add { border-inline-start: 3px solid LinkText; }
+  .review-cell.diff-del { border-inline-start: 3px dashed CanvasText; }
+}
+.segmented-badge { margin-inline-start: var(--space-1_5); padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--bg-tertiary); color: var(--label); font: var(--text-caption); font-weight: 600; }

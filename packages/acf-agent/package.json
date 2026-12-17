@@ -1,0 +1,9 @@
+{
+  "name": "@terret/acf-agent",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Format Fabric delivery notes and parse them from imported history.",
+  "exports": { ".": "./src/index.ts" }
+}

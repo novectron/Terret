@@ -1,0 +1,63 @@
+# Run this manually a few times before making it a required check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Each part runs on its own runner. More workers on one runner would add Git load and timeouts.
+  shard:
+    name: test (${{ matrix.shard }}/3)
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # Electron otherwise downloads inside the first test that needs it, where one failed request fails the test.
+      - name: Download Electron
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            npx --no install-electron && exit 0
+            sleep 10
+          done
+          exit 1
+      - if: matrix.shard == 1
+        run: npm run typecheck
+      - name: Set Git identity for test repositories
+        run: |
+          git config --global user.name "Terret CI"
+          git config --global user.email "ci@example.invalid"
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+      - if: matrix.shard == 1
+        run: npm run build
+      - if: matrix.shard == 1
+        run: node scripts/third-party-notices.mjs --check
+
+  # One check name for the ruleset to require, whatever the number of parts.
+  test:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.shard.result != 'success'
+        run: exit 1

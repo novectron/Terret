@@ -1,0 +1,41 @@
+{
+  "name": "@terret/server",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Terret server: owns harness sessions and serves clients over WebSocket JSON-RPC.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "terret-server": "./dist/server.mjs"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "@terret/acf-agent": "*",
+    "@terret/acf-core": "*",
+    "@terret/git": "*",
+    "@terret/harness-acp": "*",
+    "@terret/harness-api": "*",
+    "@terret/harness-claude": "*",
+    "@terret/harness-codex": "*",
+    "@terret/harness-opencode": "*",
+    "@terret/platform": "*",
+    "@terret/protocol": "*",
+    "@terret/store": "*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "node-pty": "^1.1.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@terret/client-sdk": "*",
+    "@terret/harness-api": "*",
+    "@types/ws": "^8.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

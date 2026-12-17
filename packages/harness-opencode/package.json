@@ -1,0 +1,15 @@
+{
+  "name": "@terret/harness-opencode",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode harness adapter for the installed OpenCode 2 server.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@opencode/client": "2.5.1",
+    "@terret/harness-api": "*",
+    "@terret/platform": "*",
+    "@terret/protocol": "*"
+  }
+}

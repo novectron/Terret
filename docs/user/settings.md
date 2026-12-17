@@ -1,0 +1,32 @@
+# Settings
+
+Open **Settings** from the sidebar. To repeat first-run setup, choose **General → Run setup again**.
+
+| Section | What to change |
+| --- | --- |
+| General | Set your display name and choose a [theme](#themes), light or dark mode, density, fonts and accent. The first accent is the theme’s own color. Enable **Harness colors** to distinguish chats by agent. Manage CLI history and check [updates](updates.md). |
+| Harnesses | Check [sign-in](agents.md) and [CLI updates](agents.md#update-an-installed-cli), set executable paths and arguments, add ACP agents or manage integrations. |
+| Defaults | Choose starting settings for new sessions. Check the model and permissions in the composer before sending. |
+| Notifications | Turn on **Notify me** for work that finishes or needs attention in another chat. |
+| Shortcuts | Select a binding and press a replacement combination. Use **Reset** to undo an override. |
+| Server | Set background behavior and archived snapshot retention, inspect diagnostics or [restore a backup](data.md). |
+
+**Open CLI settings** appears for agents with native settings support. Review the scope before saving. A change to the CLI's user configuration can affect sessions outside Terret.
+
+## Themes
+
+Under **General → Appearance**, pick a theme or choose **New theme…** to start from a copy of the one in use. The window previews your changes while you edit the light and dark colors. A theme can be saved once all its text is easy to read.
+
+To share a custom theme, select it, choose **Copy as JSON** and send the text. The other person pastes it under **Import…**.
+
+## Keyboard navigation and contrast
+
+Press **F6** to move between the sidebar, transcript, composer and panel. **Shift+F6** moves back. Hidden panes are skipped. Change these keys in **Shortcuts**.
+
+Windows contrast themes use system colors for controls, focus, selections and status. In a diff, a solid edge marks added lines and a dashed edge marks removed lines.
+
+When a confirmation opens, choose **Cancel** or press **Esc** to keep your work.
+
+## Closing the window
+
+Under **Server → When the last window closes**, choose to keep running (the default), stop when idle or stop. Click the tray icon to reopen the window. **Quit Terret** ends running work. Check **Active work** in the title bar before quitting.

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Terret.Terret
+PackageVersion: "0.1.0"
+InstallerType: nullsoft
+Scope: user
+UpgradeBehavior: install
+ProductCode: 84a61607-9c63-5c9d-85fb-3d73988e7f28
+# Use WinGet's Nullsoft defaults for /S and /D=<root>.
+ExpectedReturnCodes:
+  - InstallerReturnCode: 3
+    ReturnResponse: packageInUse
+Installers:
+  - Architecture: x64
+    InstallerUrl: "https://github.com/novectron/Terret/releases/download/v0.1.0/Terret-0.1.0-setup.exe"
+    InstallerSha256: "<SHA256>"
+ManifestType: installer
+ManifestVersion: 1.28.0

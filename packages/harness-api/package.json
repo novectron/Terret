@@ -1,0 +1,10 @@
+{
+  "name": "@terret/harness-api",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "The contract every harness adapter (Claude Code, Codex, ...) implements, plus shared helpers.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@terret/platform": "*", "@terret/protocol": "*", "zod": "^4.6.7" }
+}

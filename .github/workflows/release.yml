@@ -1,0 +1,54 @@
+name: Draft Windows release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: draft-windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # The release environment only admits main, so a draft is never built from an unreviewed branch.
+    environment: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Check release configuration and notes
+        run: node scripts/check-release.mjs "$env:RUNNER_TEMP/release-notes.md"
+      - name: Refuse an existing version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw -Encoding utf8 package.json | ConvertFrom-Json).version
+          $refs = gh api "repos/{owner}/{repo}/git/matching-refs/tags/v$version" --jq '.[].ref'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check release tags.' }
+          if (@($refs) -contains "refs/tags/v$version") { throw "Tag v$version already exists." }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Set Git identity for test repositories
+        run: |
+          git config --global user.name "Terret CI"
+          git config --global user.email "ci@example.invalid"
+      - run: npm test
+      - run: npm run package
+      - run: node scripts/third-party-notices.mjs --check
+      - run: node scripts/verify-release.mjs
+      - name: Upload verified assets to a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw -Encoding utf8 package.json | ConvertFrom-Json).version
+          $setup = "release/Terret-$version-setup.exe"
+          $assets = @($setup, 'release/latest.yml')
+          if (Test-Path "$setup.blockmap") { $assets += "$setup.blockmap" }
+          gh release create "v$version" @assets --draft --title $version --target $env:GITHUB_SHA --notes-file "$env:RUNNER_TEMP/release-notes.md"

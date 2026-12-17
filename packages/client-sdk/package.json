@@ -1,0 +1,10 @@
+{
+  "name": "@terret/client-sdk",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed WebSocket JSON-RPC client for the Terret server. Uses the standard WebSocket API (browser, Electron renderer, Node 22+).",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@terret/protocol": "*" }
+}

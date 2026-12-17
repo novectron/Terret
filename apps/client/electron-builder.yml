@@ -1,0 +1,66 @@
+appId: dev.terret.app
+productName: Terret
+copyright: Copyright © 2026 The Terret Authors
+beforePack: ./build/check-version.mjs
+publish:
+  provider: github
+  owner: novectron
+  repo: Terret
+  releaseType: release
+directories:
+  output: ../../release
+  buildResources: build
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - package.json
+  - "!**/*.map"
+npmRebuild: false
+asar: true
+# Only the UI language Terret ships in (Electron otherwise bundles ~55 locales).
+electronLanguages: [en-US]
+extraResources:
+  - from: ../../THIRD-PARTY-NOTICES.txt
+    to: THIRD-PARTY-NOTICES.txt
+  - from: build/icon
+    to: icon
+    filter:
+      - icon.ico
+      - "tray/*/*.ico"
+  # Both processes run on Terret.exe with ELECTRON_RUN_AS_NODE.
+  - from: ../server/dist
+    to: server
+    filter:
+      - server.mjs
+      - terminal-worker.mjs
+      - cli-worker.mjs
+  # node-pty is a native addon that can't be bundled; its prebuilt N-API binaries
+  # load under Electron's Node without a rebuild.
+  - from: ../../node_modules/node-pty
+    to: server/node_modules/node-pty
+    filter:
+      - package.json
+      - lib/**
+      - "!lib/**/*.test.js"
+      - prebuilds/win32-x64/**
+      - "!**/*.pdb"
+win:
+  icon: build/icon/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  # Not signed yet; SmartScreen will warn on first run.
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: false
+nsis:
+  artifactName: Terret-${version}-setup.exe
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  packElevateHelper: false
+  allowToChangeInstallationDirectory: true
+  createStartMenuShortcut: true
+  createDesktopShortcut: false
+  differentialPackage: false
+  script: build/setup.nsi

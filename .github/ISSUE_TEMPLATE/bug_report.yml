@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a problem with Terret on Windows.
+body:
+  - type: input
+    attributes:
+      label: Windows version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Terret version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: CLI and version (or none)
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Diagnostics
+      description: Remove tokens, personal paths, conversation content and other private data before attaching logs or screenshots.

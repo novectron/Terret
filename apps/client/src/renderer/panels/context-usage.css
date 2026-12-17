@@ -1,0 +1,14 @@
+.context-usage {
+  padding: var(--space-3);
+  font: var(--text-callout);
+}
+.context-usage h4 { margin: 0 0 var(--space-2); }
+.context-usage .meter { margin-bottom: var(--space-2); }
+.context-usage p { margin: var(--space-2) 0 0; color: var(--label-secondary); }
+.context-usage dl { grid-template-columns: minmax(0, 1fr) auto; }
+.context-usage dd { text-align: right; font-variant-numeric: tabular-nums; }
+.context-usage dl + dl {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}

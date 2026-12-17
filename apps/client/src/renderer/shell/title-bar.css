@@ -1,0 +1,73 @@
+.titlebar, .panel-header {
+  --caption-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px)));
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--titlebar-height);
+  padding-inline: var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  background: var(--bg-window);
+}
+/* The pane under the caption buttons keeps its header clear of them. */
+.panel-header, .app-body:not(:has(> .panel)) .titlebar, .app-body[data-overlay-panel="true"] .titlebar { padding-inline-end: var(--caption-width); }
+.titlebar:has(> .titlebar-leading) { padding-inline-start: var(--space-2); }
+.titlebar-leading,
+.titlebar-trailing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0_5);
+}
+.titlebar-context-icon { display: none; }
+@container (width < 960px) {
+  .titlebar-context { width: var(--control-height); padding: 0; }
+  .titlebar-context > :not(.titlebar-context-icon) { display: none; }
+  .titlebar-context-icon { display: block; }
+}
+.titlebar-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+/* Pulled back by the inset of the title button, so the text itself lines up. */
+.titlebar-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin-inline-start: calc(-1 * var(--space-1)); }
+.titlebar-text > :is(p, h1, div.titlebar-title) { padding-inline: var(--space-1); }
+.titlebar-text > * { max-width: 100%; }
+.titlebar-text p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-caption); color: var(--label-secondary); }
+.titlebar-center .no-drag { pointer-events: auto; }
+.titlebar-center > .popover-anchor,
+.titlebar .session-heading > .popover-anchor,
+.titlebar .titlebar-menu { min-width: 0; max-width: 100%; }
+.titlebar-title > svg { flex: none; }
+.titlebar-title {
+  font: var(--text-callout);
+  font-weight: 600;
+  color: var(--label);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titlebar-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--space-5);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.titlebar-menu span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.titlebar-menu:is(:hover, [aria-expanded="true"]) {
+  background: var(--bg-hover);
+}

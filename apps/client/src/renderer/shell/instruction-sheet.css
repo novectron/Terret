@@ -1,0 +1,28 @@
+textarea.instruction-editor {
+  height: auto;
+  min-height: 10em;
+  max-height: 50vh;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+  font-family: var(--font-mono);
+}
+
+.instruction-path {
+  overflow-wrap: anywhere;
+}
+
+.btn.instruction-file {
+  width: 100%;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--separator);
+  border-radius: 0;
+  height: auto;
+  min-height: var(--control-height);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.instruction-file svg { flex: none; color: var(--label-secondary); }
+.thread-memory > .btn-plain { padding-inline-start: 0; }
+.memory-mode { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }

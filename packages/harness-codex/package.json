@@ -1,0 +1,19 @@
+{
+  "name": "@terret/harness-codex",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Codex harness adapter: drives `codex app-server` (JSON-RPC over stdio).",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "generate": "node scripts/generate.mjs"
+  },
+  "dependencies": {
+    "@terret/git": "*",
+    "@terret/harness-api": "*",
+    "@terret/platform": "*",
+    "@terret/protocol": "*",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "terret",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Windows desktop workspace for coding agents",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @terret/server && npm run build -w @terret/client",
+    "dev": "npm run build -w @terret/server && npm run dev -w @terret/client",
+    "server": "npm run build && node apps/server/dist/server.mjs",
+    "typecheck": "tsc -p packages/acf-agent && tsc -p packages/acf-core && tsc -p packages/protocol && tsc -p packages/store && tsc -p packages/client-sdk && tsc -p packages/platform && tsc -p packages/git && tsc -p packages/harness-api && tsc -p packages/harness-codex && tsc -p packages/harness-claude && tsc -p packages/harness-acp && tsc -p packages/harness-opencode && tsc -p apps/server && tsc -p apps/client",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "package": "npm run build -w @terret/server && npm run package -w @terret/client"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "rehype-katex": {
+      "katex": "^0.19.1"
+    },
+    "micromark-extension-math": {
+      "katex": "^0.19.1"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

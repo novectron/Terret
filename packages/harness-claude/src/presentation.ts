@@ -1,0 +1,57 @@
+import type { CapabilityFlags } from "@terret/harness-api";
+import { claudeDocumentLimits } from "./document-limits.ts";
+import { goalValidation } from "./goal-validation.ts";
+
+export const capabilities: CapabilityFlags = {
+  webConnectors: true,
+  presentation: {
+    inheritedPermissionLabel: { mode: "dontAsk", label: "Don't ask" },
+    permissionIcons: { default: "lock", dontAsk: "settings", acceptEdits: "edit", auto: "shield", plan: "lock", bypassPermissions: "unrestricted",
+      ask: "lock", "auto-edit": "edit", "full-access": "unrestricted" },
+    modelPermissionUnavailable: "Auto is unavailable for this model. Choose another permission mode.",
+    readDraftPermission: true, probeDraftModel: true,
+    ultracode: { label: "Ultracode", title: "Request Ultracode for this session" },
+    reviewEffort: { default: "medium", options: [
+      { id: "low", label: "Low" }, { id: "medium", label: "Medium" }, { id: "high", label: "High" },
+      { id: "xhigh", label: "Extra high" }, { id: "max", label: "Max" },
+    ] },
+    fastMode: { label: "Fast mode", standard: "Using standard speed.", cooldown: "Fast mode is cooling down. Using standard speed.",
+      unavailable: "Fast mode is unavailable ({reason}).",
+      reasons: { sdk_opt_in_required: "Using standard speed.", status_unavailable: "The CLI could not report Fast mode status." } },
+    compact: { instructionsLabel: "What should Claude keep?" },
+    goal: { requiresModel: true, editLabel: "Replace", saveLabel: "Set goal",
+      validation: goalValidation },
+    input: { documents: claudeDocumentLimits },
+    configurationCommands: [
+      { name: "hooks", section: "hooks", description: "Manage hooks" },
+      { name: "mcp", section: "mcp", description: "Manage MCP servers", argument: "verbose" },
+      { name: "apps", section: "apps", description: "Manage web connectors" },
+      { name: "memory", section: "instructions", description: "Read instructions and manage memory" },
+      { name: "plugin", section: "plugins", description: "Manage plugins" },
+    ],
+    launchFields: [
+      { key: "tools", label: "Built-in tools", control: "lines" },
+      { key: "allowedTools", label: "Allowed tools", control: "lines" },
+      { key: "disallowedTools", label: "Disallowed tools", control: "lines" },
+      { key: "appendSystemPrompt", label: "Append to system prompt", control: "multiline" },
+      { key: "settingSources", label: "Setting sources", control: "choices", choices: ["user", "project", "local"] },
+      { key: "fallbackModel", label: "Fallback model", control: "text" },
+      { key: "advisorModel", label: "Advisor model", control: "text" },
+      { key: "agent", label: "Main agent", control: "text", suggestions: "agents" },
+    ],
+    agentFile: { placeholder: "my-agent.md", template: "---\nname: my-agent\ndescription: Describe when to use this agent\n---\n\n" },
+    hookSettings: { scopeHelp: { user: "Applies to Claude Code sessions across all projects.", project: "Applies to settings hooks in this project.",
+      local: "Applies to settings hooks in this project." } },
+    mcp: { transports: ["http", "sse", "stdio"], resourcesUnavailable: "Claude Code’s Agent SDK does not provide a resource catalog.", webScope: "claudeai" },
+    linkedPrLabel: "Claude",
+    autoTitleHelp: "Claude Code applies a change when a conversation restarts.",
+  },
+  compactInstructions: true, rewindStopsAtCompaction: true, workspaceFolders: true, teamSuggestions: true,
+  steer: true,
+  fork: true,
+  rewindConversation: true,
+  rewindFiles: true,
+  compact: true,
+  planMode: true,
+  projectMemory: true, contextBreakdown: true,
+};

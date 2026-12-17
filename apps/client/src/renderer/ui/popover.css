@@ -1,0 +1,159 @@
+.popover-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.popover-anchor > .btn-plain[aria-expanded="true"]:not(:disabled) {
+  background: var(--bg-pressed);
+}
+.popover {
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator-strong);
+  box-shadow: var(--shadow-lg);
+  padding: 0;
+  color: inherit;
+  -webkit-app-region: no-drag;
+}
+.popover.popover-positioned {
+  position: fixed;
+  --popup-width: min(var(--popup-preferred-width), calc(100dvw - 2 * var(--space-2)));
+  --popup-top: calc(var(--titlebar-height) + var(--space-2));
+  --popup-x: anchor(left);
+  inset: auto;
+  inset-inline-start: clamp(var(--space-2), var(--popup-x), calc(100dvw - var(--popup-width) - var(--space-2)));
+  margin: 0;
+  width: var(--popup-width);
+  max-height: calc(100dvh - var(--popup-top) - var(--space-2));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.popover-positioned[data-sheet="true"] { --popup-top: var(--space-2); }
+.popover-positioned[data-align="end"] { --popup-x: calc(anchor(right) - var(--popup-width)); }
+.popover-positioned[data-side="top"] {
+  bottom: calc(anchor(top) + var(--space-1_5));
+  position-try-fallbacks: flip-block, --popup-scroll-top, --popup-scroll-bottom;
+  transform-origin: bottom;
+}
+.popover-positioned[data-side="bottom"] {
+  top: calc(anchor(bottom) + var(--space-1_5));
+  position-try-fallbacks: flip-block, --popup-scroll-bottom, --popup-scroll-top;
+  transform-origin: top;
+}
+@position-try --popup-scroll-top {
+  top: var(--popup-top);
+  bottom: calc(anchor(top) + var(--space-1_5));
+  max-height: none;
+}
+@position-try --popup-scroll-bottom {
+  top: calc(anchor(bottom) + var(--space-1_5));
+  bottom: var(--space-2);
+  max-height: none;
+}
+.popover-positioned, .slash-menu {
+  transition: opacity var(--dur-base) var(--ease-out), scale var(--dur-base) var(--ease-out);
+}
+.popover-positioned[inert], .slash-menu[inert] {
+  opacity: 0;
+  pointer-events: none;
+  -webkit-app-region: initial;
+  transition-duration: var(--dur-fast);
+}
+@starting-style {
+  .popover-positioned, .slash-menu { opacity: 0; scale: .98; }
+}
+.popover-positioned > .popover-content {
+  display: flow-root;
+}
+.popover-positioned .menu {
+  max-height: none;
+  overflow: visible;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+/* Windows ignores clipping on individual app regions. Only the viewport owns one. */
+.popover-positioned * {
+  -webkit-app-region: initial;
+}
+.menu:focus:has([data-keyboard-active]) { outline: none; }
+.menu:focus [data-keyboard-active] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.menu-header {
+  padding: var(--space-1_5) var(--space-2) var(--space-1);
+  font: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label-tertiary);
+}
+.menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1_5) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  color: var(--label);
+}
+.menu-item.is-active {
+  background: var(--bg-hover);
+}
+.menu .menu-item:active:not(:disabled) {
+  background: var(--bg-pressed);
+}
+.menu:not(:focus-within, [role="combobox"]:focus + .menu) .menu-item.is-active:not(:hover) {
+  background: transparent;
+}
+.menu-item[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.menu-item.is-danger .menu-label {
+  color: var(--red);
+}
+.menu-check {
+  flex: none;
+  width: 14px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+}
+.menu-check.menu-icon { color: var(--label-secondary); }
+.menu-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.menu-label {
+  font: var(--text-callout);
+}
+.menu-description {
+  font: var(--text-footnote);
+  color: var(--label-secondary);
+}
+.menu-separator {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--separator);
+}
+.menu-badge {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  font: var(--text-footnote);
+  color: var(--label-secondary);
+}
+.menu-item[aria-haspopup="menu"] > svg {
+  margin-left: auto;
+  align-self: center;
+}
