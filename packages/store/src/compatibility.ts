@@ -6,6 +6,7 @@ import { APP_VERSION, ChildWork, DelegateTask, DraftContent, FileStat, HarnessDe
   ProjectScripts, RecalledPrompt, SavedDraft, ScheduledRun, ScheduleSpec, SessionSettings, Settings, SyncedConversation,
   TurnCompletion, Usage, UsageAmounts, UserInput } from "@terret/protocol";
 import { checkInitialMigration, migrations } from "./migrations.ts";
+import { transcriptMovesKey } from "./worktrees.ts";
 
 export const mainFile = "state.sqlite3";
 export const versionKey = "lastOpenedVersion";
@@ -74,7 +75,7 @@ type Format = { safeParse(value: unknown): { success: true; data: unknown } | { 
 function checkSaved(name: string, json: unknown, format: Format) {
   const saved = JSON.parse(String(json));
   const parsed = format.safeParse(saved);
-  if (!parsed.success || !retainsFields(saved, parsed.data)) throw new Error("unsupported " + name + " format");
+  if (!parsed.success || !retainsFields(saved, parsed.data)) throw new Error("an unsupported " + name + " format");
 }
 
 function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
@@ -82,18 +83,18 @@ function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
   if (settings) checkSaved("settings", settings.value, Settings);
   if (!full) return;
   if (db.prepare("SELECT 1 FROM kv WHERE NOT json_valid(value) LIMIT 1").get()) throw new Error("invalid stored JSON");
-  const check = (table: string, column: string, format: Format) => {
+  const check = (table: string, column: string, format: Format, name = table) => {
     for (const row of db.prepare(`SELECT ${column} AS value FROM ${table} WHERE ${column} IS NOT NULL`).iterate()) {
-      checkSaved(table, row.value, format);
+      checkSaved(name, row.value, format);
     }
   };
   check("projects", "session_defaults", HarnessDefaults);
   if (ids.includes(3)) check("projects", "scripts", ProjectScripts);
   check("sessions", "settings", SessionSettings);
   check("sessions", "usage", Usage);
-  check("schedules", "spec", ScheduleSpec);
+  check("schedules", "spec", ScheduleSpec, "schedule");
   for (const { state } of db.prepare("SELECT DISTINCT state FROM scheduled_runs").iterate()) {
-    if (!ScheduledRun.shape.state.safeParse(state).success) throw new Error("unsupported scheduled_runs format");
+    if (!ScheduledRun.shape.state.safeParse(state).success) throw new Error("an unknown scheduled run state");
   }
   check("delegations", "spec", DelegateTask);
   check("turn_checkpoints", "files", FileStat.array().nullable());
@@ -102,12 +103,17 @@ function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
     .extend({ transcriptCwd: SyncedConversation.shape.cwd }));
   if (db.prepare(`SELECT 1 FROM handoff_recovery WHERE backup IS NOT NULL AND
     (json_type(backup, '$.commonDir') IS NOT 'text' OR json_type(backup, '$.path') IS NOT 'text'
-      OR json_type(backup, '$.marker') IS NOT 'text') LIMIT 1`).get()) throw new Error("unsupported handoff_recovery format");
+      OR json_type(backup, '$.marker') IS NOT 'text') LIMIT 1`).get()) throw new Error("an unsupported handoff recovery format");
   if (db.prepare(`SELECT 1 FROM sessions WHERE effort_state IS NOT NULL AND NOT json_valid(effort_state)
     UNION ALL SELECT 1 FROM fabric_dispatches WHERE json_type(items) <> 'array'
     UNION ALL SELECT 1 FROM worktree_alerts WHERE json_type(details) <> 'object'
-    UNION ALL SELECT 1 FROM kv WHERE key = 'native-folder-moves' AND json_type(value) <> 'array'
     LIMIT 1`).get()) throw new Error("unsupported saved session data");
+  const moves = db.prepare("SELECT value FROM kv WHERE key = ?").get(transcriptMovesKey);
+  if (moves) {
+    const entries = JSON.parse(String(moves.value));
+    if (!Array.isArray(entries) || entries.some(pair => !Array.isArray(pair) || pair.length !== 2 ||
+      pair.some(path => typeof path !== "string"))) throw new Error("an unsupported transcript move format");
+  }
   check("turn_queue", "input", UserInput);
   check("turn_usage", "amounts", UsageAmounts);
   check("usage_limits", "reading", LimitReading);
