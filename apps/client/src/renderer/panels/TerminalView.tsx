@@ -37,8 +37,8 @@ function themeFromCss(host: HTMLElement) {
  * One server-side terminal. Opening an existing key attaches to it and
  * repaints its scrollback, so terminals survive reloads and tab switches.
  */
-export function TerminalView({ termKey, launchId, attachId, attachOnly, onAttach, cwd, command, onExit, active, focusOnOpen, onFocused, onSelection }: {
-  termKey: string; launchId: string; cwd: string; command?: string[]; onExit?(code: number): void; active: boolean; focusOnOpen: boolean; onFocused(): void; onSelection(text: string): void;
+export function TerminalView({ termKey, launchId, attachId, attachOnly, onAttach, cwd, command, active, focusOnOpen, onFocused, onSelection }: {
+  termKey: string; launchId: string; cwd: string; command?: string[]; active: boolean; focusOnOpen: boolean; onFocused(): void; onSelection(text: string): void;
   attachOnly?: boolean; attachId?: string; onAttach(id: string | undefined): void;
 }) {
   const restartFocus = useRef(false);
@@ -99,7 +99,6 @@ export function TerminalView({ termKey, launchId, attachId, attachOnly, onAttach
     const exited = (code: number) => {
       term.options.disableStdin = true;
       setExitCode(code);
-      onExit?.(code);
     };
     const offData = client.on("terminal.data", (e) => e.terminalId === terminalId && term.write(e.data));
     const offExit = client.on("terminal.exit", (e) => {

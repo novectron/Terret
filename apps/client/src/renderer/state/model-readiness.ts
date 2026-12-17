@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useConnection } from "./connection.ts";
 import { useRequest } from "./use-request.ts";
 import { composerAdapter, type PickerContext } from "./composer-adapters.ts";
+import { cliReadiness } from "./cli-readiness.ts";
 import { errorText } from "../../shared/error-text.ts";
 
 
@@ -15,17 +16,18 @@ export function modelReadiness(context: PickerContext, info: HarnessInfo | undef
   const { catalog, reading, draft, settings, team } = context;
   const sandbox = info?.capabilities.presentation?.sandbox;
   const readiness = !team ? catalog?.windowsSandbox : undefined;
+  const { required, missing, signedOut } = cliReadiness(info, probe);
   const cliProblem = draft && probesChecked && !probe ? "CLI status unavailable. Check again in Settings → Harnesses."
-    : draft && probe?.setup?.prerequisite?.required ? probe.setup.prerequisite.message
-    : probe?.installed === false ? (probe.error && errorText(probe.error)) || "Install " + name + " to send a message."
-    : probe?.auth.state === "signed-out" ? name + " is not signed in."
+    : draft && required ? required.message
+    : missing ? (probe?.error && errorText(probe.error)) || "Install " + name + " to send a message."
+    : signedOut ? name + " is not signed in."
     : probe?.ready === false ? (probe.error && errorText(probe.error)) || name + " is not ready. Check its setup in Settings."
     : undefined;
   const permissionWarning = sandbox && needsSandboxSetup(readiness) && settings.mode !== sandbox.exemptMode
     ? sandbox.messages[readiness] : adapter.permissionWarning(context);
   const modelBlock = (draft ? catalogError || draftModelBlock(reading) : undefined) ||
     (pendingModel ? "Checking " + pendingModel + "…" : draft && !catalog ? "Loading model choices…" : undefined);
-  return { cliProblem, permissionWarning, modelBlock, reason: cliProblem || permissionWarning || modelBlock };
+  return { cliProblem, required, permissionWarning, modelBlock, reason: cliProblem || permissionWarning || modelBlock };
 }
 
 /** A draft can receive either reading first. Discard replies from an earlier project or settings revision. */

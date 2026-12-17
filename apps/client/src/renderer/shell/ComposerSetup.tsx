@@ -1,4 +1,5 @@
 import type { HarnessInfo, HarnessProbe } from "@terret/protocol";
+import { cliReadiness } from "../state/cli-readiness.ts";
 import { useConnection } from "../state/connection.ts";
 import { useUi } from "../state/ui.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -17,6 +18,7 @@ export function ComposerSetup({ harness, probe, cwd, sessionId, canSwitch, catal
   const { pending, error, act } = useAction();
   const name = harness.displayName;
   const setup = probe?.setup;
+  const { required, missing, canInstall, instructions, needsLogin, terminalLogin } = cliReadiness(harness, probe);
   const retry = <Button variant="gray" disabled={pending}
     onClick={() => void act(() => useWorkspace.getState().refreshProbes(harness.id, true))}>
     {pending ? "Checking…" : "Check again"}
@@ -30,27 +32,26 @@ export function ComposerSetup({ harness, probe, cwd, sessionId, canSwitch, catal
       actions: <Button variant="gray" onClick={() => useWorkspace.getState().invalidateCatalogs(harness.id)}>Retry</Button>,
     };
     if (!probe) return { title: "Couldn’t check " + name, detail: "Check again or review the CLI in Harness settings.", actions: <>{settings}{retry}</> };
-    if (setup?.prerequisite?.required) return {
-      title: name + " needs setup", detail: setup.prerequisite.message, actions: <>{maintenance}{retry}</>,
+    if (required) return {
+      title: name + " needs setup", detail: required.message, actions: <>{maintenance}{retry}</>,
     };
-    if (!probe.installed) {
+    if (missing) {
       if (override) return {
         title: "Check the binary path for " + name, detail: probe.error || setup?.hint || "Change or clear the path in Harness settings.", actions: settings,
       };
-      const manual = !setup?.command && !harness.installInstructionsUrl;
+      const manual = !canInstall && !instructions;
       const install = canSwitch ? "Install the CLI or choose another agent to start chatting." : "Install the CLI to continue this chat.";
       return {
         title: name + " isn’t installed",
         detail: [setup?.hint || (manual && probe.error) || install, setup?.prerequisite?.message].join(" ").trim(),
-        actions: <>{maintenance}{manual ? settings : !setup?.command && retry}</>,
+        actions: <>{maintenance}{manual ? settings : !canInstall && retry}</>,
       };
     }
-    if (probe.auth.state === "signed-out" || probe.terminalLogin && probe.auth.state === "unknown") {
-      const terminal = probe.terminalLogin || harness.terminalCommands.login.length;
+    if (needsLogin) {
       return {
         title: "Sign in to " + name,
-        detail: probe.auth.detail || (terminal ? "Use the terminal to sign in and continue." : "Sign in using the agent’s CLI, then check again."),
-        actions: terminal ? <CliSignIn harness={harness} cwd={cwd} sessionId={sessionId} /> : retry,
+        detail: probe.auth.detail || (terminalLogin ? "Use the terminal to sign in and continue." : "Sign in using the agent’s CLI, then check again."),
+        actions: terminalLogin ? <CliSignIn harness={harness} cwd={cwd} sessionId={sessionId} /> : retry,
       };
     }
     return { title: name + " isn’t ready", detail: probe.error || "Review the CLI in Harness settings.", actions: <>{settings}{retry}</> };

@@ -1,4 +1,5 @@
-import { CHATS_PROJECT_ID, isHarnessReady, selectedModel, type RateLimitWindow, type Usage } from "@terret/protocol";
+import { cliReadiness } from "../state/cli-readiness.ts";
+import { CHATS_PROJECT_ID, selectedModel, type RateLimitWindow, type Usage } from "@terret/protocol";
 import { SquareTerminal } from "lucide-react";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -99,7 +100,7 @@ export function DetailsPanel() {
               <SquareTerminal size={14} /> Open {harnessName(session.harness)} in terminal
             </Button>}
             {probe && h && <CliMaintenance harness={h} probe={probe} cwd={session.cwd} sessionId={session.id} />}
-            {probe?.installed && !probe.setup?.prerequisite?.required && (probe.auth.state === "signed-out" || probe.terminalLogin && !isHarnessReady(probe)) &&
+            {cliReadiness(h, probe).needsLogin &&
               <CliSignIn harness={h} cwd={session.cwd} sessionId={session.id} />}
           </div>
         </section>

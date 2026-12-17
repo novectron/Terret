@@ -23,7 +23,6 @@ export function TerminalPanel() {
   const cwd = session?.cwd ?? project?.path ?? fallback;
   const stored = useTerminalLayouts(s => s.layouts[scope]);
   const update = useTerminalLayouts(s => s.update);
-  const refreshProbes = useWorkspace(s => s.refreshProbes);
   const client = useConnection(s => s.client);
   const ids = useId();
   const tabList = useRef<HTMLDivElement>(null);
@@ -91,8 +90,7 @@ export function TerminalPanel() {
             <TerminalView termKey={key} launchId={tab.launchId ?? key} cwd={tab.cwd ?? cwd} attachOnly={tab.attachOnly} command={tab.command} active={layout.active === key} focusOnOpen={focusShell === key} onFocused={() => setFocusShell(undefined)}
               attachId={tab.terminalId} onAttach={terminalId => update(scope, l => ({ ...l, tabs: l.tabs.map(t =>
                 t.key === key && t.launchId === tab.launchId ? { ...t, terminalId } : t) }))}
-              onSelection={text => addTerminalSelection(sessionId ?? "new", text)}
-              onExit={tab.attachOnly || tab.command ? () => void refreshProbes() : undefined} />
+              onSelection={text => addTerminalSelection(sessionId ?? "new", text)} />
           </div>;
         })}
         {layout.tabs.filter(tab => !layout.visible.includes(tab.key)).map(tab =>

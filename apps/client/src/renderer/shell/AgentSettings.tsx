@@ -1,6 +1,7 @@
 import { SettingInput } from "./SettingsFields.tsx";
 import { useShallow } from "zustand/react/shallow";
-import { isHarnessReady, type CliSettings, type HarnessInfo, type Settings } from "@terret/protocol";
+import { cliReadiness } from "../state/cli-readiness.ts";
+import type { CliSettings, HarnessInfo, Settings } from "@terret/protocol";
 import { useEffect, useState } from "react";
 import { useConnection } from "../state/connection.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -48,11 +49,9 @@ export function AgentSettings({ agents, acpAgents, editAcp, onEdit, onTerminal, 
     const status = !probe ? (probesChecked && !checking ? "Status unavailable" : "Checking…")
       : !probe.installed ? probe.error || "Not installed"
       : version ? "Installed · " + version : "Installed";
-    const signedIn = probe?.auth.state === "signed-in";
-    const ready = probe && isHarnessReady(probe);
-    const account = !compact && signedIn && probe.auth.account;
-    const showLogin = !probe?.setup?.prerequisite?.required &&
-      (probe?.terminalLogin || probe?.auth.state === "signed-out" || !compact && signedIn && h.terminalCommands.login.length > 0);
+    const { signedIn, signedOut, ready, needsLogin, switchAccount } = cliReadiness(h, probe);
+    const account = !compact && signedIn && probe?.auth.account;
+    const showLogin = needsLogin || (!compact && switchAccount);
     const custom = acpAgents?.[h.id];
     return <section key={h.id} aria-label={h.displayName}>
       <h4 className="form-group-title agent-heading"><HarnessLogo harness={h.id} size={18} />{h.displayName}</h4>
@@ -60,7 +59,7 @@ export function AgentSettings({ agents, acpAgents, editAcp, onEdit, onTerminal, 
         <FormRow label="Status" stacked>
           <div className="cli-status" role="status">
             {status}
-            {probe?.installed && (signedIn ? " · Signed in" : ready ? " · Ready" : probe.auth.state === "signed-out" ? " · Signed out" : " · Sign-in status unknown")}
+            {probe?.installed && (signedIn ? " · Signed in" : ready ? " · Ready" : signedOut ? " · Signed out" : " · Sign-in status unknown")}
             {probe?.installed && probe.error && !ready && <div>{probe.error}</div>}
             {!compact && home && probe?.path && <div className="mono"><PathText path={displayPath(probe.path, home)} /></div>}
           </div>

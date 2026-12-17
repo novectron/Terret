@@ -28,7 +28,7 @@ Terret is a Windows Electron client and a local Node.js server. Workspaces expor
 
 Adapters describe installation and prerequisites through `setup`. Their optional `updates` providers inspect local installations and identify vendor commands, instructions and release sources. The server's `UpdateCenter` schedules enabled checks, shares concurrent lookups and caches confirmed results for an hour. The adapter's `testedVersion` provides context. Feature checks such as team delivery support stay separate from solo readiness.
 
-Settings and the tray combine the server's snapshot and events with the desktop updater state. Before a CLI update, `updates.preflight` identifies the installation and lists affected sessions and team members. The server resolves the command again just before launch and requires confirmation of any new work. Terminal exit triggers a local version check. Only the desktop installer can request that Terret stop work for an update.
+Settings and the tray combine the server's snapshot and events with the desktop updater state. Before a CLI update, `updates.preflight` identifies the installation and lists affected sessions and team members. The server resolves the command again just before launch and requires confirmation of any new work. Update terminal exit and external installation changes trigger a local version check. The server owns terminal exit handling so reattaching a tab never starts another sign-in check. Only the desktop installer can request that Terret stop work for an update.
 
 ## Session flow
 
@@ -44,7 +44,7 @@ In the renderer, `state/workspace.ts` assembles actions for catalogs, navigation
 
 At startup and before restore, `packages/store` checks the ordered migration IDs and names, the schema produced by that history and the persisted formats of the main and team databases. `lastOpenedVersion` identifies the writer. An absent or unknown writer still requires compatibility checks. Keep both migration histories append-only. Represent incompatible JSON changes with a migration or an explicit format change. SQLite `user_version` zero denotes the original format in each database.
 
-The server owns the data folder lock for its lifetime. Upgrade, restore and desktop deletion share a shorter backup lock. Restore validates the selected snapshot before stopping the server and repeats validation under the locks. Recovery markers protect the original upgrade and safety copies until recovery completes. Normal cleanup retains the three newest completed backups.
+The server owns the data folder lock for its lifetime. Upgrade, restore and desktop deletion share a shorter backup lock. Electron main handles confirmation and runs backup scans and file operations in a worker. Restore validates the selected snapshot before stopping the server and repeats validation under the locks. Recovery markers protect the original upgrade and safety copies until recovery completes. Normal cleanup retains the three newest completed backups.
 
 `packages/git` handles worktrees, diffs, commits, remote synchronization and GitHub pull requests. `apps/server/src/git-routes.ts` checks whether a session can change the checkout before calling the Git package. `packages/platform` provides OS helpers. The terminal worker hosts `node-pty` shells and the renderer displays them with xterm.js. If the worker cannot start, opening the terminal fails and the user can retry.
 
