@@ -703,7 +703,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
 
   await test("CLI updates confirm new work, restore focus and leave manual checks available", async render => {
     const previous = useConnection.getState(), workspace = useWorkspace.getState(), ui = useUi.getState();
-    const agent = fixtureHarnesses.claude!;
+    const agent = fixtureHarnesses.codex!;
     const preview = { target: agent.id, path: "C:/fixture/agent.exe", version: "1.0.0", selection: "checked",
       work: [{ sessionId: "solo", title: "Solo chat" }] };
     const calls: ParamsOf<"terminal.open">[] = [];
@@ -732,6 +732,9 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       await wait(20);
       check(document.body.innerText.includes("Older than tested") && document.body.innerText.includes("Newer than tested"),
         "Missing tested release context");
+      const label = getComputedStyle(button(".update-row")).color;
+      check(getComputedStyle(button(".update-row h4")).color === label && getComputedStyle(button(".update-row .harness-logo")).fill === label,
+        "The agent name and monochrome logo must follow the theme text color");
       press("Check"); await wait(15);
       check(checked, "Off prevented a manual check");
       click(".update-policy input");

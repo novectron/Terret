@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from "react";
 import { RpcError, UpdatePreflight, type HarnessInfo, type HarnessUpdateTarget } from "@terret/protocol";
 import { useConnection } from "../state/connection.ts";
 import { ExternalLink } from "../ui/ExternalLink.tsx";
-import { harnessPalette } from "../ui/harness-colors.ts";
 import { HarnessLogo } from "../ui/HarnessLogo.tsx";
 import { Button, Sheet, SheetActions } from "../ui/primitives.tsx";
 import { useAction } from "../ui/use-action.ts";
@@ -53,7 +52,7 @@ export function HarnessUpdate({ harness, target, policy, onTerminal }: {
   }
   return <section aria-label={harness.displayName} className="update-row">
     <div className="update-line">
-      <h4 style={{ color: harnessPalette(id)?.("accent") }}><HarnessLogo harness={id} size={18} />{harness.displayName}</h4>
+      <h4><HarnessLogo harness={id} size={18} />{harness.displayName}</h4>
       <span role="status">{status(target)}</span>
       <Button disabled={!client || pending || target.status === "checking"}
         onClick={() => void act(() => client!.request("updates.check", { target: id }))}>{target.status === "error" ? "Retry" : "Check"}</Button>
