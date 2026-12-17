@@ -84,6 +84,7 @@ export const HarnessCapabilities = z.strictObject({
   teamSuggestions: z.boolean(),
   planMode: z.boolean(),
   instructionFiles: z.boolean(),
+  updates: z.boolean(),
   projectMemory: z.boolean(),
   threadMemory: z.boolean(),
   planActions: z.boolean(),

@@ -1,5 +1,6 @@
 import { execFile, spawn } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 
@@ -104,24 +105,34 @@ export function windowsPowerShell() {
 }
 
 export function setupExecutable(name: string) {
-  return name === "git" ? nativeExecutable(name) : executableCandidates(name, null, process.env)
+  const file = name === "git" ? nativeExecutable(name) : executableCandidates(name, null, process.env)
     .find(path => process.platform !== "win32" || /\.exe$/i.test(path) || name === "npm" && /\.cmd$/i.test(path));
+  if (file || name !== "winget" || process.platform !== "win32" || !process.env.LOCALAPPDATA) return file;
+  // App execution aliases can reject stat() while exposing the installed package via readlink().
+  const dir = join(process.env.LOCALAPPDATA, "Microsoft", "WindowsApps");
+  if (!trustedDirectory(dir)) return;
+  try {
+    const target = readlinkSync(join(dir, "winget.exe"));
+    if (/[\\/]Microsoft\.DesktopAppInstaller_[^\\/]+__8wekyb3d8bbwe[\\/]winget\.exe$/i.test(target) && trustedFile(target)) return target;
+  } catch { /* App Installer is unavailable. */ }
 }
 
-/** Setup terminals can also run npm.cmd. */
+/** Run a resolved setup tool outside the project, including npm's Windows shim. */
+export async function readToolOutput(file: string, args: string[], options: { timeout: number; signal?: AbortSignal }) {
+  if (process.platform === "win32" && /\.cmd$/i.test(file)) {
+    args = ["-NoProfile", "-NonInteractive", "-Command", toPowerShell([file, ...args]) + "; exit $LASTEXITCODE"];
+    file = nativeExecutable("pwsh") ?? windowsPowerShell();
+  }
+  const { stdout } = await promisify(execFile)(file, args, { ...options, cwd: homedir(), windowsHide: true, maxBuffer: 16384 });
+  return stdout;
+}
+
 export async function setupTool(name: string): Promise<string | undefined> {
-  const windows = process.platform === "win32";
   const path = setupExecutable(name);
   if (!path) return;
-  let file = path;
-  let args = ["--version"];
-  if (name === "powershell") args = ["-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"];
-  else if (windows && /\.cmd$/i.test(path)) {
-    file = nativeExecutable("pwsh") ?? windowsPowerShell();
-    args = ["-NoProfile", "-NonInteractive", "-Command", toPowerShell([path, "--version"]) + "; exit $LASTEXITCODE"];
-  }
+  const args = name === "powershell" ? ["-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"] : ["--version"];
   try {
-    const { stdout } = await promisify(execFile)(file, args, { windowsHide: true, timeout: 4000, maxBuffer: 16384 });
+    const stdout = await readToolOutput(path, args, { timeout: 4000 });
     if (/^(?:git version |v)?\d+\.\d+/im.test(stdout.trim())) return path;
   } catch { /* A broken launcher is unavailable to its consumer. */ }
 }

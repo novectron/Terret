@@ -1,15 +1,30 @@
 import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import type { OpenCodeClient } from "@opencode/client";
 import { cursorPages, initialProbe, toolServerBinding } from "@terret/harness-api";
 import type { CapabilityFlags, CliOverrides, Harness, NativeHistoryRequest, NativeSessionQuery, PersistenceHandle,
-  SessionConfig } from "@terret/harness-api";
-import { executableCandidates, isWindowsShim } from "@terret/platform";
+  SessionConfig, UpdateProvider } from "@terret/harness-api";
+import { executableCandidates, isWindowsShim, trustedFile } from "@terret/platform";
 import type { HarnessProbe, Item, NativeSessionRef } from "@terret/protocol";
 import { readChildren } from "./children.ts";
 import { catalog, listModels } from "./catalog.ts";
 import { history, messages } from "./history.ts";
 import { cliVersion, startServer, UnsupportedVersion, type Server } from "./server-process.ts";
 import { OpenCodeSession } from "./session.ts";
+
+function resolveOpenCode(override?: string | null) {
+  for (const path of executableCandidates("opencode", override, process.env)) {
+    if (!isWindowsShim(path) && (process.platform !== "win32" || /\.exe$/i.test(path))) return path;
+    // The global npm prefix contains shell launchers alongside the native v2 binary.
+    const binary = join(dirname(path), "node_modules", "@opencode", "cli", "bin", "opencode.exe");
+    if (trustedFile(binary)) return binary;
+  }
+}
+
+function updateAction() {
+  return { command: ["opencode", "upgrade"], executablePolicy: "configured-cli" as const,
+    hint: "Run opencode upgrade to check for updates.", restartNote: "Restart the OpenCode server to use the updated version in existing sessions." };
+}
 
 export class OpenCodeHarness implements Harness {
   readonly id = "opencode";
@@ -24,9 +39,17 @@ export class OpenCodeHarness implements Harness {
   readonly installInstructionsUrl = "https://opencode.ai/docs/";
   readonly testedVersions = { minimum: "2.0.0", latest: "2.4.3" };
   setup(probe: HarnessProbe): NonNullable<HarnessProbe["setup"]> {
-    return probe.installed ? { command: ["opencode", "upgrade"], executablePolicy: "configured-cli",
-      hint: "Run opencode upgrade to check for updates.", restartNote: "Restart the OpenCode server to use the updated version in existing sessions." } : {};
+    return probe.installed ? updateAction() : {};
   }
+  readonly updates: UpdateProvider = {
+    probe: async () => {
+      const path = this.cliExecutable();
+      if (!path) return;
+      const version = await cliVersion(path, this.cli.extraArgs).catch(() => null);
+      const npm = /[\\/]node_modules[\\/]@opencode[\\/]cli[\\/]/i.test(path);
+      return { path, version, route: npm ? "npm" : "self", action: updateAction() };
+    },
+  };
   readonly capabilities: CapabilityFlags = {
     dynamicConfiguration: true, nativeImport: true, nativeResume: true, steer: true,
     fork: true, rewindConversation: true, rewindFiles: false, compact: true, planMode: false,
@@ -38,9 +61,8 @@ export class OpenCodeHarness implements Harness {
   private readonly servers = new Set<Server>();
 
   configureCli(cli: CliOverrides) { this.cli = cli; }
-  cliExecutable() {
-    return executableCandidates("opencode", this.cli.executable, process.env).find(p => !isWindowsShim(p));
-  }
+  resolvesShim(file: string) { return !!resolveOpenCode(file); }
+  cliExecutable() { return resolveOpenCode(this.cli.executable); }
 
   private async launch(config?: SessionConfig) {
     const { revoke } = toolServerBinding(config);

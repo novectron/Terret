@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { compareRelease, isObject, type Harness } from "@terret/harness-api";
+import { compareRelease, isObject, type Harness, type UpdateProvider } from "@terret/harness-api";
 import type { CommandOption, HarnessProbe } from "@terret/protocol";
 import { AcpError, SignInRequired, type Connection } from "../connection.ts";
 import type { Tool } from "../events.ts";
@@ -12,10 +12,27 @@ import { antigravityTool, editChange, unfinished } from "./tools.ts";
 const builtins = new Set(["goal", "compact", "schedule", "browser", "plan", "grill-me", "teamwork", "learn", "boost"]);
 const entitlement = "This Google account needs an eligible Antigravity subscription.";
 
+async function inspect(path: string, args: string[]) {
+  const { stdout, stderr } = await promisify(execFile)(path, args, { cwd: homedir(), windowsHide: true, timeout: 5000 });
+  return stdout + stderr;
+}
+
+async function cliVersion(path: string) {
+  const banner = await inspect(path, ["--version"]).catch(() => "");
+  return /\b\d+\.\d+\.\d+(?:-[\w.-]+)?\b/.exec(banner)?.[0] ?? null;
+}
+
 export class AntigravityHarness extends AcpHarness {
   readonly testedVersions = { minimum: "1.5.1", latest: "1.5.30" };
   readonly installInstructionsUrl = "https://antigravity.google/docs/getting-started?tab=cli";
   setup() { return { updateUrl: this.installInstructionsUrl }; }
+  readonly updates: UpdateProvider = {
+    probe: async () => {
+      const path = this.cliExecutable();
+      if (!path) return;
+      return { path, version: await cliVersion(path), route: "manual", action: this.setup() };
+    },
+  };
   override readonly terminalCommands: Harness["terminalCommands"] = {
     login: ["agy", "acp", "--login"], interactive: ["agy"], loginExecutablePolicy: "configured-cli",
   };
@@ -27,15 +44,10 @@ export class AntigravityHarness extends AcpHarness {
 
   protected override async inspectInstallation(probe: HarnessProbe) {
     if (!probe.path) throw new AcpError("Install the Antigravity CLI to use this agent.");
-    const run = async (args: string[]) => {
-      const { stdout, stderr } = await promisify(execFile)(probe.path!, args, { cwd: homedir(), windowsHide: true, timeout: 5000 });
-      return stdout + stderr;
-    };
-    const banner = await run(["--version"]).catch(() => "");
-    probe.version = /\b\d+\.\d+\.\d+(?:-[\w.-]+)?\b/.exec(banner)?.[0] ?? null;
+    probe.version = await cliVersion(probe.path);
     if ((compareRelease(probe.version, this.testedVersions.minimum) ?? -1) < 0)
       throw new AcpError(`Install Antigravity ${this.testedVersions.minimum} or later.`);
-    const help = await run(["acp", "--help"]).catch(() => "");
+    const help = await inspect(probe.path, ["acp", "--help"]).catch(() => "");
     if (!/--login\b/.test(help)) throw new AcpError("Update Antigravity to a version with ACP terminal sign-in.");
   }
 

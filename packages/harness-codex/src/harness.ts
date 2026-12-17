@@ -1,5 +1,5 @@
 import { sandboxNotice } from "./sandbox-notice.ts";
-import { npmRelease } from "./npm-release.ts";
+import { checkForUpdates, codexUpdate, npmInstall } from "./updates.ts";
 import { nativeSettings } from "./setting-fields.ts";
 import { launchFor } from "./launch-settings.ts";
 import { reviewTargets } from "./code-review.ts";
@@ -11,7 +11,7 @@ import type { AgentScope } from "@terret/protocol";
 import { configWatchRules } from "./config-watch.ts";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
-import { type NativeHistory } from "@terret/harness-api";
+import type { NativeHistory, SetupTool, UpdateProvider } from "@terret/harness-api";
 import { insideFolder } from "@terret/platform";
 import { toolServerBinding, gitPrerequisite, initialProbe, missingExecutable, teamCapability, type CapabilityFlags, type CliOverrides, type DelegationChoice, type Harness, type HarnessContext, type HarnessSession, type NativeSessionLookup, type NativeSessionQuery, type PersistenceHandle, type SessionConfig } from "@terret/harness-api";
 import type { ChildTranscript, CommandOption, HarnessCatalog, HarnessProbe, Item, NativeSessionRef } from "@terret/protocol";
@@ -196,38 +196,42 @@ export class CodexHarness implements Harness {
   cliExecutable() { return this.resolve()?.file; }
   readonly nativeSettings = nativeSettings;
   readonly installInstructionsUrl = "https://developers.openai.com/codex/cli/";
-  readonly checkForUpdates = npmRelease;
+  readonly checkForUpdates = checkForUpdates;
+  readonly updates: UpdateProvider = {
+    probe: async tool => {
+      const { executable, extraArgs = [] } = this.cli;
+      const launch = resolveCodex(executable);
+      if (!launch) return;
+      const [version, route] = await Promise.all([
+        readVersion(launch, extraArgs),
+        codexUpdate(launch.file, launch, tool, () => readCli(launch, [...extraArgs, "--help"]), this.installInstructionsUrl),
+      ]);
+      return { path: launch.file, version, ...route };
+    },
+  };
   readonly terminalCommands = {
     login: ["codex", "login"], interactive: ["codex"],
     loginExecutablePolicy: "configured-cli" as const,
     sandboxSetupNote: "Run /setup-default-sandbox to set up or update the Windows sandbox.",
   };
 
-  async setup(probe: HarnessProbe, tool: (name: string) => Promise<string | undefined>): Promise<NonNullable<HarnessProbe["setup"]>> {
+  async setup(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> {
     if (!probe.installed && this.cli.executable) return { hint: "Change or clear binary path." };
     const hint = probe.installed && probe.team && !probe.team.capable ? probe.team.reason : undefined;
     const prerequisite = await tool("git") ? undefined : gitPrerequisite();
 
     const launch = this.launch;
-    if (probe.installed && /[\\/]OpenAI\.Codex_[^\\/]+[\\/]app[\\/]resources[\\/]codex\.exe$/i.test(probe.path ?? ""))
-      return { prerequisite, hint: "Update the Codex desktop app to update its bundled CLI.", updateUrl: "https://developers.openai.com/codex/app/windows/" };
-    if (probe.installed && launch && !launch.env.CODEX_MANAGED_BY_NPM) {
-      const help = await readCli(launch, [...(this.cli.extraArgs ?? []), "--help"]);
-      if (/^\s*update\s+\S/m.test(help ?? "")) return { command: ["codex", "update"], executablePolicy: "configured-cli", prerequisite, hint };
-      return { hint: hint ?? "Follow the standalone update instructions for this Codex installation.", prerequisite, updateUrl: this.installInstructionsUrl };
+    if (probe.installed) {
+      const { action, source } = await codexUpdate(probe.path ?? "", launch, tool,
+        async () => launch ? readCli(launch, [...this.cli.extraArgs ?? [], "--help"]) : null, this.installInstructionsUrl);
+      return { ...action, prerequisite, hint: hint ?? action?.hint, updateChannel: source?.kind };
     }
-    const [node, npm] = await Promise.all([tool("node"), tool("npm")]);
-    const npmCommand = node && npm ? [npm, "install", "-g", "@openai/codex"] : undefined;
-    if (!probe.installed) {
-      if (npmCommand) return { command: npmCommand, prerequisite };
-      const powershell = await tool("powershell");
-      if (powershell) return { prerequisite, command: [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-        "irm https://chatgpt.com/codex/install.ps1 | iex"], hint: "Uses the official Windows standalone installer." };
-      return { prerequisite, hint: "Use the Windows standalone installer in the Codex install instructions. It works without npm." };
-    }
-    const root = launch?.env.CODEX_MANAGED_PACKAGE_ROOT;
-    if (root && npmCommand) return { command: [...npmCommand, "--prefix", dirname(dirname(dirname(root)))], updateChannel: "npm", prerequisite, hint };
-    return { command: npmCommand, prerequisite, hint: hint ?? (npmCommand ? undefined : "Use the Codex install instructions to restore npm or install the standalone CLI.") };
+    const command = await npmInstall(tool);
+    if (command) return { command, prerequisite };
+    const powershell = await tool("powershell");
+    if (powershell) return { prerequisite, command: [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+      "irm https://chatgpt.com/codex/install.ps1 | iex"], hint: "Uses the official Windows standalone installer." };
+    return { prerequisite, hint: "Use the Windows standalone installer in the Codex install instructions. It works without npm." };
   }
 
   private readonly ctx: HarnessContext;
@@ -606,8 +610,7 @@ export class CodexHarness implements Harness {
   private cliVersion() {
     return this.version ??= (async () => {
       const launch = this.resolve();
-      const output = launch && await readCli(launch, [...(this.cli.extraArgs ?? []), "--version"]);
-      const value = output?.trim().replace(/^codex-cli\s+/, "") || null;
+      const value = launch && await readVersion(launch, this.cli.extraArgs ?? []);
       const team = teamCapability(this.displayName, value, this.testedVersions.minimum);
       return { value, team, error: team?.capable === false && (launch || !this.virtualCli) ? team.reason : undefined };
     })();
@@ -703,6 +706,11 @@ async function readShellExcludes(base: Connector, cwd: string): Promise<string[]
   } finally {
     await reader.rpc.close();
   }
+}
+
+async function readVersion(launch: CodexLaunch, args: string[]) {
+  const output = await readCli(launch, [...args, "--version"]);
+  return output?.trim().replace(/^codex-cli\s+/, "") || null;
 }
 
 function readCli(launch: CodexLaunch, args: string[]): Promise<string | null> {

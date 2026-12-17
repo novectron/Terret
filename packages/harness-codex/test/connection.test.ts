@@ -43,6 +43,14 @@ describe("Codex session launch", () => {
     } });
     const harness = new CodexHarness({ log() {} }, { connector: fake.connector, extraArgs: versionArgs });
     onTestFinished(() => harness.dispose());
+    const update = await harness.updates.probe(async name => name);
+    expect(update).toMatchObject({ version: "0.172.0", route: "npm",
+      source: { kind: "npm", executable: "npm", package: "@openai/codex", tag: "latest" },
+      action: { command: ["npm", "install", "-g", "@openai/codex", "--prefix", "C:/prefix"] } });
+    const missing = await harness.updates.probe(async () => undefined);
+    expect(missing?.source).toBeUndefined();
+    expect(missing?.action?.command).toBeUndefined();
+    expect(fake.connections).toBe(0);
     const installed = await harness.probe();
     const npm = await harness.setup(installed, async name => name);
     expect(npm.updateChannel).toBe("npm");

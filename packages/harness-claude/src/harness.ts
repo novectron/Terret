@@ -1,4 +1,6 @@
 import { capabilities } from "./presentation.ts";
+import { claudeUpdate } from "./updates.ts";
+import type { SetupTool, UpdateProvider } from "@terret/harness-api";
 import { claudeFields, nativeSettings } from "./setting-fields.ts";
 import { launchFor } from "./launch-settings.ts";
 import { sdkToolServer } from "./tool-server.ts";
@@ -150,16 +152,29 @@ export class ClaudeHarness implements Harness {
 
   cliExecutable() { return this.resolve() ?? undefined; }
 
-  async setup(probe: HarnessProbe, tool: (name: string) => Promise<string | undefined>): Promise<NonNullable<HarnessProbe["setup"]>> {
+  readonly updates: UpdateProvider = {
+    probe: async tool => {
+      const { executable, extraArgs = [] } = this.cli;
+      const path = resolveClaude(executable);
+      if (!path) return;
+      const [version, route] = await Promise.all([
+        cliVersion(path, extraArgs), claudeUpdate(path, extraArgs, tool, this.installInstructionsUrl),
+      ]);
+      return { path, version, ...route };
+    },
+  };
+
+  async setup(probe: HarnessProbe, tool: SetupTool): Promise<NonNullable<HarnessProbe["setup"]>> {
     if (!probe.installed && this.cli.executable) return { hint: "Change or clear binary path." };
     if (!await tool("git")) return { prerequisite: gitPrerequisite(this.displayName) };
-    const managed = /[\\/]WinGet[\\/]/i.test(probe.path ?? "");
-    const winget = !probe.installed || managed ? await tool("winget") : undefined;
-    if (!probe.installed) return winget ? { command: [winget, "install", "Anthropic.ClaudeCode"] }
+    if (probe.installed) {
+      if (!probe.path) return {};
+      const route = await claudeUpdate(probe.path, this.cli.extraArgs ?? [], tool, this.installInstructionsUrl);
+      return route.action ?? {};
+    }
+    const winget = await tool("winget");
+    return winget ? { command: [winget, "install", "Anthropic.ClaudeCode"] }
       : { hint: "Use the native Windows installer in the Claude Code install instructions." };
-    if (managed) return winget ? { command: [winget, "upgrade", "Anthropic.ClaudeCode"] }
-      : { hint: "See the Claude Code install instructions to update this WinGet installation.", updateUrl: this.installInstructionsUrl };
-    return { command: ["claude", "update"], executablePolicy: "configured-cli" };
   }
 
   activeWork() {
@@ -211,8 +226,7 @@ export class ClaudeHarness implements Harness {
         error: missingExecutable(this.displayName, executable),
       };
     }
-    const [output, status] = await Promise.all([run(exe, [...extraArgs, "--version"]), run(exe, [...extraArgs, "auth", "status", "--json"])]);
-    const version = output?.trim().split(/\s+/)[0] || null;
+    const [version, status] = await Promise.all([cliVersion(exe, extraArgs), run(exe, [...extraArgs, "auth", "status", "--json"])]);
     const probe = initialProbe(exe);
     try {
       const s = JSON.parse(status ?? "") as { loggedIn?: boolean; authMethod?: string; email?: string; subscriptionType?: string };
@@ -667,6 +681,11 @@ export class ClaudeHarness implements Harness {
   async dispose(): Promise<void> {
     this.invalidate();
   }
+}
+
+async function cliVersion(file: string, args: string[]) {
+  const output = await run(file, [...args, "--version"]);
+  return output?.trim().split(/\s+/)[0] || null;
 }
 
 function run(file: string, args: string[]): Promise<string | null> {

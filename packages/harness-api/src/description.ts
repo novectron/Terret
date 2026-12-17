@@ -16,6 +16,7 @@ export function describeHarness(h: Harness, customAgent = false): HarnessInfo {
         ...(h.teamPermissions && { teamPermissions: h.teamPermissions }),
       },
       instructionFiles: !!h.instructionFiles,
+      updates: !!h.updates,
       editAgentFiles: !!h.agentFiles,
       presets: !!h.configuration?.presets,
       resumeInTerminal: !!h.resumeCommand,
