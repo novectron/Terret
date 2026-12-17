@@ -52,6 +52,7 @@ const server = new TerretServer({
   ],
   createAcp: createAcpHarness,
   watchConfig: true,
+  scheduleUpdates: true,
   onStopped: () => process.exit(0),
 });
 

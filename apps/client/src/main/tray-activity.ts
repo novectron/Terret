@@ -8,6 +8,7 @@ type Effects = {
   notify(alert: DesktopAlert): void;
   play(sound: NotificationSound): void;
   update(status: TrayStatus): void;
+  updatePolicy?(policy: Settings["updates"]["app"]): void;
   log(err: unknown): void;
 };
 
@@ -80,7 +81,12 @@ export async function watchActivity(client: TerretClient, settings: Settings, ef
       update();
     }).catch(effects.log);
   }));
-  client.on("settings.changed", next => apply(() => { settings = next; update(); }));
+  // The tray can attach to a standalone server from an earlier build.
+  effects.updatePolicy?.(settings.updates?.app ?? "notify");
+  client.on("settings.changed", next => {
+    effects.updatePolicy?.(next.updates?.app ?? "notify");
+    apply(() => { settings = next; update(); });
+  });
   const [listed, cards] = await Promise.all([client.request("session.list"), client.request("needsYou.list")]);
   listed.forEach(session);
   cards.forEach(need);

@@ -1,6 +1,7 @@
 import { CustomPalette, CustomPaletteId, HexColor, PaletteId } from "./palettes.ts";
 import { DefaultsEdit, editDefaults, HarnessDefaults } from "./session-defaults.ts";
 import { ShortcutOverrides, ShortcutPatch, patchShortcuts } from "./shortcuts.ts";
+import { UpdatePolicy } from "./updates.ts";
 import { z } from "zod";
 
 export const LastClientPolicy = z.enum(["keep-running", "stop-when-idle", "stop"]);
@@ -88,7 +89,9 @@ export type NotificationSound = z.infer<typeof NotificationSound>;
 
 /** User settings, owned by the server and persisted in its store. */
 const ModelFavorites = z.record(z.string(), z.array(z.string()));
+const UpdateSettings = z.strictObject({ app: UpdatePolicy, harnesses: z.record(z.string().min(1), UpdatePolicy) });
 export const Settings = z.object({
+  updates: UpdateSettings.default({ app: "notify", harnesses: {} }),
   editor: EditorSettings.optional(),
   modelFavorites: ModelFavorites.default({}),
   defaults: HarnessDefaults.optional(),
@@ -145,6 +148,7 @@ export const Settings = z.object({
 export type Settings = z.infer<typeof Settings>;
 
 export const defaultSettings = (): Settings => ({
+  updates: { app: "notify", harnesses: {} },
   modelFavorites: {},
   agents: {},
   acpAgents: {},
@@ -163,6 +167,7 @@ export const defaultSettings = (): Settings => ({
 /** A partial update: any subset of sections and keys. */
 // Declared without defaults so an omitted key never overwrites a stored value.
 export const SettingsPatch = z.object({
+  updates: UpdateSettings.partial().optional(),
   editor: EditorSettings.partial().optional(),
   modelFavorite: z.object({ harness: z.string(), model: z.string().min(1), favorite: z.boolean() }).optional(),
   defaults: DefaultsEdit.optional(),
@@ -208,6 +213,10 @@ export function applySettingsPatch(current: Settings, patch: SettingsPatch): Set
     modelFavorites[harness] = [...ids];
   }
   return Settings.parse({
+    updates: {
+      app: patch.updates?.app ?? current.updates.app,
+      harnesses: { ...current.updates.harnesses, ...patch.updates?.harnesses },
+    },
     editor: patch.editor ? { preferred: "", executable: "", ...current.editor, ...patch.editor } : current.editor,
     defaults: patch.defaults ? editDefaults(current.defaults, patch.defaults) : current.defaults,
     agents,

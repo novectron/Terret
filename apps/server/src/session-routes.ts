@@ -2,6 +2,7 @@ import type { Harness } from "@terret/harness-api";
 import { ErrorCode, RpcError, type SessionSnapshot } from "@terret/protocol";
 import type { SessionCore } from "./session-core.ts";
 import type { Router } from "./router.ts";
+import type { UpdateCenter } from "./updates/center.ts";
 import type { ComposerShell } from "./composer-shell.ts";
 import { subscribe } from "./session-transcript.ts";
 import { prepareOpen } from "./restart-recovery.ts";
@@ -71,7 +72,7 @@ export function registerSessionRemoval(router: Router, sm: SessionCore, shell: C
     .handle("session.archive", async ({ sessionId, archived, ...removal }) => ({ ...ok, ...await archive(sm, sessionId, archived, removal) }));
 }
 
-export function registerHarnessRoutes(router: Router, sm: SessionCore, watchProject: (adapter: Harness, cwd: string) => void) {
+export function registerHarnessRoutes(router: Router, sm: SessionCore, updates: UpdateCenter, watchProject: (adapter: Harness, cwd: string) => void) {
   router
     .handle("harness.list", () => listHarnesses(sm))
     .handle("harness.testAcp", ({ agent }) => sm.registry.test(agent))
@@ -83,6 +84,7 @@ export function registerHarnessRoutes(router: Router, sm: SessionCore, watchProj
       return probeHarness(sm, harness, true);
     })
     .handle("harness.checkForUpdates", async ({ harness: id, refresh }) => {
+      if (harness(sm, id).updates) return updates.release(id, refresh);
       const probe = await probeHarness(sm, id, true);
       return sm.probes.releases.check(harness(sm, id), probe, refresh);
     })

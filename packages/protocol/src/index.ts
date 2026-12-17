@@ -8,6 +8,7 @@ export * from "./configuration.ts";
 export * from "./code-review.ts";
 export * from "./elicitation.ts";
 export * from "./settings.ts";
+export * from "./updates.ts";
 export * from "./native-settings.ts";
 export * from "./workspace-permissions.ts";
 export * from "./extensions.ts";

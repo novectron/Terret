@@ -80,6 +80,21 @@ it.skipIf(process.platform !== "win32")("leaves a removed Start-menu shortcut al
   expect(mocks.supported).not.toHaveBeenCalled();
 });
 
+it("applies the app update preference on attach, settings changes and reconnect", async () => {
+  const policy = vi.fn();
+  const host = trayHost(vi.fn(), () => false, () => true, vi.fn(), vi.fn(), policy);
+  await host.getEndpoint();
+  expect(policy).toHaveBeenLastCalledWith("notify");
+  const previous = mocks.events.get("settings.changed")!;
+  const disabled = { ...defaultSettings(), updates: { app: "off", harnesses: {} } };
+  previous(disabled);
+  expect(policy).toHaveBeenLastCalledWith("off");
+  await host.restore(async () => {});
+  expect(policy).toHaveBeenLastCalledWith("notify");
+  previous(disabled);
+  expect(policy).toHaveBeenLastCalledWith("notify");
+});
+
 it("observes a standalone server without opening a window or showing the last-close notice", async () => {
   const open = vi.fn(), exit = vi.fn();
   mocks.request.mockResolvedValue([]);

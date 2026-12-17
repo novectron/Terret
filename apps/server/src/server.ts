@@ -60,6 +60,7 @@ import { teamToolContribution } from "./fabric/tool-servers.ts";
 import { TeamService } from "./fabric/teams.ts";
 import { registerTeamMethods } from "./fabric/team-routes.ts";
 import { SettingsService } from "./settings.ts";
+import { UpdateCenter } from "./updates/center.ts";
 import { ConfigWatcher } from "./config-watch.ts";
 import { registerFileRoutes } from "./file-routes.ts";
 import { ComposerEditor } from "./composer-editor.ts";
@@ -92,6 +93,8 @@ export type TerretServerOptions = {
   toolServers?: TerretToolServers;
   /** Watch the CLIs' config folders for changes (off in tests). */
   watchConfig?: boolean;
+  /** The desktop daemon schedules release lookups. Embedded test servers stay offline. */
+  scheduleUpdates?: boolean;
   /** Defaults to the worker entry point beside the server bundle. */
   terminalWorkerScript?: string;
 };
@@ -118,6 +121,7 @@ export class TerretServer {
   private composerShell!: ComposerShell;
   private composerEditor!: ComposerEditor;
   private schedules!: Schedules;
+  private updates!: UpdateCenter;
   private activeWork!: ActiveWork;
   private readonly files = new FileIndex();
   private readonly terretTools: TerretMcpServer;
@@ -198,6 +202,8 @@ export class TerretServer {
     this.terretTools.sessionProposal = id => teamProposalFor(this.sessions, id);
     this.terretTools.sessionDelegation = id => this.sessions.delegation.enabled() ? sessionOpsDelegationHost.delegationTools(this.sessions, id) : undefined;
     registerTeamMethods(this.router, this.teams);
+    this.updates = new UpdateCenter(this.sessions, snapshot => this.broadcast("updates.changed", snapshot));
+    this.updates.register(this.router);
     this.terminals = new TerminalManager({
       dataDir: opts.dataDir, workerScript: opts.terminalWorkerScript,
       prepareResume: (ref, cwd) => sessionOpsCli.prepareCliResume(this.sessions, ref.owner.sessionId, ref.nativeId, cwd, ref.policyVersion),
@@ -207,7 +213,8 @@ export class TerretServer {
           const id = launch.owner.harness;
           sessionOpsRegistry.invalidateHarness(this.sessions, id);
           this.sessions.harnesses.get(id)?.invalidateProbe?.();
-          const after = await sessionOpsRegistry.probeHarness(this.sessions, id, true).catch(() => undefined);
+          const after = await (this.sessions.harnesses.get(id)?.updates ? this.updates.refreshLocal(id) :
+            sessionOpsRegistry.probeHarness(this.sessions, id, true)).catch(() => undefined);
           this.sessions.probes.updates.set(id, exitCode !== 0 ? "failed" :
             !after?.version || after.path !== launch.path ? "unconfirmed" : after.version === launch.version ? "unchanged" : "updated");
           this.broadcast("harness.changed", { harness: id, cliChanged: true });
@@ -231,6 +238,7 @@ export class TerretServer {
     };
     let previous = this.settings.get();
     configureAgents(previous);
+    this.updates.configure(previous);
     this.composerShell = new ComposerShell(this.repos, new LocalTerminalProcesses(),
       (id, item) => sessionOpsTranscript.recordTerminalItem(this.sessions, id, item),
       sessionId => {
@@ -253,6 +261,7 @@ export class TerretServer {
     };
     this.settings.onChange((s) => {
       configureAgents(s, previous);
+      this.updates.configure(s, previous);
       previous = s;
       if (this.wss && !this.stopping) this.sessions.history.setEnabled(s.integrations.syncConversations);
       this.broadcast("settings.changed", s);
@@ -262,7 +271,7 @@ export class TerretServer {
     registerNativeSettings(this.router, this.sessions);
     registerExtensions(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
     registerConfiguration(this.router, this.sessions, harness => this.harnessConfigChanged(harness));
-    registerHarnessRoutes(this.router, this.sessions, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
+    registerHarnessRoutes(this.router, this.sessions, this.updates, (adapter, cwd) => this.configWatchers.get(adapter.id)?.watchProject(adapter, cwd));
     sessionOpsProjects.registerProjectRoutes(this.router, this.sessions);
     registerScriptRoutes(this.router, this.sessions);
     sessionOpsTranscript.registerTranscriptRoutes(this.router, this.sessions);
@@ -275,6 +284,7 @@ export class TerretServer {
 
   private harnessConfigChanged(harness: string) {
     sessionOpsRegistry.invalidateHarness(this.sessions, harness);
+    this.updates.invalidate(harness);
     this.broadcast("harness.changed", { harness });
   }
 
@@ -346,6 +356,7 @@ export class TerretServer {
     const wss = new WebSocketServer({ server: http, maxPayload: 64 * 1024 * 1024 });
     wss.on("connection", (socket) => this.accept(socket));
     this.wss = wss;
+    if (this.opts.scheduleUpdates) this.updates.start();
     this.sessions.history.setEnabled(this.settings.get().integrations.syncConversations);
     this.historyTimer = setInterval(() => {
       if (this.lifecycle.clientCount) void this.sessions.history.run();
@@ -395,6 +406,7 @@ export class TerretServer {
   }
 
   private stopAccepting() {
+    this.updates.stop();
     for (const client of this.accepted) client.stopAccepting();
     this.sessions.lifecycle.stopStarting();
     this.teams.stopClock();
@@ -525,6 +537,7 @@ export class TerretServer {
   private refreshCli(harness: string) {
     if (this.stopping) return;
     sessionOpsRegistry.invalidateHarness(this.sessions, harness);
+    this.updates.invalidate(harness);
     this.broadcast("harness.changed", { harness, cliChanged: true });
   }
 

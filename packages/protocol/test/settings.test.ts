@@ -4,6 +4,7 @@ import { CustomPalette, DEFAULT_ACCENT, PaletteColors, Settings, SettingsPatch, 
 describe("settings", () => {
   it("has defaults for everything", () => {
     expect(defaultSettings()).toEqual({
+      updates: { app: "notify", harnesses: {} },
       modelFavorites: {},
       agents: {},
       acpAgents: {},
@@ -18,6 +19,16 @@ describe("settings", () => {
       shortcuts: {},
       notifications: { enabled: true, sound: "system" },
     });
+  });
+
+  it("loads older profiles and keeps app and agent update preferences independent", () => {
+    const { updates, ...older } = defaultSettings();
+    expect(Settings.parse(older).updates).toEqual(updates);
+    const first = applySettingsPatch(defaultSettings(), { updates: { app: "off", harnesses: { first: "off" } } });
+    const next = applySettingsPatch(first, { updates: { harnesses: { second: "notify" } } });
+    expect(next.updates).toEqual({ app: "off", harnesses: { first: "off", second: "notify" } });
+    expect(SettingsPatch.safeParse({ updates: { app: "install" } }).success).toBe(false);
+    expect(SettingsPatch.safeParse({ updates: { harnesses: { demo: "auto" } } }).success).toBe(false);
   });
 
   it("accepts whole retention days from one upward and preserves the choice across patches", () => {

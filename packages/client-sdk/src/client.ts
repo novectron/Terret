@@ -38,6 +38,8 @@ function requestTimeout(method: MethodName) {
   if (method === "extensions.change") return 300_000;
   if (method.startsWith("extensions.")) return 150_000;
   if (method === "session.recap" || method === "session.sideQuestion") return 75_000;
+  // A refresh can wait for both a local installation probe and a remote lookup.
+  if (method === "updates.check" || method === "harness.checkForUpdates") return 45_000;
   return DEFAULT_TIMEOUT;
 }
 
