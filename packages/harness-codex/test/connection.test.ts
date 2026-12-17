@@ -55,6 +55,9 @@ describe("Codex session launch", () => {
     const npm = await harness.setup(installed, async name => name);
     expect(npm.updateChannel).toBe("npm");
     expect(npm.command).toEqual(["npm", "install", "-g", "@openai/codex", "--prefix", "C:/prefix"]);
+    const changed = await harness.setup({ ...installed, path: "C:/other/codex.exe" }, async name => name);
+    expect(changed.command).toBeUndefined();
+    expect(changed.updateChannel).toBeUndefined();
     const desktop = await harness.setup({ ...installed, path: "C:/Program Files/WindowsApps/OpenAI.Codex_1/app/resources/codex.exe" }, async name => name);
     expect(desktop.command).toBeUndefined();
     expect(desktop.hint).toContain("desktop app");
