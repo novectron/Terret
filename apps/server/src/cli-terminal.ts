@@ -1,4 +1,5 @@
 import { isTeamMember } from "./session-membership.ts";
+import { busyForUpdate } from "./updates/preflight.ts";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute } from "node:path";
 import { BusyError } from "@terret/harness-api";
@@ -67,7 +68,7 @@ export async function terminalCommand(core: SessionCore, params: ParamsOf<"termi
     const setup = current.setup;
     if (!current.installed || current.path !== launch.path || current.version !== launch.version || !setup?.command?.length)
       throw new RpcError(ErrorCode.Conflict, "The installation changed. Check the harness again.");
-    if ([...core.entries.values()].some(e => e.summary.harness === id && (core.isBusy(e, "location") || core.isBusy(e, "schedule"))))
+    if ([...core.entries.values()].some(e => busyForUpdate(core, e, id)))
       throw new RpcError(ErrorCode.Conflict, "Wait for this harness to finish its work before updating.");
     core.probes.updates.delete(id);
     if (setup.executablePolicy !== "configured-cli") return setup.command;

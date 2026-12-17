@@ -17,6 +17,7 @@ import { AcpAgent, Settings, SettingsPatch } from "./settings.ts";
 import { NeedsYouItem, TeamMethods } from "./teams.ts";
 import { ScheduleMethods } from "./schedules.ts";
 import { ActiveWorkMethods } from "./active-work.ts";
+import { UpdateMethods, UpdateSnapshot } from "./updates.ts";
 import { FileLocation, ProjectToolMethods, ScriptName } from "./project-tools.ts";
 
 const OK = z.object({ ok: z.literal(true) });
@@ -94,6 +95,7 @@ export const Methods = {
   ...ProjectToolMethods,
   ...ScheduleMethods,
   ...ActiveWorkMethods,
+  ...UpdateMethods,
   ...NativeSettingsMethods,
   ...ExtensionMethods,
   ...ConfigurationMethods,
@@ -362,6 +364,7 @@ export const Notifications = {
   "team.updated": z.object({ teamId: z.string() }),
   "needsYou.updated": NeedsYouItem,
   "settings.changed": Settings,
+  "updates.changed": UpdateSnapshot,
   "server.stopping": z.object({}),
   /** A session's summary changed (status, title, settings...). Sent to every client. */
   "session.updated": SessionSummary,

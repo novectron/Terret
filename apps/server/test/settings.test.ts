@@ -37,7 +37,8 @@ it("persists onboarding choices across reloads", () => {
     const settings = new SettingsService(store);
     expect(settings.get()).toEqual(defaultSettings());
     settings.update({ profile: { name: "Sam" }, integrations: { enabled: false, syncConversations: true }, checkpoints: { retentionDays: 7 } });
-    settings.update({ onboarding: { completed: true }, server: { continueAfterRestart: true }, appearance: { dynamic: true } });
+    settings.update({ onboarding: { completed: true }, server: { continueAfterRestart: true }, appearance: { dynamic: true },
+      updates: { app: "off", harnesses: { demo: "off" } } });
     expect(new SettingsService(store).get()).toEqual(settings.get());
     expect(settings.get()).toMatchObject({ onboarding: { completed: true }, server: { continueAfterRestart: true }, appearance: { dynamic: true } });
   } finally {

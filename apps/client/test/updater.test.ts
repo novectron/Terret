@@ -40,9 +40,30 @@ function fixture() {
     downloadUpdate: vi.fn().mockResolvedValue([path]), quitAndInstall: vi.fn(),
   });
   const updates = createUpdates(source as unknown as AppUpdater, host);
+  updates.setPolicy("notify");
   onTestFinished(() => { updates.dispose(); vi.useRealTimers(); });
   return { host, path, source, updates, pending: join(host.profile, "pending-update") };
 }
+
+it("disables automatic startup, retry and resume checks while keeping manual checks and downloads available", async () => {
+  vi.useFakeTimers();
+  const { updates, source } = fixture();
+  updates.setPolicy("off");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(source.checkForUpdates).not.toHaveBeenCalled();
+  updates.setPolicy("notify");
+  source.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
+  await vi.advanceTimersByTimeAsync(30_000);
+  updates.setPolicy("off");
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(source.checkForUpdates).toHaveBeenCalledOnce();
+  await updates.check();
+  await vi.advanceTimersByTimeAsync(6 * 3600_000);
+  updates.resume();
+  expect(source.checkForUpdates).toHaveBeenCalledTimes(2);
+  await updates.download();
+  expect(updates.state().phase).toBe("downloaded");
+});
 
 it("checks after 30 seconds and six hours with one delayed retry and no implicit download or installation", async () => {
   vi.useFakeTimers();

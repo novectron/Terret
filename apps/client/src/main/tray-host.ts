@@ -1,4 +1,4 @@
-import type { NativeContext } from "@terret/protocol";
+import type { NativeContext, UpdatePolicy } from "@terret/protocol";
 import { TerretClient } from "@terret/client-sdk";
 import type { Endpoint } from "../shared/bridge.ts";
 import { isAlive } from "./detached-launch.ts";
@@ -10,7 +10,7 @@ import { DesktopTray, notify, playTone } from "./tray.ts";
 
 /** Keep a single observer through window close/reopen. Only a window can start a replacement server. */
 export function trayHost(open: (id?: string) => void, watching: (id: string) => boolean, hasWindow: () => boolean,
-  exit: () => void, onStopped: Parameters<typeof ensureServer>[2]) {
+  exit: () => void, onStopped: Parameters<typeof ensureServer>[2], updatePolicy?: (policy: UpdatePolicy) => void) {
   let tray: DesktopTray | undefined;
   let endpoint: Awaited<ReturnType<typeof ensureServer>> | undefined;
   let attaching: Promise<Endpoint> | undefined;
@@ -85,6 +85,7 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
         watching: id => observer !== client || watching(id), log,
         notify: alert => notify(alert, open), play: sound => void playTone(sound).catch(log),
         update(status) { if (observer === client) tray?.update(status); },
+        updatePolicy(policy) { if (observer === client) updatePolicy?.(policy); },
       }).then(() => {
         if (closedWindow && !hasWindow() && observer === client) lastWindowClosed();
       }).catch(err => { log(err); client.close(); });

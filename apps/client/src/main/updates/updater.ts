@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import updater, { type AppUpdater, type UpdateCheckResult } from "electron-updater";
-import type { ResultOf } from "@terret/protocol";
+import type { ResultOf, UpdatePolicy } from "@terret/protocol";
 import type { UpdateState } from "../../shared/updates.ts";
 
 type Host = {
@@ -57,6 +57,7 @@ export function createUpdates(source: AppUpdater | undefined, host: Host) {
   let retry: NodeJS.Timeout | undefined;
   let startup: NodeJS.Timeout | undefined;
   let periodic: NodeJS.Timeout | undefined;
+  let policy: UpdatePolicy = "off";
   let disposed = false;
   let downloading: Download | undefined;
 
@@ -99,6 +100,16 @@ export function createUpdates(source: AppUpdater | undefined, host: Host) {
           publish({ phase: "error", error: "Terret " + target + " didn't finish installing. Check for updates to try again." });
       } catch (error) { host.log(error); }
     }
+  }
+
+  // Wait for the server's persisted preference before contacting the feed.
+  function setPolicy(next: UpdatePolicy) {
+    if (!source || disposed || policy === next) return;
+    policy = next;
+    clearTimeout(startup);
+    clearTimeout(retry);
+    clearInterval(periodic);
+    if (policy === "off") return;
     startup = setTimeout(() => {
       void check(true);
       periodic = setInterval(() => void check(true), interval);
@@ -121,7 +132,7 @@ export function createUpdates(source: AppUpdater | undefined, host: Host) {
         host.log(error);
         available = undefined;
         publish({ phase: staged ? "downloaded" : "error", error: "Couldn't check for updates. Check your connection and try again." });
-        if (automatic && !disposed) retry = setTimeout(() => void check(), 120_000);
+        if (automatic && !disposed && policy === "notify") retry = setTimeout(() => void check(), 120_000);
       }
     })().finally(() => { checking = undefined; });
     return checking;
@@ -188,9 +199,9 @@ export function createUpdates(source: AppUpdater | undefined, host: Host) {
   }
 
   return {
-    state: () => state, check, download, cancelDownload, install,
+    state: () => state, setPolicy, check, download, cancelDownload, install,
     resume() {
-      if (state.checkedAt !== undefined && Date.now() - state.checkedAt >= interval) void check(true);
+      if (policy === "notify" && state.checkedAt !== undefined && Date.now() - state.checkedAt >= interval) void check(true);
     },
     dispose() {
       disposed = true;
