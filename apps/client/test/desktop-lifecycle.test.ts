@@ -132,7 +132,7 @@ it("reloads every window on a confirmed restore and holds rediscovery until the 
   const ready = Promise.withResolvers<void>();
   host.restore.mockReturnValue(ready.promise);
   const handle = (name: string) => electron.ipcMain.handle.mock.calls.find(([key]) => key === name)![1];
-  expect(handle(IPC.listBackups)(renderer)).toEqual(expect.arrayContaining([
+  await expect(handle(IPC.listBackups)(renderer)).resolves.toEqual(expect.arrayContaining([
     expect.objectContaining({ name: choice, protected: false, problem: undefined }),
     { name: future, version: "1.0.0", schema: 1000000, time: "2026-12-05T12:30:00.000Z", protected: false, problem: expect.stringContaining("inventory") },
   ]));
@@ -140,8 +140,8 @@ it("reloads every window on a confirmed restore and holds rediscovery until the 
   await expect(handle(IPC.restoreBackup)(renderer, "../")).rejects.toThrow("completed backup");
   expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
   const restoring = handle(IPC.restoreBackup)(renderer, choice);
+  await vi.waitFor(() => expect(host.restore).toHaveBeenCalledOnce(), { timeout: 5000 });
   expect(electron.dialog.showMessageBox).toHaveBeenCalledWith(win, expect.objectContaining({ noLink: true }));
-  await vi.waitFor(() => expect(host.restore).toHaveBeenCalledOnce());
   expect(win.reload).toHaveBeenCalledOnce();
   expect(other.reload).toHaveBeenCalledOnce();
   host.getEndpoint.mockClear();

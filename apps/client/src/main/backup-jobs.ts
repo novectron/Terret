@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { BackupChoice } from "../shared/bridge.ts";
 import type { BackupJob } from "./backup-worker.ts";
@@ -9,7 +9,8 @@ export function backupJob(dir: string, job: { action: "validate"; name: string }
 export function backupJob(dir: string, job: { action: "restore" | "delete"; name: string }): Promise<void>;
 export function backupJob(dir: string, job: BackupJob) {
   return new Promise<unknown>((resolve, reject) => {
-    const worker = new Worker(join(import.meta.dirname, "backup-worker.js"), { workerData: { dir, job } });
+    const script = join(import.meta.dirname, "backup-worker" + extname(import.meta.filename));
+    const worker = new Worker(script, { workerData: { dir, job } });
     worker.once("message", resolve);
     worker.once("error", reject);
     worker.once("exit", () => reject(new Error("Backup worker exited without a result.")));
