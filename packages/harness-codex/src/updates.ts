@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { type SetupTool, type UpdateRoute } from "@terret/harness-api";
+import { wingetRoute, type SetupTool, type UpdateRoute } from "@terret/harness-api";
 import type { CodexLaunch } from "./resolve.ts";
 
 const npmSource = (executable: string) => ({ kind: "npm", executable, package: "@openai/codex", tag: "latest" } as const);
@@ -15,6 +15,8 @@ export async function codexUpdate(launch: CodexLaunch, tool: SetupTool,
     return { route: "manual", action: { hint: "Update the Codex desktop app to update its bundled CLI.",
       updateUrl: "https://developers.openai.com/codex/app/windows/" } };
   if (!launch.env.CODEX_MANAGED_BY_NPM) {
+    const winget = await wingetRoute(launch.file, "OpenAI.Codex", "codex", tool, instructions);
+    if (winget) return winget;
     if (/^\s*update\s+\S/m.test(await help() ?? ""))
       return { route: "self", action: { command: ["codex", "update"], executablePolicy: "configured-cli" } };
     return { route: "manual", action: { hint: "Follow the standalone update instructions for this Codex installation.", updateUrl: instructions } };

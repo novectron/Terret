@@ -36,14 +36,36 @@ function fixture(scenario = "append") {
 it("reads the installed version without connecting to ACP or assuming custom agent support", async () => {
   const { agent, calls } = fixture();
   expect(describeHarness(agent).capabilities.updates).toBe(true);
-  inspect.mockResolvedValueOnce({ stdout: "1.5.32\n", stderr: "" });
+  inspect.mockResolvedValueOnce({ stdout: "1.5.32\n", stderr: "" })
+    .mockResolvedValueOnce({ stdout: "", stderr: "Available subcommands:\n  update          Update CLI\n" });
   const update = await agent.updates.probe(async () => undefined);
-  expect(update).toMatchObject({ path: process.execPath, version: "1.5.32" });
+  expect(update).toMatchObject({ path: process.execPath, version: "1.5.32", route: "self",
+    action: { command: ["agy", "update"], executablePolicy: "configured-cli" } });
+  expect(update?.source).toBeUndefined();
+  expect(inspect).toHaveBeenCalledWith(process.execPath, ["--help"], expect.anything());
   expect(inspect).toHaveBeenCalledWith(process.execPath, ["--version"], expect.anything());
   expect(calls).toThrow(/ENOENT/);
   const custom = createAcpHarness("acp-demo", { command: "demo", args: [], env: {}, enabled: true, displayName: "Demo" });
   onTestFinished(() => custom.dispose());
   expect(describeHarness(custom).capabilities.updates).toBe(false);
+});
+
+it("keeps instructions when agy does not advertise an update command", async () => {
+  const { agent } = fixture();
+  inspect.mockResolvedValueOnce({ stdout: "1.5.0", stderr: "" })
+    .mockResolvedValueOnce({ stdout: "  --update-channel  Set update channel", stderr: "" });
+  const row = await agent.updates.probe(async () => undefined);
+  expect(row?.action).toEqual({ updateUrl: agent.installInstructionsUrl });
+  expect(row?.source).toBeUndefined();
+});
+
+it("selects the Antigravity CLI WinGet package without invoking its self-updater", async () => {
+  const { agent } = fixture();
+  vi.spyOn(agent, "cliExecutable").mockReturnValue("C:/WinGet/Packages/Google.AntigravityCLI_Microsoft.Winget.Source_8wekyb3d8bbwe/agy.exe");
+  inspect.mockResolvedValueOnce({ stdout: "1.5.32", stderr: "" });
+  const row = await agent.updates.probe(async name => name);
+  expect(row).toMatchObject({ route: "winget", source: { kind: "winget", id: "Google.AntigravityCLI" },
+    action: { command: ["winget", "upgrade", "--id", "Google.AntigravityCLI", "--exact", "--source", "winget"] } });
 });
 
 it("distinguishes a missing binary, missing terminal sign-in, sign-in and entitlement", async () => {

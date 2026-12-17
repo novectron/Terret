@@ -53,7 +53,7 @@ it("uses only WinGet for a WinGet installation and provides instructions if unav
   const path = "C:/WinGet/Links/claude.exe";
   expect(await claudeUpdate(path, [], tool, instructions)).toMatchObject({
     route: "winget", source: { kind: "winget", executable: "winget", id: "Anthropic.ClaudeCode" },
-    action: { command: ["winget", "upgrade", "Anthropic.ClaudeCode"] },
+    action: { command: ["winget", "upgrade", "--id", "Anthropic.ClaudeCode", "--exact", "--source", "winget"] },
   });
   const missing = await claudeUpdate(path, [], async () => undefined, instructions);
   expect(missing.source).toBeUndefined();

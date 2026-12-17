@@ -732,6 +732,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       await wait(20);
       check(document.body.innerText.includes("Older than tested") && document.body.innerText.includes("Newer than tested"),
         "Missing tested release context");
+      check(document.body.innerText.includes("starts the updater in Terret’s terminal"), "Missing CLI launch guidance");
       const label = getComputedStyle(button(".update-row")).color;
       check(getComputedStyle(button(".update-row h4")).color === label && getComputedStyle(button(".update-row .harness-logo")).fill === label,
         "The agent name and monochrome logo must follow the theme text color");
