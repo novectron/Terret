@@ -3750,15 +3750,16 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
   await test("Settings and startup recovery open logs and copy safe diagnostics", async render => {
     let opened = 0;
     let copied = "";
-    const restored: string[] = [], folders: string[] = [];
+    const restored: string[] = [], folders: string[] = [], deleted: string[] = [];
     const original = { terret: window.terret, write: navigator.clipboard.writeText };
     Object.assign(window, { terret: { ...window.terret,
       getDiagnosticPaths: async () => ({ dataDir: "C:/Users/Test/Terret/data", homeDir: "C:/Users/Test" }),
       openLogsFolder: async () => { opened++; }, getSystem: async () => ({ dark: false, reducedMotion: true }),
       listBackups: async () => [
-        { name: "future", version: "0.3.0", schema: 99, time: "2026-12-05T10:20:00Z", supportedSchema: false },
-        { name: "original", version: "0.1.0", schema: 31, time: "2026-12-04T09:10:00Z", supportedSchema: true },
-      ],
+        { name: "future", version: "0.3.0", schema: 99, time: "2026-12-05T10:20:00Z", protected: true, problem: "Incompatible data" },
+        { name: "original", version: "0.1.0", schema: 31, time: "2026-12-04T09:10:00Z", protected: false },
+      ].filter(b => !deleted.includes(b.name)),
+      deleteBackup: async (name: string) => { deleted.push(name); return true; },
       restoreBackup: async (name: string) => { restored.push(name); return false; },
       openBackupsFolder: async () => { folders.push("backups"); },
       onSystemChange: () => () => {}, setThemeSource() {}, setWindowColors() {},
@@ -3766,18 +3767,27 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     navigator.clipboard.writeText = async value => { copied = value; };
     try {
       useWorkspace.setState({ harnesses: [{ id: "codex", displayName: "Codex", capabilities: {}, terminalCommands: { login: [], interactive: [] } }], probes: { codex: { ...probe(), version: "1.2.3", path: "D:/codex.exe" } } });
-      for (const offline of [false, true]) {
+      for (const offline of [true, false]) {
         render(offline ? <StartupFailure error="Could not open C:/Users/Test/Terret/data/logs" /> : <SettingsSheet settings={defaultSettings()} onSetup={() => {}} onPreviewAppearance={() => {}} />);
         await wait(25);
         if (!offline) { click("#tab-Server"); await wait(20); }
         else check(document.querySelector(".startup-failure [role=alert]")?.textContent?.includes("~/Terret/data/logs"), "Startup error exposed the home path");
         if (!offline) check(document.querySelector(".diagnostic-details")?.textContent?.includes("D:/codex.exe"), "About omitted the resolved CLI");
         const controls = [...document.querySelectorAll<HTMLButtonElement>(".diagnostic-actions button")];
-        controls.find(b => b.textContent === "Restore backup…")!.click();
+        controls.find(b => b.textContent === (offline ? "Restore backup…" : "Manage backups…"))!.click();
         await wait(10);
-        const choices = [...document.querySelectorAll<HTMLButtonElement>(".backup-list button")];
-        check(choices[0]?.disabled && choices[1]?.textContent?.includes("Schema 31"), "Missing compatibility or schema");
+        const choices = [...document.querySelectorAll<HTMLButtonElement>(".backup-list button.btn-gray")];
+        check(choices[0]?.disabled && choices[1]?.closest("li")?.textContent?.includes("Schema 31"), "Missing compatibility or schema");
+        check(choices[0]?.closest("li")?.textContent?.includes("Incompatible data"), "Missing refusal reason");
         choices[1]!.click();
+        await wait(15);
+        if (!offline) {
+          const remove = document.querySelectorAll<HTMLButtonElement>(".backup-list .btn-destructive");
+          check(remove[0]?.disabled && !remove[1]?.disabled, "Protected backup can be deleted");
+          remove[1]!.click();
+          await waitForUi(() => document.querySelectorAll(".backup-list li").length === 1, "Deletion did not refresh the list");
+          check(deleted.join() === "original", "Wrong backup deleted");
+        } else check(!document.querySelector(".backup-list .btn-destructive"), "Startup offered deletion");
         await wait(10);
         controls.find(b => b.textContent === "Open backups folder")!.click();
         const heading = document.querySelector(".startup-failure h1");

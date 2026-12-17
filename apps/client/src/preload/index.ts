@@ -30,6 +30,7 @@ const bridge: TerretBridge = {
   getEndpoint: () => ipcRenderer.invoke(IPC.endpoint),
   listBackups: () => ipcRenderer.invoke(IPC.listBackups),
   restoreBackup: name => ipcRenderer.invoke(IPC.restoreBackup, name),
+  deleteBackup: name => ipcRenderer.invoke(IPC.deleteBackup, name),
   openBackupsFolder: () => ipcRenderer.invoke(IPC.openBackupsFolder),
   getDiagnosticPaths: () => ipcRenderer.invoke(IPC.diagnosticPaths),
   openLogsFolder: () => ipcRenderer.invoke(IPC.openLogsFolder),

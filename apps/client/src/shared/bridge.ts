@@ -12,7 +12,7 @@ export type ThemeSource = "system" | "light" | "dark";
 export type WindowColors = { background: string; symbolColor: string };
 export type DiagnosticPaths = { dataDir: string; homeDir: string };
 
-export type BackupChoice = { name: string; version: string; schema: number; time: string; supportedSchema: boolean };
+export type BackupChoice = { name: string; version: string; schema: number; time: string; protected: boolean; problem?: string };
 
 export interface TerretBridge {
   updates: import("./updates.ts").UpdateBridge;
@@ -20,6 +20,7 @@ export interface TerretBridge {
   getEndpoint(): Promise<Endpoint>;
   listBackups(): Promise<BackupChoice[]>;
   restoreBackup(name: string): Promise<boolean>;
+  deleteBackup(name: string): Promise<boolean>;
   openBackupsFolder(): Promise<void>;
   getDiagnosticPaths(): Promise<DiagnosticPaths>;
   openLogsFolder(): Promise<void>;
@@ -67,6 +68,7 @@ export const IPC = {
   endpoint: "terret:endpoint",
   listBackups: "terret:list-backups",
   restoreBackup: "terret:restore-backup",
+  deleteBackup: "terret:delete-backup",
   openBackupsFolder: "terret:open-backups-folder",
   diagnosticPaths: "terret:diagnostic-paths",
   openLogsFolder: "terret:open-logs-folder",

@@ -19,6 +19,7 @@ export type { ChecksState, Criterion, WorkCard, WorkKind, WorkSnapshot } from ".
 export type { Actor, Delivery, DeliveryItem, DeliveryMode, Envelope, JsonValue, Kernel, KernelOptions, OutboxEffect,
   Participant, Permission, Result, Role, TeamMode, TurnKind, TurnOutcome, TurnRecord } from "./types.ts";
 
+export { checkTeamData } from "./store.ts";
 export { migrations as teamMigrations } from "./migrations.ts";
 
 /** Upgrade dormant teams without resuming delivery or starting the host. */

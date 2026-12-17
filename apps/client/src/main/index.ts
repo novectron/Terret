@@ -14,8 +14,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { spawn } from "node:child_process";
 import { BrowserWindow, Notification, app, dialog, ipcMain, nativeTheme, powerMonitor, shell, systemPreferences } from "electron";
 import { IPC, TITLEBAR, type TextExport, type SystemAppearance, type ThemeSource, type WindowColors } from "../shared/bridge.ts";
-import { listBackups, restoreBackup, validateBackup } from "@terret/store/backups";
-import { migrations } from "@terret/store";
+import { backupChoices, deletableBackup, deleteBackup, restoreBackup, validateBackup } from "@terret/store/backups";
 import { dataDir, iconPath, isRendererDocument, loadRendererDocument, preloadScript, rendererDocument } from "./paths.ts";
 import { saveText } from "./save-text.ts";
 import { createUpdates } from "./updates/updater.ts";
@@ -205,41 +204,46 @@ function startDesktop() {
     if (other && typeof other === "object" && "build" in other && other.build !== build) {
       // Leave the server running for the incoming build to authenticate, stop and report.
       handingOff = true;
-      if (restoring) void restoring.then(() => app.quit(), () => app.quit());
+      if (backupOperation) void backupOperation.then(() => app.quit(), () => app.quit());
       else app.quit();
     } else if (app.isReady()) openWindow();
   });
 
-  let restoring: Promise<boolean> | undefined;
+  let backupOperation: Promise<boolean> | undefined;
   handle(IPC.openExternal, (_window, url: unknown) => openExternal(url));
   handle(IPC.endpoint, async () => {
-    await restoring;
+    await backupOperation;
     return host.getEndpoint();
   });
 
-  const backupChoices = () => listBackups(dataDir()).map(backup => ({
-    ...backup, supportedSchema: backup.schema === 0 || migrations.some(m => m.id === backup.schema),
-  }));
-  handle(IPC.listBackups, backupChoices);
-  const restore = async (window: BrowserWindow, name: string) => {
+  handle(IPC.listBackups, () => backupChoices(dataDir()));
+  const backupAction = async (window: BrowserWindow, name: string, remove: boolean) => {
     const dir = dataDir();
-    const choice = backupChoices().find(item => item.name === name);
-    if (!choice) throw new Error("Choose a completed backup from this data folder.");
-    if (!choice.supportedSchema) throw new Error("This build cannot open that backup’s schema.");
-    const confirm = await dialog.showMessageBox(window, { type: "warning", message: "Restore this backup?",
-      detail: `Terret ${choice.version} · Schema ${choice.schema} · ${new Date(choice.time).toLocaleString()}\n\nRunning turns will stop. Terret saves the current state before replacing the store, team databases and attachments.`,
-      buttons: ["Cancel", "Restore backup"], defaultId: 0, cancelId: 0, noLink: true });
+    const choice = remove ? deletableBackup(dir, name) : validateBackup(dir, name);
+    const action = remove ? "Delete backup" : "Restore backup";
+    const effect = remove ? "This permanently deletes the backup, including its saved attachments. Your current data stays in place."
+      : "Running turns will stop. Terret saves the current state before replacing the store, team databases and attachments.";
+    const confirm = await dialog.showMessageBox(window, { type: "warning", message: remove ? "Delete this backup?" : "Restore this backup?",
+      detail: `Terret ${choice.version} · Schema ${choice.schema} · ${new Date(choice.time).toLocaleString()}\n\n${effect}`,
+      buttons: ["Cancel", action], defaultId: 0, cancelId: 0, noLink: true });
     if (confirm.response !== 1) return false;
-    validateBackup(dir, choice.name);
+    if (remove) {
+      deleteBackup(dir, name);
+      return true;
+    }
+    validateBackup(dir, name);
     // Each renderer re-enters the loading screen. IPC.endpoint waits for the restored store.
     for (const window of BrowserWindow.getAllWindows()) window.reload();
-    await host.restore(() => restoreBackup(dir, choice.name));
+    await host.restore(() => restoreBackup(dir, name));
     return true;
   };
-  handle(IPC.restoreBackup, (window, name: string) => {
+  const performBackupAction = (remove: boolean) => (window: BrowserWindow, name: string) => {
     if (preparing) throw new Error("Terret is preparing to update.");
-    return restoring ??= restore(window, name).finally(() => { restoring = undefined; });
-  });
+    if (backupOperation) throw new Error("Wait for the current backup operation to finish.");
+    return backupOperation = backupAction(window, name, remove).finally(() => { backupOperation = undefined; });
+  };
+  handle(IPC.restoreBackup, performBackupAction(false));
+  handle(IPC.deleteBackup, performBackupAction(true));
   handle(IPC.diagnosticPaths, () => ({ dataDir: dataDir(), homeDir: homedir() }));
   const openDataFolder = async (name: "logs" | "backups") => {
     const folder = join(dataDir(), name);
@@ -372,7 +376,7 @@ function startDesktop() {
     handle(IPC.updates.download, () => updates.download());
     handle(IPC.updates.cancelDownload, () => updates.cancelDownload());
     handle(IPC.updates.install, (_window, stopWork: boolean) => {
-      if (restoring) throw new Error("Wait for the restore to finish.");
+      if (backupOperation) throw new Error("Wait for the backup operation to finish.");
       return updates.install(stopWork);
     });
     if (feed.source) {

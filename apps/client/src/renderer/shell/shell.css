@@ -925,13 +925,22 @@ p.scope-file { margin: 0; }
 .startup-failure .backup-action { margin-block: var(--space-6); }
 .startup-failure .diagnostics { margin-top: var(--space-3); }
 .startup-failure .diagnostics [role="status"] { min-height: 1lh; }
-.backup-list { list-style: none; padding: 0; display: grid; gap: var(--space-2); max-height: 13rem; overflow: auto; }
-.backup-list .btn { white-space: normal; text-align: start; }
+.backup-list { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.backup-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--separator);
+}
+.backup-detail { flex: 1 1 220px; overflow-wrap: anywhere; font: var(--text-callout); }
+.backup-action .backup-detail p { margin-top: var(--space-1); }
 .diagnostic-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
 .diagnostic-details dt { color: var(--label-secondary); }
 .diagnostic-details dd { margin: 0; overflow-wrap: anywhere; }
 .diagnostic-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.backup-action p { max-width: 48ch; margin: var(--space-2) 0 0; color: var(--label-secondary); font: var(--text-footnote); }
+.backup-action p { max-width: 76ch; margin: var(--space-2) 0 0; color: var(--label-secondary); font: var(--text-footnote); }
 
 .sheet:has(.settings-layout) {
   width: min(clamp(860px, 72vw, 1100px), calc(100vw - 40px));

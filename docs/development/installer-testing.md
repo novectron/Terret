@@ -7,6 +7,8 @@ Use a disposable Windows x64 environment and test data you can discard. Keep the
 - [ ] Install the candidate as a regular Windows user. Open Terret from Start and check that the installation folder contains `app\` and `data\` after first launch.
 - [ ] Open a test project and a terminal. Verify that the shell starts in the selected project folder.
 - [ ] On a separate installation of the previous release, create a draft and save a setting. Run the candidate installer and confirm the existing install location, draft and setting survive the upgrade.
+- [ ] Repeat with a non-adjacent older build and skip the intervening release. Keep a draft, a setting, a team message and an attachment. Verify them after direct upgrade and a second launch. Confirm that only one pre-upgrade snapshot was created.
+- [ ] In **Settings → Server → Backups**, verify retention across versions, cancel a deletion, then delete a disposable copy. Confirm that recovery copies are protected and incompatible snapshots cannot be restored.
 - [ ] Test [rollback](../user/updates.md#manual-upgrade-and-rollback). If the older build refuses the database, check the reported version and [restore the pre-upgrade backup](../user/data.md#restore).
 
 ## Exercise the updater locally

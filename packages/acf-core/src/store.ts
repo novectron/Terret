@@ -3,6 +3,20 @@ import type { KernelOptions, OutboxEffect, OutboxPayloads } from "./types.ts";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
+/** Validate saved team payloads without opening a host or dispatching any work. */
+export function checkTeamData(db: DatabaseSync) {
+  const invalid = db.prepare(`SELECT 1 FROM messages WHERE json_type(tagged) <> 'array'
+    UNION ALL SELECT 1 FROM dispatch_results WHERE NOT json_valid(result)
+    UNION ALL SELECT 1 FROM outbox WHERE NOT json_valid(payload)
+    UNION ALL SELECT 1 FROM work_cards WHERE json_type(payload) <> 'object'
+    UNION ALL SELECT 1 FROM reviews WHERE (criteria IS NOT NULL AND json_type(criteria) <> 'array')
+      OR (checks_state IS NOT NULL AND NOT json_valid(checks_state))
+    UNION ALL SELECT 1 FROM submissions WHERE json_type(files) <> 'array' OR json_type(overlaps) <> 'array'
+      OR json_type(suggestions) <> 'array' OR json_type(unknown_overlaps) <> 'array'
+    LIMIT 1`).get();
+  if (invalid) throw new Error("an unsupported team data format");
+}
+
 export class Store {
   readonly db: DatabaseSync;
   // Mutations mark the facts that need refreshing before commit. Reads and empty ticks leave them alone.

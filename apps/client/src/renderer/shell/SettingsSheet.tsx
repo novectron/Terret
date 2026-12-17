@@ -163,7 +163,7 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
                 days
               </label>
             </FormRow>
-            <FormRow label="Backups"><RestoreBackup /></FormRow>
+            <FormRow label="Backups" stacked><RestoreBackup manage /></FormRow>
             <FormRow label="About" stacked><Diagnostics /></FormRow>
           </div>
         </>}

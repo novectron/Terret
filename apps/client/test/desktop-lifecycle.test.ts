@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_VERSION, PROTOCOL_VERSION } from "@terret/protocol";
@@ -133,10 +133,10 @@ it("reloads every window on a confirmed restore and holds rediscovery until the 
   host.restore.mockReturnValue(ready.promise);
   const handle = (name: string) => electron.ipcMain.handle.mock.calls.find(([key]) => key === name)![1];
   expect(handle(IPC.listBackups)(renderer)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ name: choice, supportedSchema: true }),
-    { name: future, version: "1.0.0", schema: 1000000, time: "2026-12-05T12:30:00.000Z", supportedSchema: false },
+    expect.objectContaining({ name: choice, protected: false, problem: undefined }),
+    { name: future, version: "1.0.0", schema: 1000000, time: "2026-12-05T12:30:00.000Z", protected: false, problem: expect.stringContaining("inventory") },
   ]));
-  await expect(handle(IPC.restoreBackup)(renderer, future)).rejects.toThrow("schema");
+  await expect(handle(IPC.restoreBackup)(renderer, future)).rejects.toThrow("inventory");
   await expect(handle(IPC.restoreBackup)(renderer, "../")).rejects.toThrow("completed backup");
   expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
   const restoring = handle(IPC.restoreBackup)(renderer, choice);
@@ -157,12 +157,46 @@ it("rejects a confirmed damaged backup before reloading or stopping the server",
   electron.app.requestSingleInstanceLock.mockReturnValue(true);
   const { win, renderer } = await launch();
   const dir = process.env.TERRET_DATA_DIR!;
-  const damaged = "1.0.0-1-2026-12-05T12-30-00.000Z";
-  mkdirSync(join(dir, "backups", damaged), { recursive: true });
-  electron.dialog.showMessageBox.mockResolvedValue({ response: 1 });
+  const { createBackup } = await import("@terret/store/backups");
+  const damaged = await createBackup(dir);
+  electron.dialog.showMessageBox.mockImplementationOnce(async () => {
+    rmSync(join(dir, "backups", damaged, "inventory.json"));
+    return { response: 1 };
+  });
   electron.BrowserWindow.getAllWindows.mockReturnValue([win]);
   const handle = electron.ipcMain.handle.mock.calls.find(([key]) => key === IPC.restoreBackup)![1];
   await expect(handle(renderer, damaged)).rejects.toThrow(/inventory is missing/);
+  expect(win.reload).not.toHaveBeenCalled();
+  expect(host.restore).not.toHaveBeenCalled();
+});
+
+it("confirms deletion, rechecks recovery protection and never stops or reloads Terret", async () => {
+  electron.app.requestSingleInstanceLock.mockReturnValue(true);
+  const { win, renderer } = await launch();
+  const { createBackup, restoreMarker } = await import("@terret/store/backups");
+  const dir = process.env.TERRET_DATA_DIR!;
+  const choice = await createBackup(dir);
+  const remove = electron.ipcMain.handle.mock.calls.find(([key]) => key === IPC.deleteBackup)![1];
+  const restore = electron.ipcMain.handle.mock.calls.find(([key]) => key === IPC.restoreBackup)![1];
+  await expect(remove(renderer, "../")).rejects.toThrow("completed backup");
+  expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
+  electron.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
+  expect(await remove(renderer, choice)).toBe(false);
+  expect(electron.dialog.showMessageBox).toHaveBeenCalledWith(win, expect.objectContaining({
+    buttons: ["Cancel", "Delete backup"], cancelId: 0, defaultId: 0,
+  }));
+  const confirmation = Promise.withResolvers<{ response: number }>();
+  electron.dialog.showMessageBox.mockReturnValueOnce(confirmation.promise);
+  const pending = remove(renderer, choice);
+  expect(() => restore(renderer, choice)).toThrow(/current backup operation/);
+  writeFileSync(join(dir, restoreMarker), choice);
+  confirmation.resolve({ response: 1 });
+  await expect(pending).rejects.toThrow(/needed for recovery/);
+  expect(existsSync(join(dir, "backups", choice))).toBe(true);
+  rmSync(join(dir, restoreMarker));
+  electron.dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
+  expect(await remove(renderer, choice)).toBe(true);
+  expect(existsSync(join(dir, "backups", choice))).toBe(false);
   expect(win.reload).not.toHaveBeenCalled();
   expect(host.restore).not.toHaveBeenCalled();
 });
