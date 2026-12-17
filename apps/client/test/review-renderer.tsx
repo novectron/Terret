@@ -3787,7 +3787,8 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const harnesses = ["first", "third"].map(id => ({ id, displayName: "Harness " + id, capabilities: {},
       installInstructionsUrl: "https://example.com/" + id, terminalCommands: { interactive: [id], login: [id, "login"] } }));
     const account = "private@example.test";
-    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, setup: { command: ["installer", "first"] } }, third: { ...probe(), auth: { state: "signed-in", account, detail: "private org" } } } });
+    const missing = "Harness first was not found.";
+    useWorkspace.setState({ harnesses, probes: { first: { ...probe(), installed: false, error: missing, setup: { command: ["installer", "first"] } }, third: { ...probe(), auth: { state: "signed-in", account, detail: "private org" } } } });
     render(<SettingsSheet settings={defaultSettings()} onSetup={() => {}} onPreviewAppearance={() => {}} />);
     button("#tab-General").focus();
     flushSync(() => { key("ArrowDown"); });
@@ -3795,6 +3796,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const pane = () => document.querySelector<HTMLElement>(".settings-pane")!;
     const press = (label: string) => flushSync(() => [...pane().querySelectorAll("button")].find(b => b.textContent === label)!.click());
     check(document.activeElement?.id === "tab-Harnesses", "ArrowDown did not select and focus Harnesses");
+    check(pane().querySelector(".cli-status")?.textContent === missing, "Settings repeated the missing CLI status");
     check(pane().querySelectorAll("section").length === 3 && pane().querySelectorAll("a").length === 1, "Missing registered harness, or install link on an installed CLI");
     check(pane().querySelector('section[aria-label="Custom ACP agents"] .settings-agents-heading button')?.textContent === "Add ACP agent…",
       "ACP agents have no dedicated Add control");
@@ -3815,6 +3817,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       render(<AgentSettings compact agents={{}} onTerminal={() => {}} />);
       const section = (id: string) => document.querySelector('section[aria-label="Harness ' + id + '"]')!;
       check(section("first").querySelector("button.btn-gray")?.textContent === "Install in terminal", "Missing install button in setup");
+      check(section("first").querySelector(".cli-status")?.textContent === missing, "Setup repeated the missing CLI status");
       const link = section("first").querySelector("a")!;
       link.parentElement!.style.setProperty("--accent-text", "#123456");
       check(getComputedStyle(link).color === getComputedStyle(section("first")).color, "Setup instructions should use the label color");

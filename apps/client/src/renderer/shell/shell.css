@@ -1018,7 +1018,7 @@ p.scope-file { margin: 0; }
   padding: 0 var(--space-5) var(--space-5);
 }
 .settings-pane > .form-group + .form-group { margin-top: var(--space-4); }
-.update-heading, .update-line, .update-policy, .update-line h4 {
+.agent-heading, .update-heading, .update-line, .update-policy, .update-line h4 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
