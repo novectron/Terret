@@ -66,7 +66,7 @@ const CATALOG_TTL_MS = 60_000;
 export class ClaudeHarness implements Harness {
   readonly id = "claude";
   readonly displayName = "Claude Code";
-  readonly testedVersion = "2.1.346";
+  readonly testedVersion = "2.1.352";
   private readonly teamMinimum = "2.1.332";
   readonly capabilities = capabilities;
 

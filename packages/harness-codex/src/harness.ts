@@ -87,7 +87,7 @@ export class CodexHarness implements Harness {
   readonly archiveOwner = "native" as const;
   readonly id = "codex";
   readonly displayName = "Codex";
-  readonly testedVersion = "0.177.3";
+  readonly testedVersion = "0.178.0";
   private readonly teamMinimum = "0.172.0";
   readonly instructionFiles = instructionFiles;
   readonly normalizeLaunch = launchFor;
