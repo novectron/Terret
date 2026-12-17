@@ -31,6 +31,7 @@ export async function verifyRelease(directory, version, local = false) {
   const desktop = JSON.parse(extractFile(archive, "package.json").toString());
   assert.equal(desktop.version, version, "Packaged desktop version mismatch");
   assert.match(extractFile(archive, join(desktop.main)).toString(), /NsisUpdater/, "Missing bundled updater");
+  assert.ok(extractFile(archive, join("out", "main", "backup-worker.js")).length, "Missing backup worker");
   verifyServer(join(resources, "server"));
   assert.ok(statSync(join(resources, "../LICENSES.chromium.html")).size);
 }

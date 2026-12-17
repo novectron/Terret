@@ -2,8 +2,9 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { checkTeamData, teamMigrations } from "@terret/acf-core";
-import { APP_VERSION, ChildWork, DraftContent, HarnessDefaults, Item, LimitReading, ProjectScripts, RecalledPrompt, SavedDraft,
-  SessionSettings, Settings, TurnCompletion, Usage, UsageAmounts, UserInput } from "@terret/protocol";
+import { APP_VERSION, ChildWork, DelegateTask, DraftContent, FileStat, HarnessDefaults, Item, LimitReading, Methods, PlanningChanges,
+  ProjectScripts, RecalledPrompt, SavedDraft, ScheduledRun, ScheduleSpec, SessionSettings, Settings, SyncedConversation,
+  TurnCompletion, Usage, UsageAmounts, UserInput } from "@terret/protocol";
 import { checkInitialMigration, migrations } from "./migrations.ts";
 
 export const mainFile = "state.sqlite3";
@@ -61,31 +62,52 @@ function expectedSchema(known: History, count: number) {
   return result;
 }
 
-// Settings readers supply defaults, but must not silently discard fields from a newer writer.
+// Readers may add defaults, but a later save must not drop fields from a newer writer.
 function retainsFields(input: unknown, parsed: unknown): boolean {
-  if (!input || typeof input !== "object") return true;
+  if (input === parsed || !input || typeof input !== "object") return true;
   return !!parsed && typeof parsed === "object" && Object.entries(input).every(([key, value]) =>
     Object.hasOwn(parsed, key) && retainsFields(value, Reflect.get(parsed, key)));
 }
 
+type Format = { safeParse(value: unknown): { success: true; data: unknown } | { success: false } };
+
+function checkSaved(name: string, json: unknown, format: Format) {
+  const saved = JSON.parse(String(json));
+  const parsed = format.safeParse(saved);
+  if (!parsed.success || !retainsFields(saved, parsed.data)) throw new Error("unsupported " + name + " format");
+}
+
 function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
   const settings = db.prepare("SELECT value FROM kv WHERE key = 'settings'").get();
-  if (settings) {
-    const saved = JSON.parse(String(settings.value));
-    const parsed = Settings.safeParse(saved);
-    if (!parsed.success || !retainsFields(saved, parsed.data)) throw new Error("unsupported settings format");
-  }
+  if (settings) checkSaved("settings", settings.value, Settings);
   if (!full) return;
   if (db.prepare("SELECT 1 FROM kv WHERE NOT json_valid(value) LIMIT 1").get()) throw new Error("invalid stored JSON");
-  const check = (table: string, column: string, format: { safeParse(value: unknown): { success: boolean } }) => {
+  const check = (table: string, column: string, format: Format) => {
     for (const row of db.prepare(`SELECT ${column} AS value FROM ${table} WHERE ${column} IS NOT NULL`).iterate()) {
-      if (!format.safeParse(JSON.parse(String(row.value))).success) throw new Error("unsupported " + table + " format");
+      checkSaved(table, row.value, format);
     }
   };
   check("projects", "session_defaults", HarnessDefaults);
   if (ids.includes(3)) check("projects", "scripts", ProjectScripts);
   check("sessions", "settings", SessionSettings);
   check("sessions", "usage", Usage);
+  check("schedules", "spec", ScheduleSpec);
+  for (const { state } of db.prepare("SELECT DISTINCT state FROM scheduled_runs").iterate()) {
+    if (!ScheduledRun.shape.state.safeParse(state).success) throw new Error("unsupported scheduled_runs format");
+  }
+  check("delegations", "spec", DelegateTask);
+  check("turn_checkpoints", "files", FileStat.array().nullable());
+  check("turn_checkpoints", "planning_changes", PlanningChanges.pick({ files: true, concurrent: true }));
+  check("native_location_moves", "entry", SyncedConversation.omit({ hidden: true, sessionId: true, needsTrust: true })
+    .extend({ transcriptCwd: SyncedConversation.shape.cwd }));
+  if (db.prepare(`SELECT 1 FROM handoff_recovery WHERE backup IS NOT NULL AND
+    (json_type(backup, '$.commonDir') IS NOT 'text' OR json_type(backup, '$.path') IS NOT 'text'
+      OR json_type(backup, '$.marker') IS NOT 'text') LIMIT 1`).get()) throw new Error("unsupported handoff_recovery format");
+  if (db.prepare(`SELECT 1 FROM sessions WHERE effort_state IS NOT NULL AND NOT json_valid(effort_state)
+    UNION ALL SELECT 1 FROM fabric_dispatches WHERE json_type(items) <> 'array'
+    UNION ALL SELECT 1 FROM worktree_alerts WHERE json_type(details) <> 'object'
+    UNION ALL SELECT 1 FROM kv WHERE key = 'native-folder-moves' AND json_type(value) <> 'array'
+    LIMIT 1`).get()) throw new Error("unsupported saved session data");
   check("turn_queue", "input", UserInput);
   check("turn_usage", "amounts", UsageAmounts);
   check("usage_limits", "reading", LimitReading);
@@ -94,6 +116,7 @@ function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
   check("prompt_history", "prompt", RecalledPrompt);
   check("goal_setup", "content", DraftContent);
   check("goal_setup", "input", UserInput);
+  check("goal_setup", "output_ids", Methods["session.startWithGoal"].params.shape.commandOutputIds.unwrap());
   check("items", "json", Item);
   check("child_work", "json", ChildWork);
   check("child_items", "json", Item);

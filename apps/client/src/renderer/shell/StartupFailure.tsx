@@ -32,7 +32,7 @@ export function RestoreBackup({ manage = false }: { manage?: boolean }) {
       <Button ref={toggle} variant="gray" disabled={busy} aria-expanded={!!choices} onClick={() => {
         if (choices) setChoices(undefined);
         else void run(async () => setChoices(await window.terret.listBackups()));
-      }}>{choices ? "Close backup list" : manage ? "Manage backups…" : "Restore backup…"}</Button>
+      }}>{choices ? "Close backup list" : busy ? "Checking backups…" : manage ? "Manage backups…" : "Restore backup…"}</Button>
       <Button variant="gray" disabled={busy} onClick={() => void run(() => window.terret.openBackupsFolder())}>Open backups folder</Button>
     </div>
     {choices && (choices.length ? <ul className="backup-list" aria-label="Backups, newest first">

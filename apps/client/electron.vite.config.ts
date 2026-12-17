@@ -22,7 +22,7 @@ export default defineConfig({
     build: {
       outDir: "out/main",
       externalizeDeps: false,
-      rollupOptions: { input: "src/main/index.ts", external: ["electron"] },
+      rollupOptions: { input: { index: "src/main/index.ts", "backup-worker": "src/main/backup-worker.ts" }, external: ["electron"] },
     },
   },
   preload: {
