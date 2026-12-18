@@ -9,8 +9,8 @@ import { draftStore, restoreComposerInput, stageGoal } from "./composer-drafts.t
 import { showPendingPrompt } from "./pending-prompts.ts";
 import { navigation, beginSessionCreation } from "./navigation.ts";
 
-function createSession({ projectId, harness, harnessChosen, workspace, worktree, ...draft }: DraftLaunch, input?: UserInput, dispatchId?: string) {
-  return client().request("session.create", { projectId, harness, draft, input, dispatchId,
+function createSession({ projectId, harness, harnessChosen, workspace, worktree, continuation, ...draft }: DraftLaunch, input?: UserInput, dispatchId?: string) {
+  return client().request("session.create", { projectId, harness, draft, input, dispatchId, continuation,
     workspace: projectId ? workspace : "local", worktree: projectId ? worktree : undefined });
 }
 
@@ -21,7 +21,7 @@ export const launchActions: StateCreator<WorkspaceStore, [], [], Pick<WorkspaceS
   updateDraft(patch) {
     const prev = draftStore.getState().launch;
     const base = patch.harness && patch.harness !== prev.harness
-      ? { projectId: prev.projectId, harness: patch.harness, workspace: prev.workspace } : prev;
+      ? { projectId: prev.projectId, harness: patch.harness, workspace: prev.workspace, continuation: prev.continuation } : prev;
     const nextOptions = patch.harness && patch.harness !== prev.harness
       ? patch.adapterOptions : mergeAdapterOptions(base.adapterOptions, patch.adapterOptions);
     const draft = { ...base, ...patch };
@@ -41,7 +41,8 @@ export const launchActions: StateCreator<WorkspaceStore, [], [], Pick<WorkspaceS
   async startSession(input, onCreated, { draft, navigation: attempt } = beginSessionCreation()) {
     const project = get().projects.find(p => p.id === draft.projectId);
     if (project?.discovered && !await trustFolder(client(), project.path, () => attempt === navigation)) return;
-    const dispatchId = input?.length ? crypto.randomUUID() : undefined;
+    const dispatchId = input?.length ? draft.continuation?.requestId ?? crypto.randomUUID() : undefined;
+    if (draft.continuation) await flushDrafts();
     const summary = await createSession(draft, input, dispatchId);
     if (input?.length && dispatchId) showPendingPrompt(summary.id, input, dispatchId);
     set({ sessions: { ...get().sessions, [summary.id]: get().sessions[summary.id] ?? summary } });
@@ -56,6 +57,7 @@ export const launchActions: StateCreator<WorkspaceStore, [], [], Pick<WorkspaceS
   async startWithGoal(input, content, sessionId, commandOutputIds, intent = sessionId ? undefined : beginSessionCreation()) {
     const launch = intent?.draft ?? draftStore.getState().launch;
     const { harnessChosen, ...target } = launch;
+    if (launch.continuation && !sessionId) throw new Error("Send the switch before adding a goal.");
     const goal = content.goal!;
     const attempt = intent?.navigation;
     const connection = client();

@@ -145,6 +145,8 @@ export function confirmWorktreeRemoval(core: SessionCore, owner: Entry, confirme
   const peers = worktreePeers(core, owner), users = peers.length;
   if (users && users !== confirmed) throw new RpcError(ErrorCode.Conflict,
     `${users} other ${users === 1 ? "session uses" : "sessions use"} this worktree folder. Confirm removal to continue.`);
+  if (peers.some(e => e.summary.continuedFrom && e.summary.sharedWorktree?.path === owner.summary.worktree?.path))
+    throw new RpcError(ErrorCode.Conflict, "A continued chat is using this worktree. Keep its folder or archive that chat first.");
   if (peers.some(e => e.starting || core.isBusy(e))) throw new RpcError(ErrorCode.Conflict,
     "Another session is working in this folder. Let it finish or stop its turn before removing the folder.");
   return peers.filter(e => !isTeamMember(core, e.summary.id));

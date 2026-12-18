@@ -10,8 +10,16 @@ export const DraftWorktree = z.object({
   branchName: z.string().optional(),
 });
 
+export const Continuation = z.object({
+  sourceId: z.string().min(1), cwd: z.string().min(1), requestId: z.uuid(),
+  reset: z.number().nullable(), held: z.number().nullable(),
+  schedules: z.array(z.object({ id: z.string(), nextDue: z.number(), title: z.string(), pause: z.boolean() })),
+});
+export type Continuation = z.infer<typeof Continuation>;
+
 export const DraftLaunch = SessionDraft.partial().extend({
   effort: SessionDraft.shape.effort.unwrap().optional(),
+  continuation: Continuation.optional(),
   harnessChosen: z.literal(true).optional(),
   projectId: z.string().nullable(), harness: HarnessId, workspace: Workspace.optional(), worktree: DraftWorktree.optional(),
 });

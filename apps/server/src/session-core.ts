@@ -294,6 +294,7 @@ export class SessionCore {
       harness: row.harness,
       title: row.title,
       titleChosen: row.titleChosen,
+      continuedFrom: this.repos.sessions.continuedFrom(row.id),
       ...(row.nativeGone && { nativeGone: true }),
       cwd: row.cwd,
       status: "idle",

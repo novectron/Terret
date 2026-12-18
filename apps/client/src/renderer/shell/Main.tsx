@@ -1,3 +1,4 @@
+import { ChatLinks } from "./ContinueChat.tsx";
 import { useSessionActions } from "./use-session-actions.tsx";
 import { useSessionGoal, effectiveSettings } from "./use-session-goal.ts";
 import { useAction } from "../ui/use-action.ts";
@@ -165,6 +166,7 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
           detail={<>{summary.rateLimitResetAt
             ? <>Resets <time dateTime={new Date(summary.rateLimitResetAt).toISOString()}>{usageDateTime.format(summary.rateLimitResetAt)}</time>. </>
             : "No reset time reported. "}{limitHint}</>} />}
+        {summary && <ChatLinks session={summary} />}
         {!gone && summary && client && (resumeAt !== null && limitHint
           ? <ResumeNotice key={selectedId + ":" + resumeAt} title="Usage limit has reset" detail={limitHint} resume={() =>
             client.request("session.resumeAfterLimit", { sessionId: selectedId, resetAt: resumeAt })} />

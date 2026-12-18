@@ -108,6 +108,20 @@ export class SessionsRepo {
 
   private get db() { return this.store.db; }
 
+  recordContinuation(sessionId: string, sourceId: string, requestId: string) {
+    this.db.prepare("INSERT INTO session_continuations VALUES (?,?,?)").run(sessionId, sourceId, requestId);
+  }
+
+  continuedFrom(id: string) {
+    const row = this.db.prepare("SELECT source_id FROM session_continuations WHERE session_id=?").get(id);
+    return row ? String(row.source_id) : undefined;
+  }
+
+  continuation(requestId: string) {
+    const row = this.db.prepare("SELECT session_id FROM session_continuations WHERE request_id=?").get(requestId);
+    return row ? String(row.session_id) : undefined;
+  }
+
   listSessions(includeArchived = false): SessionRow[] {
     const sql = `SELECT * FROM sessions ${includeArchived ? "" : "WHERE archived = 0"} ORDER BY updated_at DESC`;
     return (this.db.prepare(sql).all() as RawSession[]).map(toSession);

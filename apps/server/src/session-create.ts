@@ -36,6 +36,8 @@ type CreateOptions = {
   worktree?: WorktreeOptions;
   recordSetup?: (id: string) => void;
   destination?: PlanDestination;
+  share?: Pick<PlanDestination, "cwd" | "sharedWorktree">;
+  afterSetup?: () => void;
 };
 
 export async function create(core: SessionCore, folderId: string | null | undefined, harnessId: string, draft: Partial<SessionDraft>, options?: CreateOptions) {
@@ -46,7 +48,7 @@ export async function create(core: SessionCore, folderId: string | null | undefi
 }
 
 async function createSession(core: SessionCore, id: string, folderId: string | null | undefined, harnessId: string, draft: Partial<SessionDraft>,
-  { input, dispatchId, workspace, member, worktree: options, recordSetup, destination }: CreateOptions = {},
+  { input, dispatchId, workspace, member, worktree: options, recordSetup, destination, share, afterSetup }: CreateOptions = {},
 ): Promise<SessionSummary> {
   const harness = registry.harness(core, harnessId);
   harness.validatePermission?.(draft, !!member);
@@ -61,13 +63,13 @@ async function createSession(core: SessionCore, id: string, folderId: string | n
   const now = Date.now();
   const solo = !member;
   const defaults = solo ? core.harnessDefaults() : undefined;
-  if (solo && project && !destination && workspace === undefined) {
+  if (solo && project && !destination && !share && workspace === undefined) {
     const choice = project.defaults?.[harnessId]?.workspace ?? defaults?.[harnessId]?.workspace;
     if (choice === "worktree" && (await projects.projectGit(core, projectId)).hasCommits) workspace = choice;
   }
   const checkout = project && workspace === "worktree" ? await createSessionWorktree(core.checkpoints, core.worktreesDir, project, id, options) : undefined;
   const privateFolder = chat && !destination ? projects.newChatFolder(core, id) : undefined;
-  const cwd = destination?.cwd ?? checkout?.cwd ?? project?.path ?? privateFolder!;
+  const cwd = share?.cwd ?? destination?.cwd ?? checkout?.cwd ?? project?.path ?? privateFolder!;
   const worktree = checkout?.worktree ?? null;
   let settings: SessionSettings;
   try {
@@ -95,7 +97,7 @@ async function createSession(core: SessionCore, id: string, folderId: string | n
       createdAt: now,
       updatedAt: now,
       worktree,
-      sharedWorktree: destination?.sharedWorktree,
+      sharedWorktree: share?.sharedWorktree ?? destination?.sharedWorktree,
     });
     if (member) {
       core.repos.transaction(() => {
@@ -122,6 +124,7 @@ async function createSession(core: SessionCore, id: string, folderId: string | n
     }
     throw err;
   }
+  afterSetup?.();
   const entry = core.register(core.repos.sessions.getSession(id)!, emptyView(settings, "starting"));
   const { current } = stopGuard(core.repos, id);
   const checkpoint = member && sessionTeam.checkpointJoin(core, entry);

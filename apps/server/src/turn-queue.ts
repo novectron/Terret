@@ -65,6 +65,10 @@ export class TurnQueue {
     this.wake(sessionId);
   }
 
+  isSending(sessionId: string) {
+    return !!this.lanes.get(sessionId)?.sending;
+  }
+
   /** An adapter can be starting a turn before the transcript has its turn.started event. */
   hasReservedTurn(sessionId: string): boolean {
     const lane = this.lanes.get(sessionId);
