@@ -62,6 +62,18 @@ export class ItemsRepo {
       }));
   }
 
+  contextPage(sessionId: string, position: number, forward: boolean) {
+    const rows = this.db.prepare(`SELECT position, json FROM items WHERE session_id = ?
+      AND position ${forward ? ">" : "<"} ? AND json_extract(json,'$.kind') IN ('user_message','assistant_message','plan')
+      ORDER BY position ${forward ? "ASC" : "DESC"} LIMIT 32`).all(sessionId, position);
+    return rows.map(row => ({ position: Number(row.position), item: JSON.parse(String(row.json)) as Item }));
+  }
+
+  contextAnchor(sessionId: string, itemId: string) {
+    const row = this.db.prepare("SELECT position,json FROM items WHERE session_id=? AND item_id=?").get(sessionId, itemId);
+    return row && { position: Number(row.position), item: JSON.parse(String(row.json)) as Item };
+  }
+
   listItems(sessionId: string): unknown[] {
     return (this.db.prepare("SELECT json FROM items WHERE session_id = ? ORDER BY position").all(sessionId) as { json: string }[]).map((r) => JSON.parse(r.json));
   }

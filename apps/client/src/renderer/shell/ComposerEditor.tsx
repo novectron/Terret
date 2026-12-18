@@ -1,4 +1,6 @@
-import { binding, checkAttachmentSize, type CommandOption, type SessionAvailability } from "@terret/protocol";
+import { useWorkspace } from "../state/workspace.ts";
+import { useConnection } from "../state/connection.ts";
+import { CHATS_PROJECT_ID, chatScopes, binding, checkAttachmentSize, type CommandOption, type SessionAvailability } from "@terret/protocol";
 import { useEffect, useEffectEvent, useId, type RefObject } from "react";
 import { errorText } from "../../shared/error-text.ts";
 import { updateActivity } from "../state/composer-drafts.ts";
@@ -12,11 +14,11 @@ import { PromptHistorySheet } from "./PromptHistorySheet.tsx";
 import type { usePromptHistory } from "./use-prompt-history.ts";
 import type { SubmitMode } from "./composer-submit.ts";
 
-export function ComposerEditor({ draftId, content, changeContent, setError, input, cwd, team, vimEnabled, prompts,
+export function ComposerEditor({ chatProject, draftId, content, changeContent, setError, input, cwd, team, vimEnabled, prompts,
   query, commandOptions, shellMode, shellRunning, working, canSteer, canInterrupt,
   showSideQuestion, submit, onStop, frame, fileInput, attachmentTypes,
 }: {
-  draftId: string; content: ComposerDraft; changeContent(update: (draft: ComposerDraft) => ComposerDraft): void;
+  chatProject?: string | null; draftId: string; content: ComposerDraft; changeContent(update: (draft: ComposerDraft) => ComposerDraft): void;
   setError(message: string | null): void; input: RefObject<HTMLTextAreaElement | null>; cwd: string | null;
   team: boolean; vimEnabled: boolean; prompts: ReturnType<typeof usePromptHistory>;
   query?: string; commandOptions: CommandOption[]; shellMode: boolean; shellRunning: boolean;
@@ -89,25 +91,45 @@ export function ComposerEditor({ draftId, content, changeContent, setError, inpu
     changeContent(d => selectCommand(d, c, cwd));
     input.current?.focus();
   };
-  const files = fileMatches.length > 0;
-  const rows = files ? fileMatches.map(file => ({
+  const sessions = useWorkspace(s => s.sessions);
+  const projects = useWorkspace(s => s.projects);
+  const scope = useConnection(s => s.settings?.integrations.chatAccess);
+  const needle = !shellMode && vimMode === "Insert" && chatProject !== undefined && scope && scope !== "off"
+    ? /(?:^|\s)@([^\s@]*)$/.exec(text)?.[1]?.toLowerCase() : undefined;
+  const [closed, dismiss] = useKeyedState(text, false);
+  const [selected, select] = useKeyedState(text, 0);
+  const chats = needle === undefined || closed ? [] : Object.values(sessions)
+    .filter(c => c.id !== draftId && !c.teamMember && !c.deleteBlockedByTeam && !content.chats?.some(other => other.id === c.id) &&
+      (scope === "all" || !c.archived && c.projectId === (chatProject ?? CHATS_PROJECT_ID)) && c.title.toLowerCase().includes(needle))
+    .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8);
+  const files = !closed && (fileMatches.length > 0 || chats.length > 0);
+  const rows = files ? [...fileMatches.map(file => ({
     id: optionId(file.path), label: file.relative.split("/").pop(), description: file.relative, pick: () => pickFile(file),
     hint: undefined, kind: undefined, title: undefined,
-  })) : commands.map(command => ({
+  })), ...chats.map(chat => ({
+    id: optionId("chat-" + chat.id), label: chat.title, title: chat.title, hint: undefined, kind: "Chat",
+    description: [projects.find(p => p.id === chat.projectId)?.name ?? "No folder", chat.harness, new Date(chat.updatedAt).toLocaleString()].join(" · "),
+    pick: () => {
+      changeContent(d => ({ ...d, text: d.text.replace(/@[^\s@]*$/, ""), chats: [...d.chats ?? [], { id: chat.id, title: chat.title }] }));
+      closeMentions();
+      input.current?.focus();
+    },
+  }))] : commands.map(command => ({
     id: optionId(command.path ?? command.name), label: "/" + command.name, description: command.description,
     hint: command.argumentHint, kind: command.kind === "command" ? undefined : command.kind, title: command.path,
     pick: () => pickCommand(command),
   }));
-  const index = files ? mentionIndex : Math.min(slashIndex, rows.length - 1);
-  const suggestion = rows.length ? { count: rows.length, index, select: files ? setMentionIndex : setSlashIndex,
-    close: files ? closeMentions : () => dismissCommands(true), pick: (index: number) => rows[index]?.pick(),
+  const index = files ? Math.min(chats.length ? selected : mentionIndex, rows.length - 1) : Math.min(slashIndex, rows.length - 1);
+  const suggestion = rows.length ? { count: rows.length, index, select: files ? chats.length ? select : setMentionIndex : setSlashIndex,
+    close: files ? () => { dismiss(true); closeMentions(); } : () => dismissCommands(true), pick: (index: number) => rows[index]?.pick(),
     acceptEnter: files || index > 0 || commands[index]?.name.toLowerCase() !== slashQuery?.toLowerCase(),
   } : undefined;
   const onKeyDown = useComposerKeys({ vimEnabled, vim, vimMode, setVim, text, team, showSideQuestion, prompts, setText,
     suggestion, submit, canSteer, canInterrupt, working, shellRunning, onStop });
   return (
     <>
-      {suggestion && <div id={listId} className={files ? "slash-menu" : "slash-menu command-list"} role="listbox" aria-label={files ? "Files" : "Commands"}>
+      {suggestion && <div id={listId} className={files ? "slash-menu" : "slash-menu command-list"} role="listbox" aria-label={chats.length ? "Files and chats" : files ? "Files" : "Commands"}>
+        {!!chats.length && scope && <div className="sheet-note">Chats · {chatScopes[scope]} · Includes future messages</div>}
         {rows.map((row, i) => <button key={row.id} id={row.id} type="button" role="option" tabIndex={-1} title={row.title}
           aria-selected={i === index} className={"menu-item" + (i === index ? " is-active" : "")}
           onMouseEnter={() => suggestion.select(i)} onMouseDown={e => e.preventDefault()} onClick={row.pick}>

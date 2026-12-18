@@ -13,6 +13,17 @@ Open **Settings** from the sidebar. To repeat first-run setup, choose **General 
 
 **Open CLI settings** appears for agents with native settings support. Review the scope before saving. A change to the CLI's user configuration can affect sessions outside Terret.
 
+## Cross-chat access
+
+Choose **Cross-chat access** during setup or in **Harnesses → Terret integrations**. Type `@` in a solo chat to attach a saved chat. Sending the mention lets the receiving provider look up messages, including later replies. Rewinding that mention removes its grant. Text the provider already received can remain in the chat.
+
+- **Referenced chats only** is the default. Choose unarchived chats in the same project, or other folderless chats from a folderless chat.
+- **Current project** also allows discovery across its worktrees. Folderless chats still require mentions.
+- **All chats** includes archived and folderless chats across projects.
+- **Off** blocks lookups immediately.
+
+Each delegated chat has its own references. Lookups use saved messages and exclude team conversations.
+
 ## Themes
 
 Under **General → Appearance**, pick a theme or choose **New theme…** to start from a copy of the one in use. The window previews your changes while you edit the light and dark colors. A theme can be saved once all its text is easy to read.

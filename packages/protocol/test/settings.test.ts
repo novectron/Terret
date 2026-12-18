@@ -9,7 +9,7 @@ describe("settings", () => {
       agents: {},
       acpAgents: {},
       profile: { name: "" },
-      integrations: { enabled: true, syncConversations: false, agentTeams: true, delegation: true, delegationChildren: null, delegationDepth: null },
+      integrations: { enabled: true, chatAccess: "referenced", syncConversations: false, agentTeams: true, delegation: true, delegationChildren: null, delegationDepth: null },
       onboarding: { completed: false },
       server: { onLastClientDisconnect: "keep-running", continueAfterRestart: false },
       conversations: { autoTitle: true },

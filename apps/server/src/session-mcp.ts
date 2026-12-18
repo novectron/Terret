@@ -47,11 +47,12 @@ function proposalResult(callback: Propose | undefined, args: ProposeTeamParams) 
 
 export class TerretMcpServer implements TerretToolServers {
   teamTools?: (sessionId: string) => TeamToolContribution | undefined;
+  soloTools?: (id: string, current: () => boolean) => ToolDefinition[];
   sessionProposal?: (sessionId: string) => Propose | undefined;
   sessionDelegation?: (sessionId: string) => Delegate | undefined;
-  private readonly sessionByToken = new Map<string, { id: string; invocationIdKey?: string; team?: TeamToolContribution; propose?: Propose; delegate?: Delegate }>();
+  private readonly sessionByToken = new Map<string, { id: string; invocationIdKey?: string; tools: ToolDefinition[]; team?: TeamToolContribution; propose?: Propose; delegate?: Delegate }>();
   private readonly sdkBindings = new Map<string, TeamToolContribution | Propose>();
-  private readonly sdkDelegationTokens = new Map<string, string>();
+  private readonly sdkSessionTokens = new Map<string, string>();
   private readonly http = createServer((req, res) => {
     void this.handle(req, res).catch(() => {
       if (res.headersSent) res.destroy();
@@ -82,7 +83,7 @@ export class TerretMcpServer implements TerretToolServers {
   async close(): Promise<void> {
     this.sessionByToken.clear();
     this.sdkBindings.clear();
-    this.sdkDelegationTokens.clear();
+    this.sdkSessionTokens.clear();
     await new Promise<void>(resolve => {
       this.http.close(() => resolve());
       this.http.closeAllConnections();
@@ -102,9 +103,9 @@ export class TerretMcpServer implements TerretToolServers {
     const transport = adapter?.toolTransport;
     if (typeof transport === "function") {
       const token = randomBytes(32).toString("base64url");
-      if (delegate) this.sdkDelegationTokens.set(sessionId, token);
+      this.sdkSessionTokens.set(sessionId, token);
       // SDK callbacks carry their own session credential without exposing it in tool arguments.
-      const current = () => this.sdkDelegationTokens.get(sessionId) === token;
+      const current = () => this.sdkSessionTokens.get(sessionId) === token;
       let teamCurrent: (() => boolean) | undefined;
       if (team) {
         const binding = team;
@@ -124,6 +125,7 @@ export class TerretMcpServer implements TerretToolServers {
         name, description, schema, strict: true, eager: name === "delegate_task",
         invoke: async args => mcpResult(await delegate(name, args, current)),
       });
+      if (!team) definitions.push(...this.soloTools?.(sessionId, current) ?? []);
       const instance = transport(name, definitions);
       return [{ kind: "sdk", name, ...preapproved, instance }];
     }
@@ -131,7 +133,8 @@ export class TerretMcpServer implements TerretToolServers {
     const address = this.http.address();
     if (!address || typeof address === "string") throw new Error("Terret MCP endpoint is not listening");
     const token = randomBytes(32).toString("base64url");
-    this.sessionByToken.set(token, { id: sessionId, invocationIdKey: adapter?.mcpInvocationIdKey, team, propose, delegate });
+    const tools = team ? [] : this.soloTools?.(sessionId, () => this.sessionByToken.has(token)) ?? [];
+    this.sessionByToken.set(token, { id: sessionId, tools, invocationIdKey: adapter?.mcpInvocationIdKey, team, propose, delegate });
     return [{
       kind: "http", name, url: `http://127.0.0.1:${address.port}${MCP_PATH}`, tokenEnvVar: "TERRET_MCP_TOKEN", token, ...preapproved,
       revoke: () => { this.sessionByToken.delete(token); },
@@ -140,7 +143,7 @@ export class TerretMcpServer implements TerretToolServers {
 
   revoke(sessionId: string): void {
     this.sdkBindings.delete(sessionId);
-    this.sdkDelegationTokens.delete(sessionId);
+    this.sdkSessionTokens.delete(sessionId);
     for (const [token, owner] of this.sessionByToken) {
       if (owner.id === sessionId) {
         this.sessionByToken.delete(token);
@@ -174,6 +177,8 @@ export class TerretMcpServer implements TerretToolServers {
     }
     if (propose) server.registerTool(PROPOSE_TEAM, { description: TEAM_SUGGESTION_DESCRIPTION, inputSchema: ProposeTeamParams }, args =>
       proposalResult(token && this.sessionByToken.get(token) === owner ? propose : undefined, args));
+    for (const tool of owner.tools) server.registerTool(tool.name, { description: tool.description, inputSchema: tool.schema },
+      (args: unknown) => tool.invoke(args));
     if (team?.current()) for (const t of team.tools(() => current() && team.current())) {
       server.registerTool(t.name, { description: t.description, inputSchema: t.schema },
         (args: unknown, extra) => t.invoke(args, { invocationId: httpInvocationId(extra._meta, owner.invocationIdKey) }));

@@ -6,7 +6,7 @@ import { useConnection } from "../state/connection.ts";
 import { Button } from "../ui/primitives.tsx";
 import { TerminalPanel } from "../panels/TerminalPanel.tsx";
 import { AgentSettings } from "./AgentSettings.tsx";
-import { AppearanceFields, IntegrationsField, NameField, NotificationField, ServerPolicyField, SyncConversationsField } from "./SettingsFields.tsx";
+import { AppearanceFields, ChatAccessField, IntegrationsField, NameField, NotificationField, ServerPolicyField, SyncConversationsField } from "./SettingsFields.tsx";
 
 const STEPS = ["Your name", "Appearance", "Harnesses", "Integrations", "Notifications and server"] as const;
 
@@ -85,6 +85,8 @@ export function OnboardingSheet({ settings, onPreviewAppearance, onFinish }: {
                   <>
                     <IntegrationsField value={values.integrations.enabled}
                       onChange={enabled => setDraft(d => ({ ...d, integrations: { ...d.integrations, enabled } }))} />
+                    {values.integrations.enabled && <ChatAccessField value={values.integrations.chatAccess}
+                      onChange={chatAccess => setDraft(d => ({ ...d, integrations: { ...d.integrations, chatAccess } }))} />}
                     <SyncConversationsField value={values.integrations.syncConversations}
                       onChange={syncConversations => setDraft(d => ({ ...d, integrations: { ...d.integrations, syncConversations } }))} />
                   </>

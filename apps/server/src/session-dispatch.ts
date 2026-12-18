@@ -1,3 +1,4 @@
+import { resolveChats } from "./chat-context.ts";
 import { BusyError, type DispatchOptions, type HarnessSession } from "@terret/harness-api";
 import { ErrorCode, RpcError } from "@terret/protocol";
 import type { TurnQueueRow } from "@terret/store";
@@ -32,6 +33,7 @@ export async function startNativeTurn<T>(core: SessionCore, entry: Entry, genera
     return () => {
       check();
       verify?.();
+      if (queued) resolveChats(core, id, queued.row.input, true);
       if (entry.summary.delegatedBy && core.repos.delegation.get(id)?.state === "stopped")
         core.repos.delegation.state(id, "ready");
     };

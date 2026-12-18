@@ -1,3 +1,4 @@
+import { resolveChats } from "./chat-context.ts";
 import { usesQueue, taskFolder, presence } from "./session-membership.ts";
 import { dirname } from "node:path";
 import { storeInputAttachments } from "@terret/store";
@@ -14,6 +15,7 @@ import * as delegationHost from "./session-delegation.ts";
 
 export function createTurnQueue(core: SessionCore) {
   return new TurnQueue(core.repos, {
+    prepareInput: (id, input) => resolveChats(core, id, input, true),
     input: row => core.fabric ? core.fabric.deliveryInput(row) : row.input,
     steered: (id, turnId, dispatchId) => core.fabric?.deliverySteered(id, turnId, dispatchId),
     teamEnabled: (id, fabricWake) => {
@@ -108,6 +110,10 @@ export function attributePrompt(core: SessionCore, entry: Entry, previous: Sessi
     entry.suggestionPrompt = { id: item.id, at: queued ? queued.createdAt : Date.now() };
   }
   const receipt = exactReceipt ?? (!entry.launched.team && item.turnId ? core.repos.queue.queueItemForMessage(id, item.turnId) : undefined);
+  if (!saved && receipt && (exactReceipt || !previous.items.some(i => i.kind === "user_message" && i.turnId === item.turnId)) &&
+    receipt.input.some(p => p.type === "text" && p.chat)) {
+    return { ...messageEvent, item: { ...item, dispatchId: receipt.id, input: receipt.input } };
+  }
   return { ...messageEvent, item: saved?.kind === "user_message" && saved.origin
     ? { ...item, ...(saved.origin === "you" && { input: saved.input }), origin: saved.origin, ...(saved.sender !== undefined && { sender: saved.sender }),
       ...(saved.delegationResult && { delegationResult: true as const }) }

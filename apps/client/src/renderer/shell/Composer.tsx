@@ -76,7 +76,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   const connected = useConnection(s => s.state === "open");
   const activeClient = connected ? client : undefined;
   const { state: shell, error: shellError } = useComposerShell(activeClient, sessionId);
-  const empty = !text.trim() && !attachments.length && !content.terminalSelections?.length && !content.quotes?.length && !content.reviewComments?.length && !shell?.pending.length && content.plan?.planAction !== "implement";
+  const empty = !text.trim() && !attachments.length && !content.terminalSelections?.length && !content.quotes?.length && !content.chats?.length && !content.reviewComments?.length && !shell?.pending.length && content.plan?.planAction !== "implement";
   const input = useRef<HTMLTextAreaElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -121,6 +121,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   const fallback = useCatalog(harness, cwd ?? "", !!info && !live, caps?.dynamicConfiguration ? sessionId : undefined);
   const catalogState = live ? { catalog: live } : fallback;
   const catalog = catalogState?.catalog ?? null;
+  const integrations = useConnection(s => s.settings?.integrations);
+  const chatProject = !team && integrations?.enabled && integrations.chatAccess !== "off" &&
+    (configurationSession?.terretTools ?? effectiveCapabilities(info, catalog).terretTools)
+    ? (isNew ? draft.projectId : configurationSession?.projectId) : undefined;
   const attachmentTypes = effectiveCapabilities(info, catalog).attachmentTypes;
   const canAttach = !attachmentTypes || attachmentTypes.some(type => type !== "file");
   const { settings, workspace, nativePlan, inheritedMode } = useDraftSettings({ target, adapter, draft, project, projectGit, harness, cwd, catalogState });
@@ -207,7 +211,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
     {conversation.sheets}
     <div className={isNew ? "composer-set" : undefined}>
       <div className="composer-box focus-field">
-        <ComposerEditor frame={frame} fileInput={fileInput} draftId={draftId} content={content} changeContent={changeContent} setError={setError} input={input}
+        <ComposerEditor chatProject={chatProject} frame={frame} fileInput={fileInput} draftId={draftId} content={content} changeContent={changeContent} setError={setError} input={input}
           cwd={cwd} team={team} vimEnabled={vimEnabled} prompts={prompts} query={query} commandOptions={commandOptions} attachmentTypes={attachmentTypes}
           shellMode={shellMode} shellRunning={!!shell?.running} working={working} canSteer={canSteer} canInterrupt={!!canInterrupt}
           showSideQuestion={canAskAside ? conversation.ask : undefined} submit={submit} onStop={onStop} />
