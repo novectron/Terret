@@ -45,7 +45,12 @@ export function readSettingsFile(file: string) {
   let data: unknown;
   let json = withoutComments(current.source).replace(/^\uFEFF/, "");
   if (/\.jsonc$/i.test(file)) {
-    json = json.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, part => part === "," ? " " : part);
+    json = json.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (part, index: number) => {
+      if (part !== ",") return part;
+      let previous = index - 1;
+      while (previous >= 0 && /\s/.test(json[previous]!)) previous--;
+      return previous >= 0 && !"[{,:".includes(json[previous]!) ? " " : part;
+    });
   }
   try { data = JSON.parse(json); }
   catch (e) {
