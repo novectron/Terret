@@ -826,6 +826,23 @@
   white-space: nowrap;
   font: inherit;
 }
+.continuation-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-window);
+  color: var(--label-secondary);
+  font: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+.continuation-preview > * { grid-column: 1 / -1; }
+.continuation-preview > strong { grid-column: 1; color: var(--label); font: var(--text-callout); font-weight: 600; }
+.continuation-preview > .cancel-switch { grid-column: 2; grid-row: 1; }
+.continuation-preview > label { display: flex; align-items: center; gap: var(--space-2); color: var(--label); }
 .composer-warning {
   overflow-wrap: anywhere;
   margin-bottom: var(--space-2);

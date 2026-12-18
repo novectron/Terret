@@ -36,14 +36,16 @@ export function ContinuationPreview({ link, supported }: { link: Continuation; s
   const source = useWorkspace(s => s.sessions[link.sourceId]);
   const path = useDisplayPath();
   const attached = draftStore(s => s.drafts.new?.chats?.some(c => c.id === link.sourceId));
+  const connection = useConnection(s => s.state === "open" ? s.client : undefined);
   const [waiting, setWaiting] = useState<number>();
   useEffect(() => {
     let current = true;
-    void client().request("session.queue.list", { sessionId: link.sourceId }).then(rows => {
+    if (!connection) return;
+    void connection.request("session.queue.list", { sessionId: link.sourceId }).then(rows => {
       if (current) setWaiting(rows.length);
     }).catch(() => {});
     return () => { current = false; };
-  }, [link.sourceId]);
+  }, [connection, link.sourceId]);
   useEffect(() => {
     if (attached && supported) return;
     setDrafts(drafts => {
@@ -52,9 +54,11 @@ export function ContinuationPreview({ link, supported }: { link: Continuation; s
       return { new: { ...d, chats: d.chats?.filter(c => c.id !== link.sourceId), text: d.text === instruction ? "" : d.text } };
     });
   }, [supported, attached, link.sourceId]);
-  return <div className="composer-warning">
-    <div>Continue from {source?.title ?? "Unavailable chat"} · {path(link.cwd)} {source?.worktree?.branch ?? source?.sharedWorktree?.branch}</div>
-    {!!waiting && <div>{waiting} queued in the original chat. They stay there.</div>}
+  const branch = source?.worktree?.branch ?? source?.sharedWorktree?.branch;
+  return <div className="continuation-preview">
+    <strong>Continue from {source?.title ?? "Unavailable chat"}</strong>
+    <div>{[path(link.cwd), branch].filter(Boolean).join(" · ")}</div>
+    {!!waiting && <div>{waiting} queued {waiting === 1 ? "message stays" : "messages stay"} in the original chat.</div>}
     {(link.reset !== 0 || link.held !== null) && <div>Sending keeps the original chat paused until you resume it.</div>}
     {(!attached || !supported) && <div>No source mention. Provide instructions for the agent to use with the files.</div>}
     {!!link.schedules.length && <div>Upcoming tasks may edit the same files. Select tasks to pause when sending.</div>}
@@ -62,9 +66,12 @@ export function ContinuationPreview({ link, supported }: { link: Continuation; s
       useWorkspace.getState().updateDraft({ continuation: { ...link,
         schedules: link.schedules.map(v => v.id === s.id ? { ...v, pause: !v.pause } : v) } })} />
       Pause {s.title} · {new Date(s.nextDue).toLocaleString()}</label>)}
-    <Button onClick={() => {
+    <Button className="cancel-switch" onClick={() => {
       draftStore.setState(state => ({ launch: { ...state.launch, continuation: undefined } }));
-      setDrafts({ new: emptyDraft });
+      setDrafts(drafts => {
+        const d = drafts.new ?? emptyDraft;
+        return { new: { ...d, chats: d.chats?.filter(c => c.id !== link.sourceId), text: d.text === instruction ? "" : d.text } };
+      });
     }}>Cancel switch</Button>
   </div>;
 }

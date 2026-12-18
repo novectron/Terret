@@ -637,7 +637,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
         marketplaces: [{ name: "Demo", editable: true }] };
       if (method === "extensions.agentRead") return { version: "v1", text: "Example" };
       if (method === "extensions.inspect") return { details: [], options: [] };
-      if (method === "mcp.config") return { rows: [{ name: "Example", scope: "user", editable: true }], scopes: [] };
+      if (method === "mcp.config") return { rows: [{ name: "Example", scope: "user", transport: "http", credentialsSet: false, version: "v1", editable: true }], scopes: [] };
       if (method === "hooks.list") return { rows: [{ id: "one", event: "Stop", editable: true, enabled: true }], notices: [], types: [], runs: [] };
       if (method === "instructions.list") return [{ id: "doc", scope: "user", path: "Notes", edit: {} }];
       if (method === "instructions.read") return { version: "v1", text: "Example" };
