@@ -129,7 +129,7 @@ export function restoreQueuedInput(draft: ComposerDraft, input: UserInput, sessi
     ...draft,
     text: [text, draft.text].filter(Boolean).join("\n\n"),
     terminalSelections: draft.terminalSelections,
-    chats: [...input.flatMap(p => p.type === "text" && p.chat ? [p.chat] : []), ...draft.chats ?? []],
+    chats: !input.some(p => p.type === "text" && p.chat) ? draft.chats : [...input.flatMap(p => p.type === "text" && p.chat ? [p.chat] : []), ...draft.chats ?? []],
     reviewComments: draft.reviewComments,
     attachments: [...attachments, ...draft.attachments],
     mentions, skill: skill ?? draft.skill, plan: plan?.type === "text" ? plan : draft.plan,
