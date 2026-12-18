@@ -47,8 +47,9 @@ function Report({ sessionId, review, refresh, update }: {
     useWorkspace.getState().select(source);
   }
   return <details open>
-    <summary>{reviewer?.harness} · {digest.slice(0, 8)} · {review.summary ? review.findings.length ? review.findings.length + " findings" : "No findings" :
+    <summary>{reviewer?.harness} · {digest.slice(0, 8)} · {review.summary ? review.findings.length ? review.findings.length + (review.findings.length === 1 ? " finding" : " findings") : "No findings" :
       reviewer?.busy ? "Reviewing…" : "Incomplete"}{omissions.length ? " · Partial" : ""}{stale ? " · Older snapshot" : ""}</summary>
+    {source && !!accepted.length && <Button variant="gray" onClick={prepare}>Send to agent…</Button>}
     {review.summary && <p className="selectable">{review.summary}</p>}
     {omissions.map((text, i) => <p key={i}>{text}</p>)}
     {review.findings.map(f => {
@@ -78,7 +79,6 @@ function Report({ sessionId, review, refresh, update }: {
     {error && <p role="alert">{error}</p>}
     {sessionId !== review.reviewer && <Button onClick={() => useWorkspace.getState().select(review.reviewer)}>Open reviewer</Button>}
     {source && sessionId !== source && <Button onClick={() => useWorkspace.getState().select(source)}>Open source</Button>}
-    {source && !!accepted.length && <Button variant="gray" onClick={prepare}>Send to agent…</Button>}
     <details><summary>Reviewed patch</summary><pre className="diff-body selectable">{patch}</pre></details>
   </details>;
 }
