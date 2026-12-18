@@ -481,6 +481,15 @@ export const migrations: readonly { id: number; name: string; sql: string }[] = 
       request_id TEXT NOT NULL UNIQUE
     );`,
   },
+  {
+    id: 5, name: "session-reviews",
+    sql: `CREATE TABLE session_reviews (
+      reviewer TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+      source TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+      data TEXT NOT NULL
+    );
+    CREATE INDEX session_reviews_source ON session_reviews(source);`,
+  },
   // The release-test build stands in for the next release without reserving a schema ID.
   ...(typeof __TEST_MIGRATIONS__ !== "undefined" && __TEST_MIGRATIONS__
     ? [{ id: 1_000_000, name: "release-test-only", sql: "CREATE TABLE release_test (id INTEGER PRIMARY KEY)" }] : []),

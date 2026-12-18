@@ -77,7 +77,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   const connected = useConnection(s => s.state === "open");
   const activeClient = connected ? client : undefined;
   const { state: shell, error: shellError } = useComposerShell(activeClient, sessionId);
-  const empty = !text.trim() && !attachments.length && !content.terminalSelections?.length && !content.quotes?.length && !content.chats?.length && !content.reviewComments?.length && !shell?.pending.length && content.plan?.planAction !== "implement";
+  const empty = !text.trim() && !attachments.length && !content.terminalSelections?.length && !content.quotes?.length && !content.findings?.length && !content.chats?.length && !content.reviewComments?.length && !shell?.pending.length && content.plan?.planAction !== "implement";
   const input = useRef<HTMLTextAreaElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);

@@ -1153,10 +1153,10 @@ it("exposes the shared instructions, guide and sub-toggles independently", async
   await f.client.request("settings.set", { integrations: { delegation: false } });
   expect((await parent.tools.listTools()).tools.map(t => t.name)).toContain("delegate_task");
   const codex = await f.parent("codex");
-  expect((await codex.tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat"]);
+  expect((await codex.tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat", "report_fixes"]);
   await f.client.request("settings.set", { integrations: { agentTeams: false, delegation: true } });
   const solo = await f.parent();
-  expect((await solo.tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "delegate_task", "task_status", "task_send", "task_cancel", "search_chats", "read_chat"]);
+  expect((await solo.tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "delegate_task", "task_status", "task_send", "task_cancel", "search_chats", "read_chat", "report_fixes"]);
 });
 
 it.each([false, true])("keeps the result on restart and wakes only when continuation is %s", async continueAfterRestart => {

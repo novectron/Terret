@@ -32,6 +32,7 @@ export const DraftContent = z.object({
   terminalSelections: z.array(z.object({ text: z.string() })).optional(),
   quotes: z.array(z.object({ text: z.string(), reply: z.string().optional() })).optional(),
   chats: z.array(ChatReference).max(20).optional(),
+  findings: z.array(z.object({ reviewer: z.string(), id: z.uuid(), title: z.string(), text: z.string() })).optional(),
   reviewComments: z.array(z.object({ id: z.string(), paths: z.array(z.string()), label: z.string(), text: z.string() })).optional(),
   attachments: z.array(DraftAttachment),
   mentions: z.record(z.string(), z.string()),

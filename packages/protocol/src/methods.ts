@@ -1,3 +1,4 @@
+import { ReviewMethods } from "./reviews.ts";
 import { z } from "zod";
 import { EffectiveWorkspace, SessionFolders } from "./workspace-permissions.ts";
 import { Continuation, EditorEdit, RecalledPrompt, DraftChange, DraftContent, DraftSave, DraftLaunch, DraftWorktree, SavedDraft } from "./composer-drafts.ts";
@@ -93,6 +94,7 @@ export type ServerInfo = z.infer<typeof ServerInfo>;
 
 /** Parameter and result schemas for client requests. */
 export const Methods = {
+  ...ReviewMethods,
   ...ProjectToolMethods,
   ...ScheduleMethods,
   ...ActiveWorkMethods,

@@ -285,6 +285,7 @@ export type SessionSettings = z.infer<typeof SessionSettings>;
 export const InputPart = z.discriminatedUnion("type", [
   // Keep the requested collaboration mode with the Markdown, including while queued.
   z.object({ type: z.literal("text"), text: z.string(), planAction: z.enum(["implement", "revise"]).optional(),
+    finding: z.object({ reviewer: z.string(), id: z.uuid() }).optional(),
     chat: ChatReference.optional(), mentions: z.record(z.string(), z.string()).optional(),
     review: z.object({ id: z.string(), paths: z.array(z.string()) }).optional(),
     savedPrompt: z.object({ name: z.string(), arguments: z.string() }).optional(),

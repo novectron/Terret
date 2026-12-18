@@ -21,7 +21,7 @@ it.each(["claude", "codex"] as const)("shows a team draft after consent in %s au
   f.rpc.on("thread/start", ({ cwd }) => ({ ...threadStartResponse("thr_1", cwd), approvalsReviewer: "auto_review" }));
   const { id: sessionId } = await f.client.request("session.create", { projectId: f.project.id, harness, draft: { mode: "auto" } });
   const tools = harness === "claude" ? await f.claudeTools() : await f.codexTools();
-  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "search_chats", "read_chat"]);
+  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "search_chats", "read_chat", "report_fixes"]);
   expect((await tools.callTool({ name: "terret_guide" })).content).toEqual([
     expect.objectContaining({ text: expect.stringContaining("After dismissal") }),
   ]);
@@ -205,6 +205,6 @@ it("sends team suggestion instructions as Codex application context only in a pr
   expect((await previous.listTools()).tools.map(t => t.name)).toContain(PROPOSE_TEAM);
   await f.client.request("session.create", { harness: "codex", draft: {}, input: text("Plan the work.") });
   const folderless = await f.codexTools();
-  expect((await folderless.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "search_chats", "read_chat"]);
+  expect((await folderless.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "search_chats", "read_chat", "report_fixes"]);
   expect(f.rpc.calls("turn/start").at(-1).additionalContext?.terret_solo?.value ?? "").not.toContain(TEAM_SUGGESTION_RULE);
 });

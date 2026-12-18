@@ -36,6 +36,12 @@ Open **Settings → MCP servers** and choose user settings or an added project. 
 
 Each destination keeps its own entry. Refresh after an external edit. Retry only failed destinations. If a custom ACP agent reads a JSON file with a top-level `mcpServers` object, choose that file in its agent editor. Removing the selection leaves the file intact.
 
+## Terret Review
+
+Select changes in **Changes** and choose **Review**. Use **Terret Review** for a fresh reviewer or **Native Review** when available. Inspect the file list, omissions, access scope and permissions. When write access is possible, confirm before proceeding.
+
+Open Changes to inspect the report. **Incomplete** means no complete report arrived. An empty submitted report shows **No findings** for the reviewed files. Accept findings and choose **Send to agent** to prepare an editable draft. Remove any unwanted findings before sending. Reported fixes are the agent’s assessment. Mark a finding handled after checking it yourself.
+
 ## Themes
 
 Under **General → Appearance**, pick a theme or choose **New theme…** to start from a copy of the one in use. The window previews your changes while you edit the light and dark colors. A theme can be saved once all its text is easy to read.

@@ -122,6 +122,10 @@ export function ComposerChips({ target, content, changeContent, onError, leavePl
         <Lightbulb size={13} /> {content.plan.planAction === "implement" ? "Implement plan" : "Revise plan"}
         <button type="button" aria-label="Remove plan" onClick={() => changeContent(d => ({ ...d, plan: undefined }))}><X size={12} /></button>
       </span>}
+      {content.findings?.map(f => <span key={f.id} className="chip chip-removable" title={f.text}><span>{f.title}</span>
+        <button type="button" aria-label={"Remove finding " + f.title}
+          onClick={() => changeContent(d => ({ ...d, findings: d.findings?.filter(v => v.id !== f.id) }))}><X size={12} /></button>
+      </span>)}
       {content.chats?.map(chat =>
         <span key={chat.id} className="chip chip-removable" title="Shares this chat and future messages when sent">
           <span>@{chat.title}</span>

@@ -1,3 +1,4 @@
+import { Findings } from "./Findings.tsx";
 import { PrivatePath } from "../ui/Disclosure.tsx";
 import { useRequest } from "../state/use-request.ts";
 import { hasRunningTurn } from "@terret/protocol";
@@ -114,7 +115,8 @@ function SessionChanges({ revision }: { revision?: Revision }) {
           }}>
           {options.map(option => <option key={optionKey(option)} value={optionKey(option)} title={option.description}>{option.label}</option>)}
         </select>
-        {!revision && session && !view?.cliAttached && <ReviewAction session={session} available={catalog?.nativeReview} reviewTargets={catalog?.reviewTargets} reviewEffort={catalog?.reviewEffort} prOptions={catalog?.prReview} refs={bases?.refs ?? []} base={base} againstBase={target.kind === "base"} />}
+        {!revision && session && !view?.cliAttached && <ReviewAction selection={target.kind === "revision" ? undefined : target.kind === "base" ? { kind: "base", ref: base } :
+          target.kind === "commit" || target.kind === "turn" ? target : { kind: target.kind }} session={session} available={catalog?.nativeReview} reviewTargets={catalog?.reviewTargets} reviewEffort={catalog?.reviewEffort} prOptions={catalog?.prReview} refs={bases?.refs ?? []} base={base} againstBase={target.kind === "base"} />}
         {!revision && bases?.checkedOut && target.kind !== "uncommitted" && <Button disabled={!view || hasRunningTurn(view)} onClick={() => showSessionChanges(sessionId, { kind: "uncommitted" })}>Commit…</Button>}
         {!revision && session && !session.team && !session.teamMember && !session.archived && !session.nativeGone && !view?.cliAttached &&
           <DeliveryActions key={session.id} session={session} repo={!!bases?.refs.length} changed={() => setRefresh(r => r + 1)} />}
@@ -129,6 +131,7 @@ function SessionChanges({ revision }: { revision?: Revision }) {
         <BaseBranchPicker refs={bases.refs} value={base} onChange={setPicked} />
       </label> : null}
       {basesError && <p role="alert" className="panel-empty is-error">{basesError}</p>}
+      {!revision && session && !session.teamMember && <Findings sessionId={session.id} refresh={refresh} />}
       {activeRevision ? <RevisionFiles key={activeRevision.submission.id} teamId={activeRevision.teamId} id={activeRevision.submission.id}
         refresh={refresh} layout={layout} sessionId={composerId} fileSessionId={sessionId} /> :
         target.kind === "revision" ? null :
