@@ -144,7 +144,7 @@ export async function changeCodexHook(rpc: CodexRpc, cwd: string, change: HookCh
       const replacement = replaceHookFields(previous, change.definition);
       const keys = new Set([...Object.keys(previous), ...Object.keys(replacement)]);
       editSettingsFileValues(file, version, [...keys].filter(key => JSON.stringify(previous[key]) !== JSON.stringify(replacement[key]))
-        .map(key => ({ path: [...path, key], value: replacement[key] })), true);
+        .map(key => ({ path: [...path, key], value: replacement[key] })), { preserveComments: true });
     }
   } else if (change.action === "save") {
     const group = { ...(change.matcher && { matcher: change.matcher }), hooks: [change.definition] };

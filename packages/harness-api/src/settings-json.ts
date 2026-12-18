@@ -40,8 +40,9 @@ export function readVersionedText(file: string, missing = "") {
   return { source, version: stat ? createHash("sha256").update(source).digest("hex") : "missing", mode: stat?.mode };
 }
 
-export function readSettingsFile(file: string) {
+export function readSettingsFile(file: string, { allowBlank = false } = {}) {
   const current = readVersionedText(file, "{\n}\n");
+  if (allowBlank && !current.source.trim()) current.source = "{\n}\n";
   let data: unknown;
   let json = withoutComments(current.source).replace(/^\uFEFF/, "");
   if (/\.jsonc$/i.test(file)) {
@@ -147,8 +148,8 @@ export function editSettingsFile(file: string, version: string, path: readonly (
 }
 
 export function editSettingsFileValues(file: string, version: string, edits: { path: readonly (string | number)[]; value: unknown }[],
-  preserveComments = false) {
-  const current = readSettingsFile(file);
+  { preserveComments = false, allowBlank = false } = {}) {
+  const current = readSettingsFile(file, { allowBlank });
   checkVersion(current.version, version);
   const source = edits.reduce((text, { path, value }) => editProperty(text, path, value, preserveComments), current.source);
   writeVersionedText(file, current, source);
