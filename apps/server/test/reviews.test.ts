@@ -42,6 +42,8 @@ it("only accepts outcomes for delivered findings and preserves the user's decisi
   reviews.save({ source: source.id, reviewer: reviewer.id, dispatch: crypto.randomUUID(), selection: { kind: "uncommitted" },
     snapshot: { digest: "sample", patch: "", paths: [], omissions: [] }, summary: "Two issues",
     findings: [included, removed].map(id => ({ id, title: "Check input", severity: "low", explanation: "Check this input.", decision: "accepted" })) });
+  const changed = vi.fn();
+  f.client.on("review.changed", changed);
   const report = (id: string, outcome = "fixed") => tools.callTool({ name: "report_fixes",
     arguments: { fixes: [{ id, outcome, explanation: "Verified." }] } });
   expect((await report(included)).isError).toBe(true);
@@ -53,5 +55,6 @@ it("only accepts outcomes for delivered findings and preserves the user's decisi
   expect((await report(included)).isError).toBeFalsy();
   expect((await report(included, "skipped")).isError).toBe(true);
   expect((await report(removed)).isError).toBe(true);
+  await vi.waitFor(() => expect(changed).toHaveBeenCalledExactlyOnceWith({ source: source.id, reviewer: reviewer.id }));
   expect(reviews.get(reviewer.id)?.findings[0]).toMatchObject({ decision: "accepted", fix: { outcome: "fixed" } });
 });

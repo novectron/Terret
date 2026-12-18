@@ -2,7 +2,7 @@ import { ChevronRight, FileDiff, MessageSquare, ListChecks } from "lucide-react"
 import { HarnessLogo } from "../ui/HarnessLogo.tsx";
 import { harnessName } from "../shell/SessionBits.tsx";
 import type { ReviewRecord } from "@terret/protocol";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConnection } from "../state/connection.ts";
 import { useRequest } from "../state/use-request.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -15,11 +15,14 @@ import { Button, IconButton } from "../ui/primitives.tsx";
 export function Findings({ sessionId, refresh }: { sessionId: string; refresh: number }) {
   const client = useConnection(s => s.client);
   const [records, set] = useState<ReviewRecord[]>([]);
-  useRequest([client, sessionId, refresh], () => client?.request("review.list", { sessionId }), set, undefined,
-    { interval: records.some(r => !r.summary) ? 3500 : undefined });
+  const [revision, invalidate] = useState(0);
+  useEffect(() => client?.on("review.changed", event => {
+    if (sessionId === event.source || sessionId === event.reviewer) invalidate(n => n + 1);
+  }), [client, sessionId]);
+  useRequest([client, sessionId, refresh, revision], () => client?.request("review.list", { sessionId }), set);
   if (!records.length) return null;
   return <div className="review-findings">{records.map(review =>
-    <Report key={review.reviewer} sessionId={sessionId} review={review} refresh={refresh}
+    <Report key={review.reviewer} sessionId={sessionId} review={review} refresh={refresh + revision}
       update={value => set(old => old.map(r => r.reviewer === value.reviewer ? value : r))} />)}</div>;
 }
 

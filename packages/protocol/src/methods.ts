@@ -376,6 +376,7 @@ export const Notifications = {
   "session.turnFinished": SessionRef.extend({ stoppedReason: z.string().optional() }),
   "session.deleted": SessionRef,
   "project.updated": z.object({ projects: z.array(Project) }),
+  "review.changed": z.object({ source: z.string().nullable(), reviewer: z.string() }),
   "project.scriptsChanged": z.object({ projectId: z.string() }),
   "nativeSessions.changed": z.object({}),
   "nativeSessions.syncStatusChanged": z.object({}),
