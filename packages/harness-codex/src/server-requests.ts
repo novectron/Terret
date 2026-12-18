@@ -262,7 +262,8 @@ function toCodexResponse(method: string, params: unknown, response: RequestRespo
       if (response.kind === "elicitation") {
         result.action = response.action;
         if (response.action === "accept") result.content = response.content ?? null;
-      } else if (response.kind === "decision" && response.decision === "allow") {
+      } else if (response.kind === "decision" && response.decision === "allow" ||
+          response.kind === "approval_choice" && response.id === "allow" && fieldless(params as McpServerElicitationRequestParams)) {
         result.action = "accept";
         if (fieldless(params as McpServerElicitationRequestParams)) result.content = {};
       } else if (response.kind === "decision" && response.decision === "cancel") result.action = "cancel";
