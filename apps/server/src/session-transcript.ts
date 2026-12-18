@@ -81,11 +81,14 @@ async function search(core: SessionCore, { query, projectId, archived }: ParamsO
   });
 }
 
-export function find(core: Pick<SessionCore, "entry" | "view">, clientId: string, { sessionId, snapshotSeq, query }: ParamsOf<"session.find">) {
+export function find(core: Pick<SessionCore, "entry" | "view">, clientId: string, { sessionId, snapshotSeq, query, itemId }: ParamsOf<"session.find">) {
   const entry = core.entry(sessionId), loaded = entry.subscribers.get(clientId);
   if (!loaded || typeof loaded === "symbol" || loaded.snapshotSeq !== snapshotSeq)
     throw new RpcError(ErrorCode.Conflict, "The conversation has changed");
-  return findMessages(core.view(entry).items, query);
+  const items = core.view(entry).items;
+  if (!itemId) return findMessages(items, query);
+  const position = items.findIndex(item => item.id === itemId);
+  return position < 0 ? [] : [{ id: itemId, position, preview: "" }];
 }
 
 export function recordPrompt(core: Pick<SessionCore, "soloConversation" | "repos" | "notifyAll">, { sessionId, prompt }: ParamsOf<"promptHistory.record">) {

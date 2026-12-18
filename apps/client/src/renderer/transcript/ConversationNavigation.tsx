@@ -54,8 +54,16 @@ export function ConversationNavigation({ sessionId, onJump }: { sessionId: strin
   useEffect(() => { setMatches([]); select(-1); }, [query, open, snapshotSeq]);
   const target = useWorkspace(s => s.messageTarget?.sessionId === sessionId ? s.messageTarget : undefined);
   const pendingTarget = useRef(target);
+  // A source link already identifies its message, even when the excerpt contains Markdown.
+  useRequest([client, sessionId, snapshotSeq, target], () => target && !target.query && snapshotSeq >= 0
+    ? client?.request("session.find", { sessionId, snapshotSeq, query: "", itemId: target.itemId }) : undefined, ([hit]) => {
+    pendingTarget.current = undefined;
+    useWorkspace.setState({ messageTarget: undefined });
+    if (hit) void land(hit, false);
+    else setError("This message is no longer available.");
+  }, setError);
   useEffect(() => {
-    if (!target) return;
+    if (!target?.query) return;
     pendingTarget.current = target;
     useWorkspace.setState({ messageTarget: undefined });
     setOpen(true);
