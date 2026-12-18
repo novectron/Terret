@@ -131,7 +131,7 @@ export function restoreQueuedInput(draft: ComposerDraft, input: UserInput, sessi
     text: [text, draft.text].filter(Boolean).join("\n\n"),
     terminalSelections: draft.terminalSelections,
     findings: !input.some(p => p.type === "text" && p.finding) ? draft.findings : [...input.flatMap(p => p.type === "text" && p.finding ? [{ ...p.finding, title: p.text.split("\n")[0]!, text: p.text }] : []), ...draft.findings ?? []],
-    chats: [...input.flatMap(p => p.type === "text" && p.chat ? [p.chat] : []), ...draft.chats ?? []],
+    chats: !input.some(p => p.type === "text" && p.chat) ? draft.chats : [...input.flatMap(p => p.type === "text" && p.chat ? [p.chat] : []), ...draft.chats ?? []],
     reviewComments: draft.reviewComments,
     attachments: [...attachments, ...draft.attachments],
     mentions, skill: skill ?? draft.skill, plan: plan?.type === "text" ? plan : draft.plan,

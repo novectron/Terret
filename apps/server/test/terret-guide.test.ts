@@ -41,8 +41,8 @@ async function checkGuide(client: Client, suggestions = false) {
   const { tools } = await client.listTools();
   const bytes = Buffer.byteLength(CORE_TEXT) + Buffer.byteLength(JSON.stringify(tools)) +
     (suggestions ? Buffer.byteLength(TEAM_SUGGESTION_RULE) : 0);
-  expect(`${(bytes / 1024).toFixed(suggestions ? 0 : 1)} KiB`).toBe(suggestions ? "2 KiB" : "0.5 KiB");
-  expect(tools.map(t => t.name)).toEqual(suggestions ? ["terret_guide", PROPOSE_TEAM] : ["terret_guide"]);
+  expect(`${(bytes / 1024).toFixed(suggestions ? 0 : 1)} KiB`).toBe(suggestions ? "4 KiB" : "0.5 KiB");
+  expect(tools.map(t => t.name)).toEqual(suggestions ? ["terret_guide", PROPOSE_TEAM, "search_chats", "read_chat", "report_fixes"] : ["terret_guide"]);
   expect(Object.keys(tools[0]!.inputSchema.properties ?? {})).toEqual(["topic"]);
   const result = await client.callTool({ name: "terret_guide", arguments: {} });
   expect(result.content).toEqual([{ type: "text", text: expect.stringMatching(/solo chat cannot add Terret teammates or invite people.*user creates teams in Terret.*CLI's native subagents.*separate.*\n\nAvailable topics: core$/s) }]);
