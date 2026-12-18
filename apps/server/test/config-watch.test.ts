@@ -73,6 +73,26 @@ describe("ConfigWatcher", () => {
     await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("claude"), { timeout: 3500 });
   });
 
+  it("detects a settings directory created before the first poll and stops polling after discovery", () => {
+    const home = mkdtempSync(join(tmpdir(), "mgr-first-config-"));
+    const dir = join(home, "settings");
+    const changed = vi.fn();
+    vi.useFakeTimers();
+    try {
+      const watcher = new ConfigWatcher([{ harness: "sample", dir, recursive: false, match: () => true }], changed, silentLogger, 40);
+      try {
+        mkdirSync(dir);
+        writeFileSync(join(dir, "settings.json"), "{}");
+        vi.advanceTimersByTime(4000);
+        expect(changed).toHaveBeenCalledExactlyOnceWith("sample");
+        expect(vi.getTimerCount()).toBe(0);
+      } finally { watcher.close(); }
+    } finally {
+      vi.useRealTimers();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("reports config edits per harness and ignores transcripts", async () => {
     const home = mkdtempSync(join(tmpdir(), "mgr-home-"));
     mkdirSync(join(home, ".claude", "projects"), { recursive: true });
