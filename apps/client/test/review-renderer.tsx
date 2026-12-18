@@ -2243,6 +2243,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       input: [{ type: "text", text: "Prompt " + i }] }));
     const marks = [{ id: "row2", position: 2, preview: "Prompt 2" }, { id: "row130", position: 130, preview: "Prompt 130" }];
     connect((method, args) => {
+      if (method === "session.find" && (args as ParamsOf<"session.find">).itemId === "row3") return [{ id: "row3", position: 3, preview: "" }];
       if (method === "session.find") return (args as { query: string }).query ? [{ id: "row3", position: 3, preview: "First reply Next paragraph" }] : marks;
       if (method === "session.loadPage") useSessionView.setState(s => ({ start: 0, view: { ...s.view!, items: messages } }));
     });
@@ -2277,6 +2278,8 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       rail.focus(); flushSync(() => key("End")); flushSync(() => key("Enter")); await wait(120);
       check(landed("row130"), "The rail did not reach the unmounted prompt");
       check(document.activeElement === button('[data-item-id="row130"]'), "The rail did not focus the prompt");
+      flushSync(() => useWorkspace.setState({ messageTarget: { sessionId: "find", itemId: "row3", query: "" } }));
+      await waitForUi(() => landed("row3"), "A source link did not land on the referenced reply");
     } finally { useSessionView.setState(prior, true); }
   });
 

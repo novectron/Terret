@@ -22,4 +22,7 @@ it("preserves JSONC, disambiguates files and refuses stale edits", async () => {
   expect(source).toContain("// local");
   writeFileSync(file, source + "\n");
   await expect(provider.changeMcp!({ ...add, layerFile: file, version: row.version }, root, root)).rejects.toThrow(/changed/);
+  writeFileSync(file, '{"mcp":{"servers":{,}}}');
+  await expect(provider.changeMcp!({ ...add, layerFile: file }, root, root)).rejects.toThrow(/parse/);
+  expect(readFileSync(file, "utf8")).toBe('{"mcp":{"servers":{,}}}');
 });
