@@ -104,7 +104,13 @@ export function IntegrationsField({ value, onChange }: Field<boolean>) {
 }
 
 export function ChatAccessField({ value, onChange }: Field<Settings["integrations"]["chatAccess"]>) {
-  return <FormRow label="Cross-chat access" help="The receiving provider can see search previews and messages from permitted chats, including later replies. All chats includes archives and other projects.">
+  const help = {
+    off: "Agents can’t look up other chats.",
+    referenced: "Agents can read chats you mention with @, including future replies.",
+    project: "Agents can search chats in this project, including other worktrees. Folderless chats need a mention.",
+    all: "Agents can search every solo chat, including archived chats and chats in other projects.",
+  };
+  return <FormRow label="Cross-chat access" help={help[value]}>
     <select className="settings-name" aria-label="Cross-chat access" value={value}
       onChange={e => onChange(e.target.value as typeof value)}>
       {Object.entries(chatScopes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

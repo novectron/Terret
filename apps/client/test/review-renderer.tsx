@@ -626,6 +626,47 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     }
   });
 
+  await test("MCP server editor keeps partial results, retries only failures and restores focus", async render => {
+    const agents = Object.values(fixtureHarnesses).filter(h => h.capabilities.presentation?.mcp?.transports.includes("http"));
+    const [first, second] = agents;
+    check(first && second, "Expected two compatible agents");
+    const before = useWorkspace.getState().harnesses;
+    const writes: string[] = [];
+    try {
+      useWorkspace.setState({ harnesses: agents });
+      connect((method, args) => {
+        if (method === "mcp.config") return { rows: [], scopes: ["user"] };
+        if (method === "mcp.change") {
+          const { harness } = args as ParamsOf<"mcp.change">;
+          writes.push(harness);
+          if (harness === second.id && writes.length === 2) throw Error("Unavailable");
+          return { message: "Added" };
+        }
+      });
+      render(<McpSettings harness={first.id} manager={{ agents, revision: 0, refresh() {} }} />);
+      await waitForUi(() => !!button('[aria-label^="Add server for"]'), "Missing add action");
+      const trigger = button('[aria-label^="Add server for"]');
+      trigger.focus();
+      flushSync(() => trigger.click());
+      await waitForUi(() => !!button(".mcp-destination input:not(:disabled)"), "Missing second destination");
+      check(document.activeElement?.closest("dialog:modal"), "Focus stayed outside the editor");
+      for (const agent of agents) {
+        const row = [...document.querySelectorAll(".mcp-destination label")].find(el => el.textContent === agent.displayName);
+        check(row?.querySelector(".harness-logo"), "A destination lost its name or icon");
+      }
+      edit('[aria-label="Server name"]', "docs");
+      edit('[aria-label="Endpoint"]', "https://docs.example.invalid");
+      click(".mcp-destination input:not(:disabled)");
+      click(".mcp-editor .btn-filled");
+      await waitForUi(() => button(".mcp-editor .btn-filled")?.textContent === "Retry failed", "Missing retry");
+      check(document.querySelectorAll(".mcp-editor [role=status]").length === 2, "Missing per-agent outcomes");
+      click(".mcp-editor .btn-filled");
+      await waitForUi(() => !button(".mcp-editor"), "Editor stayed open after retry");
+      check(writes.join() === [first.id, second.id, second.id].join(), "Replayed a completed write");
+      check(document.activeElement === trigger, "Focus did not return to the add action");
+    } finally { useWorkspace.setState({ harnesses: before }); }
+  });
+
   await test("destructive confirmations default to Cancel and restore invoking focus", async render => {
     let writes = 0;
     const session = menuSession("demo", "codex");

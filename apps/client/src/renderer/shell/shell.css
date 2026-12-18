@@ -144,16 +144,6 @@
 }
 .composer-place .chip { border-color: transparent; background: transparent; }
 .composer-place .chip:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--label); }
-.review-findings {
-  flex: 0 1 auto;
-  max-height: 45%;
-  overflow: auto;
-  padding: 8px 12px;
-  overflow-wrap: anywhere;
-}
-.review-findings summary { cursor: pointer; font-weight: 600; }
-.review-findings section, .review-findings details { padding-block: 6px; }
-.review-findings pre { overflow: auto; max-height: 14em; }
 .composer-context:empty { display: none; }
 .composer-context {
   display: flex;
@@ -826,23 +816,32 @@
   white-space: nowrap;
   font: inherit;
 }
-.continuation-preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--bg-window);
+.mention-access, .switch-note, .chat-links {
+  display: flex;
+  gap: var(--space-2);
   color: var(--label-secondary);
   font: var(--text-footnote);
-  overflow-wrap: anywhere;
 }
-.continuation-preview > * { grid-column: 1 / -1; }
-.continuation-preview > strong { grid-column: 1; color: var(--label); font: var(--text-callout); font-weight: 600; }
-.continuation-preview > .cancel-switch { grid-column: 2; grid-row: 1; }
-.continuation-preview > label { display: flex; align-items: center; gap: var(--space-2); color: var(--label); }
+.mention-access {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--space-1_5) var(--space-2);
+  border-bottom: 1px solid var(--separator);
+  margin-bottom: var(--space-1);
+}
+.mention-access > :first-child { font-weight: 600; }
+.chat-links:not(:empty) { flex-wrap: wrap; align-items: center; margin-bottom: var(--space-2); }
+.chat-links .btn { white-space: normal; overflow-wrap: anywhere; }
+.continuation-preview { font: var(--text-callout); overflow-wrap: anywhere; }
+.continuation-preview .composer-place { align-items: center; }
+.continuation-preview .chip { white-space: normal; height: auto; min-height: var(--control-height-sm); max-width: 100%; }
+.continuation-preview .chip svg, .switch-note svg { flex: none; }
+.continuation-preview .btn { margin-left: auto; font: var(--text-footnote); }
+.switch-note { align-items: start; padding: var(--space-1_5) var(--space-3); }
+.switch-schedules { border-top: 1px solid var(--separator); margin: var(--space-1); padding-block: var(--space-1); }
+.switch-schedules .switch-note { padding-inline: var(--space-2); }
+.switch-schedules label { padding: var(--space-1) var(--space-2); flex-wrap: wrap; }
+.switch-schedules time { font: var(--text-footnote); margin-left: auto; color: var(--label-secondary); }
 .composer-warning {
   overflow-wrap: anywhere;
   margin-bottom: var(--space-2);
@@ -1017,6 +1016,24 @@ p.scope-file { margin: 0; }
   height: 100%;
   border-top: 1px solid var(--separator);
 }
+.mcp-heading, .mcp-destination, .mcp-entry-actions { display: flex; align-items: center; gap: var(--space-1); }
+.mcp-heading { justify-content: space-between; margin-bottom: var(--space-2); }
+.mcp-heading .form-group-title { margin: 0; }
+.mcp-agents > * + * { border-top: 1px solid var(--separator); }
+.mcp-agents > section > .form-row:first-child .form-label { font-weight: 600; }
+.mcp-agents > section > .form-row:first-child .form-help { padding-inline-start: calc(18px + var(--space-2)); }
+.mcp-agents > section > .form-row:not(:first-child) {
+  border: 0;
+  padding-top: 0;
+  padding-inline-start: calc(var(--space-4) + 18px + var(--space-2));
+}
+.mcp-destination .sheet-checkbox { min-height: var(--control-height-sm); }
+.mcp-agents > section > p { margin: 0 var(--space-4) var(--space-3); }
+.mcp-entry-actions { gap: 0; }
+.mcp-editor > .form-row { padding-inline: 0; }
+.mcp-editor .sheet-actions { margin-top: var(--space-2); }
+.mcp-destination { flex-wrap: wrap; justify-content: space-between; font: var(--text-callout); }
+.mcp-destination select { max-width: 100%; }
 .settings-nav {
   padding: var(--space-3);
   background: var(--bg-sidebar);

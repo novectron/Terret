@@ -166,7 +166,7 @@ export function PathText({ path }: { path: string }) {
 
 type FieldProps = { id?: string; "aria-describedby"?: string };
 
-export function FormRow({ label, htmlFor, help, stacked, children }: { label: string; htmlFor?: string; help?: string; stacked?: boolean; children: ReactNode }) {
+export function FormRow({ label, htmlFor, help, stacked, children }: { label: ReactNode; htmlFor?: string; help?: string; stacked?: boolean; children: ReactNode }) {
   const id = useId();
   const control = isValidElement<FieldProps>(children) && ["input", "select", "textarea"].includes(String(children.type)) ? children : null;
   const fieldId = htmlFor ?? (control ? control.props.id ?? id : undefined);
