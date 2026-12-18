@@ -30,6 +30,12 @@ Choose **Continue with another agent** from a project chat’s menu or a usage-l
 
 Sending keeps an exhausted chat paused after its limit resets. Its waiting messages stay there until you resume it. The new agent works in the same folder with its own permissions.
 
+## MCP servers
+
+Open **Settings → MCP servers** and choose user settings or an added project. Select **Add server** under a destination, enter an endpoint or command and choose additional compatible agents. Review the scope and target file before saving. Changes to project files may be shared through Git.
+
+Each destination keeps its own entry. Refresh after an external edit. Retry only failed destinations. If a custom ACP agent reads a JSON file with a top-level `mcpServers` object, choose that file in its agent editor. Removing the selection leaves the file intact.
+
 ## Themes
 
 Under **General → Appearance**, pick a theme or choose **New theme…** to start from a copy of the one in use. The window previews your changes while you edit the light and dark colors. A theme can be saved once all its text is easy to read.

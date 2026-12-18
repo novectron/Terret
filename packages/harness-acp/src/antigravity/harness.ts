@@ -1,3 +1,6 @@
+import { acpMcp } from "../mcp.ts";
+import { join as joinPath } from "node:path";
+import { homedir as userHome } from "node:os";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
@@ -45,6 +48,11 @@ export class AntigravityHarness extends AcpHarness {
   constructor() {
     super("antigravity", { displayName: "Antigravity", command: "agy", args: ["acp"], env: {}, enabled: true });
     this.capabilities.steer = true;
+    this.configuration = acpMcp(project => [
+      { file: joinPath(userHome(), ".gemini", "config", "mcp_config.json"), scope: "user" },
+      ...project ? [{ file: joinPath(project, ".agents", "mcp_config.json"), scope: "project" as const }] : [],
+    ], "serverUrl");
+    this.capabilities.presentation!.mcp = { transports: ["http", "stdio"] };
   }
 
   protected override async inspectInstallation(probe: HarnessProbe) {

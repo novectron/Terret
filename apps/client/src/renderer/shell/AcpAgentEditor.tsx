@@ -27,6 +27,7 @@ export function AcpAgentEditor({ id, agent, close }: { id: string; agent?: AcpAg
   const [command, setCommand] = useState(agent?.command ?? "");
   const [args, setArgs] = useState(agent?.args ?? []);
   const [rows, setRows] = useState<Environment>(Object.entries(agent?.env ?? {}));
+  const [mcpConfigFile, setFile] = useState(agent?.mcpConfigFile);
   const [enabled, setEnabled] = useState(agent?.enabled ?? true);
   const { pending: busy, error, setError, act: perform } = useAction();
   const [result, setResult] = useState<HarnessProbe>();
@@ -35,7 +36,7 @@ export function AcpAgentEditor({ id, agent, close }: { id: string; agent?: AcpAg
     if (!client || busy) return;
     await perform(async () => {
       setResult(undefined);
-      const definition = action === "remove" ? null : agentDefinition({ displayName, command, args, enabled }, rows);
+      const definition = action === "remove" ? null : agentDefinition({ displayName, command, args, enabled, mcpConfigFile }, rows);
       if (action === "test" && definition) {
         setResult(await client.request("harness.testAcp", { agent: definition }));
       } else {
@@ -50,6 +51,11 @@ export function AcpAgentEditor({ id, agent, close }: { id: string; agent?: AcpAg
       <FormRow label="Display name"><input className="settings-name" value={displayName} onChange={e => setName(e.target.value)} /></FormRow>
       <FormRow label="Executable" stacked help="Enter an installed command or the full path to its .exe file.">
         <input className="settings-name" spellCheck={false} value={command} onChange={e => setCommand(e.target.value)} />
+      </FormRow>
+      <FormRow label="MCP settings file" stacked help="Choose an existing JSON file this agent already reads with a top-level mcpServers object. Clearing this choice leaves the file untouched.">
+        {mcpConfigFile && <span className="sheet-note">{mcpConfigFile}</span>}
+        <Button onClick={() => void window.terret.pickMcpFile().then(file => { if (file) setFile(file); }).catch(() => setError("Could not choose a file."))}>Choose MCP settings file…</Button>
+        {mcpConfigFile && <Button onClick={() => setFile(undefined)}>Clear</Button>}
       </FormRow>
       <FormRow label="Arguments" stacked help="Use one row per argument. Spaces are kept as entered.">
         {args.map((arg, i) => <div className="acp-entry" key={i}>

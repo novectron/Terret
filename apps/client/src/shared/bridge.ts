@@ -30,12 +30,13 @@ export interface TerretBridge {
   /** Colors for the native Windows caption buttons and for the window before a resize is painted. */
   setWindowColors(colors: WindowColors): void;
   /** Native folder picker; resolves null when canceled. */
+  pickMcpFile(): Promise<string | null>;
   pickFolder(): Promise<string | null>;
   confirmAddFolder(path: string): Promise<boolean>;
   /** Opens a task or review checkout in Explorer. */
   openWorkFolder(path: string): Promise<void>;
   revealHandoffBackup(sessionId: string, backupId: string): Promise<void>;
-  openSettingsFile(path: string, context: NativeContext, kind?: "agents" | "hooks"): Promise<void>;
+  openSettingsFile(path: string, context: NativeContext, kind?: "agents" | "hooks" | "mcp"): Promise<void>;
   /** Snapshot the local file so a queued turn can still use it after a restart. */
   saveAttachment(bytes: Uint8Array, name: string, mime: string): Promise<Extract<InputPart, { type: "image" | "document" }>>;
   onCloseWindow(flush: () => Promise<void>): () => void;
@@ -76,6 +77,7 @@ export const IPC = {
   systemChanged: "terret:system-changed",
   themeSource: "terret:theme-source",
   windowColors: "terret:window-colors",
+  pickMcpFile: "terret:pick-mcp-file",
   pickFolder: "terret:pick-folder",
   confirmAddFolder: "terret:confirm-add-folder",
   openWorkFolder: "terret:open-work-folder",

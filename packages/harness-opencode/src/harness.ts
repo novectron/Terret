@@ -1,3 +1,4 @@
+import { openCodeMcp } from "./mcp.ts";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { OpenCodeClient } from "@opencode/client";
@@ -42,12 +43,13 @@ export class OpenCodeHarness implements Harness {
       return { path, version, ...await openCodeUpdate(path, version, tool) };
     },
   };
+  readonly configuration = openCodeMcp();
   readonly capabilities: CapabilityFlags = {
     dynamicConfiguration: true, nativeImport: true, nativeResume: true, steer: true,
     fork: true, rewindConversation: true, rewindFiles: false, compact: true, planMode: false,
     attachmentTypes: ["image", "application/pdf", "text/plain", "file"],
     // OpenCode's rename event does not say whether OpenCode or the user chose the name, so Terret keeps every rename.
-    presentation: { autoTitleHelp: "OpenCode names conversations itself; this switch does not change that." },
+    presentation: { mcp: { transports: ["http", "stdio"] }, autoTitleHelp: "OpenCode names conversations itself; this switch does not change that." },
   };
   private cli: CliOverrides = {};
   private readonly servers = new Set<Server>();

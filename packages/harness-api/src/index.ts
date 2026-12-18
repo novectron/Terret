@@ -27,6 +27,7 @@ export { compareRelease, teamCapability } from "./team-version.ts";
 export { lookupRelease, wingetRoute, type UpdateProvider, type UpdateInstallation, type UpdateRoute, type UpdateSource, type SetupTool } from "./updates.ts";
 export { EventChannel } from "./event-channel.ts";
 export { textChange } from "./text-change.ts";
+export { jsonMcp, type McpFile } from "./json-mcp.ts";
 export { scopedFile } from "./scoped-file.ts";
 export { BusyError, ConflictError, RequestNotPendingError } from "./types.ts";
 

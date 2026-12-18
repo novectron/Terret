@@ -1,3 +1,4 @@
+import { acpMcp } from "./mcp.ts";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -30,6 +31,7 @@ export class AcpHarness implements Harness {
     presentation: { autoTitleHelp: "ACP agents that name conversations themselves keep their own title. Others use one small extra request when the agent can delete it afterwards." },
   };
 
+  configuration?: Harness["configuration"];
   private readonly definition: AcpAgent;
   private readonly sessions = new Set<AcpSession>();
   private readonly connections = new Set<Connection>();
@@ -46,6 +48,11 @@ export class AcpHarness implements Harness {
     this.id = id;
     this.displayName = definition.displayName;
     this.definition = definition;
+    const file = definition.mcpConfigFile;
+    if (file) {
+      this.configuration = acpMcp(() => [{ scope: "user", file, required: true }]);
+      this.capabilities.presentation!.mcp = { transports: ["http", "stdio"] };
+    }
   }
 
   configureCli(overrides: CliOverrides) {

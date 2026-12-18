@@ -133,7 +133,7 @@ export const McpConfigRow = z.object({
   layerFile: z.string().optional(),
 });
 export type McpConfigRow = z.infer<typeof McpConfigRow>;
-export const McpInventory = z.object({ rows: z.array(McpConfigRow), scopes: z.array(NativeScope), web: z.boolean().optional() });
+export const McpInventory = z.object({ addTargets: z.array(z.object({ scope: NativeScope, file: z.string() })).optional(), rows: z.array(McpConfigRow), scopes: z.array(NativeScope), web: z.boolean().optional() });
 export type McpInventory = z.infer<typeof McpInventory>;
 const endpoint = z.url({ protocol: /^https?$/ }).max(2048).refine(value => {
   const url = new URL(value);

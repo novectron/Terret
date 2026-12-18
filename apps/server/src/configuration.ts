@@ -1,3 +1,4 @@
+import { TERRET_SERVER_NAME } from "./session-mcp.ts";
 import * as sessionOpsConfig from "./session-config.ts";
 import * as sessionOpsRegistry from "./harness-registry.ts";
 import * as sessionOpsProjects from "./projects.ts";
@@ -50,6 +51,8 @@ export function registerConfiguration(router: Router, sessions: SessionCore, cha
     return live.configuration.mcpDetails(context.name);
   });
   router.handle("mcp.change", async context => {
+    if (context.change.action === "save" && !context.change.version && context.change.name === TERRET_SERVER_NAME)
+      throw new Error("This server name is reserved by Terret.");
     const project = await sessionOpsConfig.nativeSettingsFolder(sessions, context);
     if (context.sessionId) sessionOpsConfig.instructionEntry(sessions, context.sessionId);
     const cli = sessionOpsRegistry.harness(sessions, context.harness).configuration;
