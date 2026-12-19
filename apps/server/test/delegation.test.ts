@@ -25,7 +25,7 @@ import { assistant, result } from "../../../packages/harness-claude/test/fake-qu
 import { sandboxPolicyFor } from "../../../packages/harness-codex/src/modes.ts";
 import { threadStartResponse, turn, userMessage } from "../../../packages/harness-codex/test/fake-codex.ts";
 import { delegationPermission as pickPermission, requireDelegationPermission as verifyPermission } from "../src/delegation-permissions.ts";
-import { delegationRules } from "../src/delegation-guide.ts";
+import { delegationCatalog, delegationGuide, delegationRules } from "../src/delegation-guide.ts";
 import { folder, setup } from "./fabric-fixture.ts";
 import { call, fixture, text } from "./team-host-fixture.ts";
 import { FakeHarness } from "./fake-harness.ts";
@@ -152,6 +152,13 @@ function catalog(model: string): HarnessCatalog {
   return { models: [{ id: model, label: model, isDefault: true, efforts: [], defaultEffort: null, eligibleModes: [...modes] }],
     modes: modes.map(id => ({ id, label: id, description: "", native: id, dangerous: false })), commands: [] };
 }
+
+it("distinguishes automatic linked chat delivery from native subagent waits", () => {
+  for (const instructions of [delegationRules, delegationGuide.text, delegationCatalog.delegate_task.description]) {
+    expect(instructions).toContain("end your turn");
+    expect(instructions).toContain("Never use a native subagent wait tool");
+  }
+});
 
 async function delegatedFixture() {
   const f = await fixture();
