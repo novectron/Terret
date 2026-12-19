@@ -2155,7 +2155,11 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const session = menuSession("panes", "claude");
     useWorkspace.setState({ selectedSessionId: session.id, sessions: { [session.id]: session }, probesChecked: true });
     useUi.setState({ panelOpen: true, panelTab: "goal", panelExpanded: false });
-    render(<ChatPanels />);
+    render(<div className="app-body" data-overlay-panel="true"><ChatPanels /></div>);
+    const close = button('[aria-label="Close panel"]');
+    check(close.innerText === "Close", "An overlay needs a visible close action");
+    document.querySelector<HTMLElement>(".app-body")!.dataset.overlayPanel = "false";
+    check(close.innerText === "", "A docked panel should use the compact icon");
     const title = () => document.querySelector(".panel-header h2")?.textContent;
     check(title() === "Details" && !document.querySelector('[role=tab][aria-label="Goal"]'), "A missing feature kept its tab");
     button('[role=tab][aria-selected="true"]').focus();

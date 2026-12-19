@@ -421,6 +421,9 @@
   background: var(--bg-window);
 }
 .panel-header { border-color: transparent; }
+.panel-close span, .app-body[data-overlay-panel="true"] .panel-close svg { display: none; }
+.app-body[data-overlay-panel="true"] .panel-close { width: auto; padding-inline: var(--space-2); }
+.app-body[data-overlay-panel="true"] .panel-close span { display: inline; }
 .panel-header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-headline); }
 .panel-tabs {
   flex: none;
