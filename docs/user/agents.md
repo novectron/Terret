@@ -20,7 +20,7 @@ Open **Settings → Updates**. Compare **Installed**, **Last tested** and **Late
 
 For WinGet installations, Terret checks the matching CLI package. OpenCode runs `opencode upgrade` and uses its own installation method. For an npm install of OpenCode 2, Terret checks the official CLI release channel. Restart the OpenCode server to use an updated binary in existing sessions.
 
-Antigravity offers `agy update` when the installed CLI supports it. You can use it even when Terret has no release feed and shows **Unknown**. For the CLI bundled with the Codex desktop app, follow the desktop update instructions.
+Terret checks Google's Windows CLI manifest for direct Antigravity installs and WinGet for WinGet installs. Direct installs offer `agy update` when the CLI supports it. For the CLI bundled with the Codex desktop app, follow the desktop update instructions.
 
 Update custom ACP commands yourself. [Updating Terret](updates.md) leaves your CLIs unchanged.
 
