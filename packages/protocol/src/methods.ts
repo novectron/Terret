@@ -1,3 +1,4 @@
+import { BrowserEvents, BrowserMethods } from "./browser.ts";
 import { ReviewMethods } from "./reviews.ts";
 import { z } from "zod";
 import { EffectiveWorkspace, SessionFolders } from "./workspace-permissions.ts";
@@ -95,6 +96,7 @@ export type ServerInfo = z.infer<typeof ServerInfo>;
 
 /** Parameter and result schemas for client requests. */
 export const Methods = {
+  ...BrowserMethods,
   ...ReviewMethods,
   ...ProjectToolMethods,
   ...ScheduleMethods,
@@ -362,6 +364,7 @@ export type ResultOf<M extends MethodName> = z.output<(typeof Methods)[M]["resul
 
 /** Server → client notifications. */
 export const Notifications = {
+  ...BrowserEvents,
   "promptHistory.changed": z.object({ harness: HarnessId, prompt: RecalledPrompt }),
   "editors.composeReady": z.object({ id: z.string() }),
   "draft.changed": DraftChange,

@@ -202,7 +202,7 @@ function startDesktop() {
   app.setAppUserModelId(app.isPackaged ? appUserModelId : process.execPath);
   let appUpdates: ReturnType<typeof createUpdates> | undefined;
   host = trayHost(openWindow, id => !!win?.webContents.isFocused() && win.isVisible() && selected === id,
-    () => win !== null, () => app.quit(), stoppedNotice, policy => appUpdates?.setPolicy(policy));
+    () => win !== null, () => app.quit(), stoppedNotice, policy => appUpdates?.setPolicy(policy), browser.connect);
   let handingOff = false;
   app.on("second-instance", (_event, argv, _cwd, other) => {
     if (argv.includes("--tray") || handingOff || preparing) return;
@@ -264,6 +264,7 @@ function startDesktop() {
   handle(IPC.openLogsFolder, () => openDataFolder("logs"));
   on(IPC.selectedSession, (window, id: string | null) => {
     if (id !== null && typeof id !== "string") return;
+    if (id !== selected) browser.hide();
     selected = id;
     if (pendingSession) {
       window.webContents.send(IPC.openSession, pendingSession);

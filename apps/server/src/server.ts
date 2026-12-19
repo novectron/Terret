@@ -59,6 +59,7 @@ import { disposeSessions } from "./session-lifecycle.ts";
 import { SessionCore } from "./session-core.ts";
 import { DAY } from "./checkpoint-retention.ts";
 import { TerretMcpServer, type TerretToolServers } from "./session-mcp.ts";
+import { BrowserRelay } from "./browser-relay.ts";
 import { teamToolContribution } from "./fabric/tool-servers.ts";
 import { TeamService } from "./fabric/teams.ts";
 import { registerTeamMethods } from "./fabric/team-routes.ts";
@@ -133,6 +134,14 @@ export class TerretServer {
   private readonly log: Logger;
   private readonly accepted = new Set<Connection>();
   private readonly connections = new Map<string, Connection>();
+  private readonly browserHosts = new Set<string>();
+  private readonly browser = new BrowserRelay(this.router,
+    id => this.browserHosts.has(id) ? this.connections.get(id) : undefined,
+    id => {
+      const entry = this.sessions.entries.get(id);
+      return !!entry && !entry.summary.archived && !entry.goingOffline &&
+        !this.repos.schedules.running().some(run => run.sessionId === id);
+    });
   private lifecycle!: Lifecycle;
   private readonly startedAt = new Date().toISOString();
   private http: HttpServer | undefined;
@@ -181,6 +190,7 @@ export class TerretServer {
       onActivity: () => this.lifecycle.evaluate(),
       requireTerminalReplay: () => this.terminals.requireStartupReplay(),
       onDeleted: sessionId => {
+        this.browser.revoke(sessionId);
         this.composerShell.forget(sessionId);
         try { this.composerEditor.retire(sessionId); }
         catch (err) { this.log.warn("could not remove the deleted session\x27s editor receipt", { sessionId, err: String(err) }); }
@@ -515,6 +525,7 @@ export class TerretServer {
           }
           // The tray observes work after the last window disconnects.
           counted = client.kind !== "tray";
+          if (client.kind === "tray") this.browserHosts.add(conn.id);
           this.connections.set(conn.id, conn);
           if (counted) this.lifecycle.clientConnected();
         }
@@ -535,6 +546,8 @@ export class TerretServer {
     socket.on("close", () => {
       this.accepted.delete(conn);
       if (!this.connections.delete(conn.id)) return;
+      this.browserHosts.delete(conn.id);
+      this.browser.disconnect(conn.id);
       sessionOpsTranscript.unsubscribe(this.sessions, conn.id);
       void this.terminals.detachClient(conn.id);
       if (counted) this.lifecycle.clientDisconnected();
