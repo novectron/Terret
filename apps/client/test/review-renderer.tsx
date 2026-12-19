@@ -2028,6 +2028,14 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(!document.querySelector(".sidebar-delegates"), "Collapsing did not hide the delegated chat");
     flushSync(() => useWorkspace.setState({ selectedSessionId: child.id }));
     check(document.querySelector(".sidebar-delegates") && button(".session-disclosure").disabled, "A selected delegated chat must stay visible");
+    menuWorkspace(parent, child);
+    render(<Main />);
+    check(document.querySelector(".request-source")?.textContent?.includes("Waiting for Claude"), "Idle parent did not explain the outstanding child");
+    click(".request-source button");
+    check(useUi.getState().panelTab === "subagents", "Progress did not open the subagents panel");
+    flushSync(() => useWorkspace.setState({ sessions: { [parent.id]: parent, [child.id]: { ...child, busy: false } } }));
+    check(!document.querySelector(".request-source"), "Completed child left a waiting message");
+    useUi.setState({ panelOpen: false });
   });
 
   await test("a delegated chat's start and result are rows that open the chat", async render => {

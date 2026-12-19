@@ -12,6 +12,7 @@ import { CHATS_PROJECT_ID, hasRunningTurn, type RequestResponse } from "@terret/
 import { forwardRef, useImperativeHandle, useMemo, useRef, useEffect } from "react";
 import { TranscriptActionsContext } from "../transcript/actions.ts";
 import { Button } from "../ui/primitives.tsx";
+import { HarnessLogo } from "../ui/HarnessLogo.tsx";
 import { ChatError } from "../ui/ChatError.tsx";
 import { useHarnessColors } from "../ui/harness-colors.ts";
 import { useConnection } from "../state/connection.ts";
@@ -119,7 +120,9 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
 
   const settings = effectiveSettings(view, summary);
   const request = view?.requests.find(r => r.id === selectedRequest) ?? view?.requests[0];
-  const attention = selectedId ? delegatedChats(sessions, selectedId).find(child => !child.archived && child.delegationRequests?.length) : undefined;
+  const children = delegatedChats(sessions, selectedId).filter(child => !child.archived);
+  const attention = children.find(child => child.delegationRequests?.length);
+  const pending = children.filter(child => child.busy || child.delegationPending);
   const delegatedRequest = !request && attention?.delegationRequests?.[0];
   const displayedRequest = !gone && client
     ? request ? { sessionId: selectedId, id: request.id, kind: request.kind }
@@ -168,6 +171,12 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
             ? <>Resets <time dateTime={new Date(summary.rateLimitResetAt).toISOString()}>{usageDateTime.format(summary.rateLimitResetAt)}</time>. </>
             : "No reset time reported. "}{limitHint}</>} />}
         {summary && <ChatLinks session={summary} />}
+        {!working && !gone && !request && !attention && !limited && !stopped && summary?.status === "idle" && pending.length > 0 &&
+          <div className="request-source" role="status">
+            {pending.length === 1 && <HarnessLogo harness={pending[0]!.harness} />}
+            <span>Waiting for {pending.length === 1 ? harnessName(pending[0]!.harness) : pending.length + " delegated chats"}</span>
+            <Button onClick={() => useUi.getState().openPanel("subagents")}>View progress</Button>
+          </div>}
         {!gone && summary && client && (resumeAt !== null && limitHint
           ? <ResumeNotice key={selectedId + ":" + resumeAt} title="Usage limit has reset" detail={limitHint} resume={() =>
             client.request("session.resumeAfterLimit", { sessionId: selectedId, resetAt: resumeAt })} />
