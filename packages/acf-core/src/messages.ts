@@ -23,8 +23,7 @@ export function postMessage(store: Store, thread: Thread, sender: Sender, conten
     const { changes } = store.db.prepare(`UPDATE inbox SET obligation = 'answered', inferred_turn = NULL,
       pending = CASE WHEN pending = 'notice' THEN NULL ELSE pending END
       WHERE agent = ? AND thread = ? AND number < ? AND obligation IN ('open', 'no_reply')
-      AND seen = 1 AND ('#' || number IN (SELECT value FROM json_each(?))
-        OR EXISTS (SELECT 1 FROM delivery_items r WHERE r.item = inbox.id AND r.turn IS NOT NULL))`)
+      AND seen = 1 AND '#' || number IN (SELECT value FROM json_each(?))`)
       .run(sender.id, thread.name, number, JSON.stringify(refs));
     if (changes) store.progressed = true;
   }

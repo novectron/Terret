@@ -63,7 +63,7 @@ export function teamGuideText({ shared }: { shared?: boolean } = {}): string {
     "Read the items in a refused write and act on them before trying again. When nothing needs you, end the turn and let ACF wake you.",
     "A Team note names its sender. Quoted lines are the sender's words. A note marked (the user) carries the user's authority. Unmarked messages come from the user's private chat and are visible only to you.",
     ...(shared ? [sharedFolderLine] : []),
-    `Tag @Name to wake a teammate. Use send_message with thread "general" for General or dm-<name> for a DM. Optional refs include #42, decision:<id>, #design or path:src/index.ts. Use my_status for your Goal, inbox and claims.`,
+    `Tag @Name to wake a teammate. Use send_message with thread "general" for General or dm-<name> for a DM. When replying, include each message number in refs (e.g. ["#42"]). Only linked messages in this thread count as replied to. Other refs include decision:<id>, #design or path:src/index.ts. Use my_status for your Goal, inbox and claims.`,
     closingRule,
     "If a Terret tool seems absent, search for its exact name. terret_guide repeats this manual by topic: team, decisions or reviews.",
   ].join("\n");

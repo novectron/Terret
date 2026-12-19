@@ -78,7 +78,7 @@ function retry(store: Store, agent: string, receipt: Receipt, failed: boolean): 
 function infer(store: Store, turn: number, receipt: Receipt): void {
   if (receipt.obligation !== "open") return;
   if (receipt.kind === "message") {
-    // Posting in this thread already answered its open questions, in the posting transaction.
+    // Explicit message references were settled when the reply was posted.
     store.db.prepare("UPDATE inbox SET obligation = 'no_reply', inferred_turn = ?, pending = NULL WHERE id = ?").run(turn, receipt.item);
   } else if (receipt.kind === "vote" && !receipt.reminded) {
     store.db.prepare("UPDATE inbox SET reminded = 1, pending = 'notice' WHERE id = ?").run(receipt.item);
@@ -149,11 +149,6 @@ export const turnOps: Record<string, Operation> = {
         AND id IN (SELECT value FROM json_each(?)) AND item IN (SELECT id FROM inbox WHERE agent = ?)`)
         .run(turn.id, JSON.stringify(startedWith), agent);
       acknowledgeStart(store, agent, turn.id);
-      // A late binding must count posts already made in this turn, even with an identical or backward host clock.
-      store.db.prepare(`UPDATE inbox SET obligation = 'answered', inferred_turn = NULL,
-        pending = CASE WHEN pending = 'notice' THEN NULL ELSE pending END
-        WHERE obligation = 'open' AND id IN (SELECT item FROM delivery_items WHERE turn = ? AND started = 1)
-          AND thread IN (SELECT posted_thread FROM turn_actions WHERE turn = ?)`).run(turn.id, turn.id);
     }
     const starts = new Set(startedWith);
     const receipts = store.db.prepare(`
@@ -207,10 +202,6 @@ export const turnOps: Record<string, Operation> = {
     const inTurns = "IN (SELECT value FROM json_each(?))";
     // Rewind the inference, never an actual post or ballot. Leave a more recent delivery outside this rewind alone.
     store.db.prepare(`UPDATE inbox SET obligation = 'open', inferred_turn = NULL WHERE inferred_turn ${inTurns}`).run(turns);
-    store.db.prepare(`UPDATE inbox SET obligation = 'answered' WHERE obligation = 'open' AND kind = 'message'
-      AND id IN (SELECT item FROM delivery_items WHERE turn ${inTurns}) AND EXISTS
-        (SELECT 1 FROM messages m WHERE m.thread = inbox.thread AND m.sender_id = inbox.agent AND m.kind = 'message'
-          AND m.number > inbox.number)`).run(turns);
     store.db.prepare(`
       UPDATE inbox SET pending = CASE WHEN obligation = 'open' THEN 'notice' END, release = 'ready'
       WHERE id IN (SELECT r.item FROM delivery_items r WHERE r.turn ${inTurns} AND NOT EXISTS
