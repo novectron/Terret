@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useConnection } from "../state/connection.ts";
 import { trustFolder } from "../state/folder-trust.ts";
 import { useWorkspace } from "../state/workspace.ts";
+import { useTeams } from "../state/teams.ts";
+import { useUi } from "../state/ui.ts";
 import { Button } from "../ui/primitives.tsx";
 import { DeleteSessionSheet } from "./DeleteSessionSheet.tsx";
 import { harnessName, NO_FOLDER } from "./SessionBits.tsx";
@@ -20,6 +22,8 @@ export function ArchiveScreen() {
   const sessions = useWorkspace(s => s.sessions);
   const projects = useWorkspace(s => s.projects);
   const loaded = useWorkspace(s => s.loaded);
+  const teams = useTeams(s => s.teams);
+  const archivedTeams = useUi(s => s.archivedTeams).flatMap(id => teams[id]?.detail ?? []);
   const client = useConnection(s => s.client);
   const { catalog, error: catalogError, loading } = useSyncedHistory();
   const [deletion, setDeletion] = useState<{ id: string; canDeleteNative: boolean } | null>(null);
@@ -66,7 +70,9 @@ export function ArchiveScreen() {
   return <Screen title="Archive">
     {error && <p role="alert" className="sheet-error">{error}</p>}
     {catalogError && <p role="alert" className="sheet-error">{catalogError}</p>}
-    {!archived.length ? <p className="details-note">{loaded && !loading ? "No archived chats." : "Loading…"}</p> : <ul className="screen-list">
+    {!archived.length && !archivedTeams.length ? <p className="details-note">{loaded && !loading ? "No archived chats or teams." : "Loading…"}</p> : <ul className="screen-list">
+      {archivedTeams.map(t => <ScreenRow key={t.id} title={t.name} detail={["Team", projects.find(p => p.id === t.projectId)?.name].filter(Boolean).join(" · ")}
+        actions={<Button variant="gray" onClick={() => useUi.getState().setTeamArchived(t.id, false)}>Restore</Button>} />)}
       {archived.map(s => {
         const session = "id" in s ? s : undefined;
         const key = session?.id ?? nativeKey(s);

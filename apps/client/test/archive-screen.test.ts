@@ -104,7 +104,7 @@ it("lists archived sessions from both CLIs, restores to the sidebar and confirms
   click("Delete");
   expect(request).toHaveBeenCalledWith("session.delete", { sessionId: remove.id, deleteNative: false, removeWorktree: false });
   await vi.waitFor(() => expect(useUi.getState().keptWorktree).toEqual({ path: remove.worktree.path, deleted: true }));
-  expect(archive()).toContain("No archived chats.");
+  expect(archive()).toContain("No archived chats or teams.");
   expect(useWorkspace.getState().sessions[active.id]).toEqual(active);
 });
 

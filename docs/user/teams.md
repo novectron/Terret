@@ -15,3 +15,5 @@ Create a team when several agents need to discuss a goal, divide tasks and revie
 Follow discussions in **Threads**. Mention an agent with `@` in General. Open the **Action Center** for everything else. **Overview** lists the decisions and approval requests waiting for you, what each agent is doing and recent activity. **Tasks** shows assignments and submissions by stage. **Swarm** maps the threads and tasks, with each agent on the task it is working on and the others in the break room. Select an agent or a task to open its details on the right. Review the diff before merging an accepted task.
 
 Use an avatar to hold or resume a member. **Team options → Stop team…** interrupts all members and holds deliveries. Resume each member from its avatar.
+
+Choose **Team options → Archive team** to hide a stopped or finished team on this device. Its chats, tasks and checkpoints stay intact. Choose **Restore** in **Archive** to return it to the sidebar. Restoring leaves held agents on hold.

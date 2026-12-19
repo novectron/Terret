@@ -47,7 +47,7 @@ function FolderRow({ path, folder, pinned, worktrees, expandRecent, ...actions }
         {folder.entries.slice().sort((a, b) => b.updatedAt - a.updatedAt).map(actions.renderEntry)}
         {!folder.entries.length && !folder.teams.length && !worktrees?.length && (folder.hasArchived
           ? <button type="button" className="list-row sidebar-archived" onClick={() => useWorkspace.getState().openScreen("archive")}>
-            View archived chats
+            View archive
           </button>
           : <p className="sidebar-empty">No chats</p>)}
       </>}
