@@ -1,3 +1,4 @@
+import { memoryInstructions } from "./memory-tools.ts";
 import { isTeamMember, taskFolder, turnCwd } from "./session-membership.ts";
 import { dirname } from "node:path";
 import { storeInputAttachments } from "@terret/store";
@@ -57,12 +58,21 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
   const settings = member ? withoutTeamPlan(adapter, entry.summary.settings) : entry.summary.settings;
   const suggestTeam = servers.some(s => s.name === TERRET_SERVER_NAME && s.preapprovedTools?.includes(PROPOSE_TEAM));
   const delegate = servers.some(s => s.name === TERRET_SERVER_NAME && s.preapprovedTools?.includes("delegate_task"));
-  const soloInstructions = suggestTeam || delegate ? () => [
+  const soloRules = () => [
     ...(suggestTeam ? [core.repos.sessions.teamSuggestionDismissedAt(id) === null
       ? TEAM_SUGGESTION_RULE : `${TEAM_SUGGESTION_RULE}\n\n${TEAM_SUGGESTION_DISMISSED}`] : []),
     ...(delegate ? [delegationRules] : []),
-  ].join("\n\n") : undefined;
-  const instructions = snapshot.team && snapshot.tools ? core.fabric?.instructions(id) : undefined;
+  ].join("\n\n");
+  const teamRules = snapshot.team && snapshot.tools ? core.fabric?.instructions(id) : undefined;
+  const memory = () => snapshot.tools ? memoryInstructions(core, id, Math.min(3000,
+    (adapter.developerInstructionsMaxBytes ?? 16000) - Buffer.byteLength([CORE_PREAMBLE, soloRules()].join("\n\n")) - 4)) : "";
+  const soloInstructions = !snapshot.team && (suggestTeam || delegate || memory())
+    ? () => [soloRules(), memory()].filter(Boolean).join("\n\n") : undefined;
+  const instructions = () => {
+    if (!teamRules) return;
+    const current = memory();
+    return current ? [...teamRules, current] : teamRules;
+  };
   const config: SessionConfig = {
     role: snapshot.team ? "teamMember" : member ? "inactiveTeamMember" : "solo",
     ...(soloInstructions && { soloInstructions }),
@@ -107,13 +117,13 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
         if (!isTeamMember(core, id) || roots.length === 1) core.repos.sessionSettings.setTaskGrant(id, false);
       },
     } }),
-    ...(snapshot.team && { teamInstructions: instructions, recordSubagentEdit: (turnId, itemId, changes, at) =>
+    ...(snapshot.team && { get teamInstructions() { return instructions(); }, recordSubagentEdit: (turnId, itemId, changes, at) =>
       recordEdit(core.repos, turnCwd(core, entry, turnId), id, turnId, itemId, changes, at, cwd) }),
     ...(servers.length > 0 && { toolServers: servers }),
     instructionState: {
       enabled: enabled,
       core: () => core.integrationsEnabled() ? CORE_PREAMBLE : undefined,
-      rules: () => currentRules(core.repos, id, instructions, enabled, soloInstructions),
+      rules: () => currentRules(core.repos, id, instructions(), enabled, soloInstructions),
       source: () => entry.coreTextSource,
       saveSource: source => setCoreTextSource(core, entry, source),
       read: nativeId => core.repos.sessionSettings.rulebook(id, nativeId),
@@ -129,7 +139,7 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
       return resumeId ? configForResume(core, entry, resumeId) : configFor(core, entry);
     },
   };
-  return enabled && !instructions ? withCoreText(config, adapter) : config;
+  return enabled && !teamRules ? withCoreText(config, adapter) : config;
 }
 
 export async function readCatchUp(core: SessionCore, entry: Entry, nativeId: string, options?: Pick<NativeHistoryRequest, "includeCompletions" | "pendingTurnIds" | "pendingPrompts">): Promise<NativeHistory | null | undefined> {

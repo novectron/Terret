@@ -19,3 +19,13 @@ export const MemoryWrite = MemoryText.extend({ id: id.optional(), version: versi
 export const MemoryRead = z.strictObject({ id: id.optional(), offset: z.number().int().nonnegative().optional() });
 export const MemoryChange = z.object({ id, before: MemoryNote.nullable(), after: MemoryText.nullable() });
 export type MemoryChange = z.infer<typeof MemoryChange>;
+const session = z.object({ sessionId: z.string() });
+const ok = z.object({ ok: z.literal(true) });
+export const ProjectMemoryMethods = {
+  "memory.list": { params: session, result: z.object({ entries: z.array(MemoryEntry), invalid: z.array(z.string()) }) },
+  "memory.read": { params: session.extend({ id }), result: MemoryNote },
+  "memory.save": { params: session.extend({ note: MemoryWrite }), result: MemoryNote },
+  "memory.delete": { params: session.extend(MemoryTarget.shape), result: ok },
+  "memory.review": { params: session.extend({ id, action: z.enum(["accept", "dismiss"]), edit: MemoryText.optional(),
+    reviewedVersion: version.optional() }), result: z.object({ conflict: MemoryNote.nullable() }) },
+};

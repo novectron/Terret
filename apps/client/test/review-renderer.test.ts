@@ -100,6 +100,7 @@ beforeAll(async () => {
 
 it.each([
   "HTML export preserves formatted messages without active or remote content",
+  "shared notes can be edited without native files and proposals require approval",
   "project files restore keyboard selection and scripts require an explicit save",
   "Git actions display the reviewed destination and require confirmation",
   "approval buttons preserve the offered option IDs",

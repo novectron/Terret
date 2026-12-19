@@ -47,6 +47,7 @@ function proposalResult(callback: Propose | undefined, args: ProposeTeamParams) 
 
 export class TerretMcpServer implements TerretToolServers {
   teamTools?: (sessionId: string) => TeamToolContribution | undefined;
+  sharedTools?: (id: string, current: () => boolean) => ToolDefinition[];
   soloTools?: (id: string, current: () => boolean) => ToolDefinition[];
   sessionProposal?: (sessionId: string) => Propose | undefined;
   sessionDelegation?: (sessionId: string) => Delegate | undefined;
@@ -125,6 +126,7 @@ export class TerretMcpServer implements TerretToolServers {
         name, description, schema, strict: true, eager: name === "delegate_task",
         invoke: async args => mcpResult(await delegate(name, args, current)),
       });
+      definitions.push(...this.sharedTools?.(sessionId, teamCurrent ?? current) ?? []);
       if (!team) definitions.push(...this.soloTools?.(sessionId, current) ?? []);
       const instance = transport(name, definitions);
       return [{ kind: "sdk", name, ...preapproved, instance }];
@@ -133,7 +135,9 @@ export class TerretMcpServer implements TerretToolServers {
     const address = this.http.address();
     if (!address || typeof address === "string") throw new Error("Terret MCP endpoint is not listening");
     const token = randomBytes(32).toString("base64url");
-    const tools = team ? [] : this.soloTools?.(sessionId, () => this.sessionByToken.has(token)) ?? [];
+    const current = () => this.sessionByToken.has(token) && (!team || team.current());
+    const tools = this.sharedTools?.(sessionId, current) ?? [];
+    if (!team) tools.push(...this.soloTools?.(sessionId, current) ?? []);
     this.sessionByToken.set(token, { id: sessionId, tools, invocationIdKey: adapter?.mcpInvocationIdKey, team, propose, delegate });
     return [{
       kind: "http", name, url: `http://127.0.0.1:${address.port}${MCP_PATH}`, tokenEnvVar: "TERRET_MCP_TOKEN", token, ...preapproved,

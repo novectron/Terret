@@ -21,7 +21,7 @@ it.each(["claude", "codex"] as const)("shows a team draft after consent in %s au
   f.rpc.on("thread/start", ({ cwd }) => ({ ...threadStartResponse("thr_1", cwd), approvalsReviewer: "auto_review" }));
   const { id: sessionId } = await f.client.request("session.create", { projectId: f.project.id, harness, draft: { mode: "auto" } });
   const tools = harness === "claude" ? await f.claudeTools() : await f.codexTools();
-  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "search_chats", "read_chat", "report_fixes"]);
+  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "read_memory", "save_memory", "forget_memory", "search_chats", "read_chat", "report_fixes"]);
   expect((await tools.callTool({ name: "terret_guide" })).content).toEqual([
     expect.objectContaining({ text: expect.stringContaining("After dismissal") }),
   ]);

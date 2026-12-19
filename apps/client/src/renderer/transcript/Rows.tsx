@@ -11,6 +11,7 @@ import { ChildItem, DetachedChild } from "./ChildHistory.tsx";
 import { UserMessage, TOOL_ICON } from "./ItemView.tsx";
 import { TranscriptQuestion } from "./QuestionForm.tsx";
 import { RestoreFilesAction } from "./RestoreFiles.tsx";
+import { MemoryProposal } from "./MemoryProposal.tsx";
 import { TeamSuggestion } from "./TeamSuggestion.tsx";
 import { useTranscriptActions } from "./actions.ts";
 import { callsInStartOrder } from "./labels.ts";
@@ -71,6 +72,7 @@ function ItemRow({ item, steer, harness, work, all, prompt, canFork, final, ques
   const { fork } = useTranscriptActions();
   if (item.kind === "question") return question && <TranscriptQuestion item={item} sessionId={question.sessionId}
     activeTurnId={question.activeTurnId} unavailable={question.unavailable} />;
+  if (item.kind === "memory_change") return <MemoryProposal item={item} sessionId={suggestionSessionId} />;
   if (item.kind === "team_suggestion") return <TeamSuggestion item={item} sessionId={suggestionSessionId} />;
   const turnId = item.turnId;
   return <ChildItem item={item} prompt={prompt} steer={steer} final={final} harness={harness} work={work} all={all}

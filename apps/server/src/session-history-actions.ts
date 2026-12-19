@@ -72,7 +72,7 @@ async function forkFrom(core: SessionCore, parent: Entry, point?: ForkPoint, chi
       handle.cwd = childCwd;
     }
   } else projects.projectForSession(core, projectId);
-  const kept = items.filter(item => item.kind !== "team_suggestion" && !mapping.omittedItems?.has(item.id) &&
+  const kept = items.filter(item => item.kind !== "team_suggestion" && item.kind !== "memory_change" && !mapping.omittedItems?.has(item.id) &&
     !(item.turnId && mapping.omittedTurns?.has(item.turnId)));
   const turns = new Map(turnOrder(kept).map(id => [id, mapping.sourceTurns?.get(id) ?? id]));
   const now = Date.now();

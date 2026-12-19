@@ -2,6 +2,7 @@ import { CustomPalette, CustomPaletteId, HexColor, PaletteId } from "./palettes.
 import { DefaultsEdit, editDefaults, HarnessDefaults } from "./session-defaults.ts";
 import { ShortcutOverrides, ShortcutPatch, patchShortcuts } from "./shortcuts.ts";
 import { UpdatePolicy } from "./updates.ts";
+import { ProjectMemoryMode } from "./project-memory.ts";
 import { ChatScope } from "./chat-context.ts";
 import { z } from "zod";
 
@@ -36,6 +37,7 @@ export const DEFAULT_ACCENT = ACCENT_PRESETS[0].hex;
 const RetentionDays = z.number().int().min(1);
 const DelegationLimit = z.number().int().positive().nullable();
 const Integrations = z.object({
+  projectMemory: ProjectMemoryMode,
   chatAccess: ChatScope,
   /** Applies when a session next starts or resumes. */
   enabled: z.boolean(),
@@ -106,6 +108,7 @@ export const Settings = z.object({
       name: z.string(),
     }),
   integrations: Integrations.extend({
+    projectMemory: ProjectMemoryMode.default("propose"),
     chatAccess: ChatScope.default("referenced"),
     agentTeams: z.boolean().default(true),
     delegation: z.boolean().default(true),
@@ -157,7 +160,7 @@ export const defaultSettings = (): Settings => ({
   agents: {},
   acpAgents: {},
   profile: { name: "" },
-  integrations: { enabled: true, chatAccess: "referenced", syncConversations: false, agentTeams: true, delegation: true, delegationChildren: null, delegationDepth: null },
+  integrations: { enabled: true, projectMemory: "propose", chatAccess: "referenced", syncConversations: false, agentTeams: true, delegation: true, delegationChildren: null, delegationDepth: null },
   onboarding: { completed: false },
   server: { onLastClientDisconnect: "keep-running", continueAfterRestart: false },
   conversations: { autoTitle: true },

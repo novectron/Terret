@@ -16,6 +16,7 @@ import { Presets } from "../src/renderer/shell/Presets.tsx";
 import { Extensions } from "../src/renderer/shell/Extensions.tsx";
 import { McpSettings } from "../src/renderer/shell/McpSettings.tsx";
 import { HooksSettings } from "../src/renderer/shell/HooksSettings.tsx";
+import { MemoryProposal } from "../src/renderer/transcript/MemoryProposal.tsx";
 import { InstructionSheet } from "../src/renderer/shell/InstructionSheet.tsx";
 import { UpdateSettings } from "../src/renderer/shell/UpdateSettings.tsx";
 import { OnboardingSheet } from "../src/renderer/shell/OnboardingSheet.tsx";
@@ -223,6 +224,38 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     finally { root.unmount(); useConnection.setState({ client: undefined }); useTranscriptState.setState({ chats: {} }); }
   };
 
+
+  await test("shared notes can be edited without native files and proposals require approval", async render => {
+    draftWorkspace();
+    const session = menuSession("project", "other");
+    const note = { category: "Project", title: "Keyboard navigation", body: "Restore focus to the field that opened the sheet." };
+    const writes: unknown[] = [];
+    connect((method, params) => {
+      if (method === "memory.list") return { entries: [{ id: "one", ...note }], invalid: [] };
+      if (method === "memory.read") return { id: "one", version: "first", ...note };
+      if (method === "memory.save" || method === "memory.review") { writes.push(params); return { conflict: null }; }
+      throw new Error(method);
+    });
+    useConnection.setState({ settings: defaultSettings() });
+    render(<InstructionSheet client={useConnection.getState().client!} session={session} onClose={() => {}} />);
+    await waitForUi(() => !!button(".shared-memory .instruction-file"), "Missing shared note");
+    click(".shared-memory .instruction-file");
+    await waitForUi(() => !!button(".shared-note textarea"), "Missing note editor");
+    edit(".shared-note textarea", "Restore focus on close.");
+    await nativeKey("Tab");
+    check(document.activeElement?.textContent === "Delete…", "Note editor lost keyboard focus");
+    click(".shared-memory .btn-filled");
+    await wait(25);
+    check(JSON.stringify(writes).includes("Restore focus on close."), "Missing edited body");
+    const card = item("change", { kind: "memory_change", projectId: "p", state: "pending",
+      change: { id: "08da92ec-c77e-4725-9bba-3dc21601da07", before: null, after: note } });
+    if (card.kind !== "memory_change") throw new Error("Missing proposal");
+    render(<MemoryProposal item={card} sessionId={session.id} />);
+    check(writes.length === 1, "Proposal saved automatically");
+    click(".team-suggestion .btn-filled");
+    await wait(15);
+    check(JSON.stringify(writes).includes('"accept"'), "Approval was not sent");
+  });
 
   await test("project files restore keyboard selection and scripts require an explicit save", async render => {
     draftWorkspace();
@@ -680,6 +713,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       if (method === "extensions.inspect") return { details: [], options: [] };
       if (method === "mcp.config") return { rows: [{ name: "Example", scope: "user", transport: "http", credentialsSet: false, version: "v1", editable: true }], scopes: [] };
       if (method === "hooks.list") return { rows: [{ id: "one", event: "Stop", editable: true, enabled: true }], notices: [], types: [], runs: [] };
+      if (method === "memory.list") return { entries: [], invalid: [] };
       if (method === "instructions.list") return [{ id: "doc", scope: "user", path: "Notes", edit: {} }];
       if (method === "instructions.read") return { version: "v1", text: "Example" };
       if (method === "session.memory" && (args as ParamsOf<"session.memory">).action.kind === "status") return { canReset: true, consolidatedThreads: 1 };

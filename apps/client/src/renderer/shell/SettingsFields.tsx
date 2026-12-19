@@ -121,6 +121,14 @@ export function ChatAccessField({ value, onChange }: Field<Settings["integration
 export function IntegrationOptions({ value, onChange }: Field<Settings["integrations"], Partial<Settings["integrations"]>>) {
   if (!value.enabled) return null;
   return <>
+    <FormRow label="Shared project memory" help="Agents across providers can read this project’s notes. Automatic lets them edit or delete notes without approval.">
+      <select className="settings-name memory-choice" aria-label="Shared project memory" value={value.projectMemory}
+        onChange={event => onChange({ projectMemory: event.target.value as typeof value.projectMemory })}>
+        <option value="off">Off</option>
+        <option value="propose">Propose changes</option>
+        <option value="automatic">Automatic</option>
+      </select>
+    </FormRow>
     <ChatAccessField value={value.chatAccess} onChange={chatAccess => onChange({ chatAccess })} />
     {([["agentTeams", "Agent teams"], ["delegation", "Delegation"]] as const).map(([key, label]) =>
       <FormRow key={key} label={label} help={key === "delegation"

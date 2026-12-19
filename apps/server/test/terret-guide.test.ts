@@ -115,7 +115,7 @@ describe("Terret guide", () => {
     const create = vi.spyOn(codex, "createSession");
     const server = new TerretServer({ dataDir: folder(), ephemeral: true, harnesses: [codex] });
     await server.start();
-    server.settings.update({ integrations: { delegation: false } });
+    server.settings.update({ integrations: { delegation: false, projectMemory: "off" } });
     onTestFinished(() => server.stop());
     const sessions = server.sessions;
     const project = sessionOpsProjects.addProject(sessions, config.cwd);

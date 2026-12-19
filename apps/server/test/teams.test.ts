@@ -117,7 +117,7 @@ describe("Terret fabric host", () => {
     expect(f.rpc.calls("turn/start")[0].input[0].text).toContain("Your teammates are Mira");
     const claude = await f.claudeTools(), codex = await f.codexTools();
     const list = (await claude.listTools()).tools;
-    const expected = ["terret_guide", ...teamTools.map(tool => tool.name)].sort();
+    const expected = ["terret_guide", "read_memory", "save_memory", "forget_memory", ...teamTools.map(tool => tool.name)].sort();
     expect(list.map(tool => tool.name).sort()).toEqual(expected);
     expect((await codex.listTools()).tools.map(tool => tool.name).sort()).toEqual(expected);
     expect(list.filter(tool => tool._meta?.["anthropic/alwaysLoad"]).map(tool => tool.name).sort()).toEqual(["my_status", "send_message", "terret_guide"]);
@@ -699,7 +699,7 @@ describe("Terret fabric host", () => {
     await f.client.request("settings.set", { integrations: { delegation: false } });
     const ordinary = await f.client.request("session.create", { projectId: f.project.id, harness: "claude", draft: { mode: "ask" } });
     const solo = await f.claudeTools();
-    expect((await solo.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat", "report_fixes"]);
+    expect((await solo.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "read_memory", "save_memory", "forget_memory", "search_chats", "read_chat", "report_fixes"]);
     const conversion = { sessionId: ordinary.id, displayName: "Ada" };
     await expect(f.client.request("team.fromSession", { ...conversion, agents: [{ ...mira, displayName: "aDa" }] }))
       .rejects.toThrow(/distinct agent names/);
@@ -708,7 +708,7 @@ describe("Terret fabric host", () => {
     expect(added.members.map(m => m.displayName)).toEqual(["Ada", "Mira", "Theo"]);
     await vi.waitFor(() => expect(f.sdk.last().inputs).toHaveLength(1));
     const q = f.sdk.last(), former = await f.claudeTools(q);
-    expect((await former.listTools()).tools).toHaveLength(1 + teamTools.length);
+    expect((await former.listTools()).tools).toHaveLength(4 + teamTools.length);
     expect(blocks(q, 0)).toEqual([
       { type: "text", text: expect.stringContaining(teamManual[0]) },
       { type: "text", text: expect.stringContaining("Draft the team's Goal") },
@@ -744,7 +744,7 @@ describe("Terret fabric host", () => {
     expect((await f.client.request("team.get", { teamId })).members.map(m => m.displayName)).toEqual(["Mira", "Theo"]);
     expect((await f.client.request("session.subscribe", { sessionId: ordinary.id })).summary.team).toBeUndefined();
     expect((await former.callTool({ name: "my_status" })).isError).toBe(true);
-    expect((await (await f.claudeTools()).listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat", "report_fixes"]);
+    expect((await (await f.claudeTools()).listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "read_memory", "save_memory", "forget_memory", "search_chats", "read_chat", "report_fixes"]);
     await f.client.request("session.send", { sessionId: ordinary.id, input: text("private after leaving") });
     const afterLeaving = f.sdk.last();
     expect(blocks(afterLeaving, 0)).toEqual([{ type: "text", text: expect.stringContaining("This chat no longer has Terret teammates.") }, ...text("private after leaving")]);
