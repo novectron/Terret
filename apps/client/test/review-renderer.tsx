@@ -3746,18 +3746,20 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     }
   });
 
-  await test("team permission details open in one click without approving the request", async render => {
+  await test("team permissions show context and open the specific request in chat", async render => {
     const member = TeamDetail.shape.members.element.parse({ sessionId: "m", harness: "claude", displayName: "Mira", presence: "blocked", held: false });
     const request = { id: "r", title: "Run a command", kind: "command", command: "git status", reason: null,
       defaultToNo: false, outsideFolders: false, allowDeny: true, asksAccess: false, mainCopy: false } as const;
-    render(<RequestItem member={member} request={request} announce={() => {}} />);
-    const card = () => document.querySelector(".work-card")!.textContent!;
-    const toggle = button('.work-card [aria-expanded="false"]');
-    toggle.focus();
-    click('.work-card [aria-expanded="false"]');
-    check(document.activeElement === toggle && card().includes("git status") && card().includes("Allow once"), "Details did not open in place");
-    click('.work-card [aria-expanded="true"]');
-    check(!card().includes("git status") && !card().includes("Allow once"), "Hiding details left an approval exposed");
+    const saved = useWorkspace.getState().select;
+    let target: unknown;
+    useWorkspace.setState({ select: (id, requestId) => { target = [id, requestId]; } });
+    try {
+      render(<RequestItem member={member} request={request} announce={() => {}} />);
+      const card = document.querySelector(".work-card")!.textContent!;
+      check(card.includes("git status") && card.includes("Allow once"), "Missing inline command");
+      click(".work-actions button:last-child");
+      check(JSON.stringify(target) === '["m","r"]', "Review did not target the original request");
+    } finally { useWorkspace.setState({ select: saved }); }
   });
 
   await test("unconfirmed team messages offer a single explicit resend", async render => {

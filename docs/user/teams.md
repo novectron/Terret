@@ -16,4 +16,6 @@ Follow discussions in **Threads**. Mention an agent with `@` in General. Open th
 
 Use an avatar to hold or resume a member. **Team options → Stop team…** interrupts all members and holds deliveries. Resume each member from its avatar.
 
+The Action Center shows short commands and simple tools with **Deny** and **Allow once**. **Review in chat** opens the original request with the agent’s full set of choices. For file changes, choose **Review changes** to inspect the proposed diff before approving it.
+
 Choose **Team options → Archive team** to hide a stopped or finished team on this device. Its chats, tasks and checkpoints stay intact. Choose **Restore** in **Archive** to return it to the sidebar. Restoring leaves held agents on hold.

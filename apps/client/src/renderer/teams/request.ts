@@ -9,7 +9,7 @@ export function fitsInlineCommand(command: string): boolean {
   return !!command.trim() && lines.reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 42)), 0) <= 6;
 }
 
-export function canAnswerInline(request: TeamRequest): boolean {
+export function canDenyInline(request: TeamRequest): boolean {
   if (request.kind === "summary" || !request.allowDeny || request.defaultToNo || request.outsideFolders || request.asksAccess || request.mainCopy) return false;
   switch (request.kind) {
     case "command": return fitsInlineCommand(request.command);
@@ -18,6 +18,11 @@ export function canAnswerInline(request: TeamRequest): boolean {
     case "tool": return !request.hasDetails;
     default: return false;
   }
+}
+
+export function canAnswerInline(request: TeamRequest): boolean {
+  // The team summary lists paths. Only the member's chat has the proposed diff.
+  return request.kind !== "file_change" && canDenyInline(request);
 }
 
 /** Why a request has to be answered in chat, in a few words the person can act on. */
@@ -33,7 +38,7 @@ export function chatReason(request: TeamRequest): string | null {
     case "question": return "Asks you a question.";
     case "mcp_elicitation": return "Asks you to fill in a form.";
     case "plan_approval": return "Asks you to approve a plan.";
-    case "file_change": return !request.allowDeny ? "Needs more than Allow or Deny." : request.changes.length ? "Many files: review them in chat." : "Review the changes in chat.";
+    case "file_change": return request.changes.length > inlineFileLimit ? "Many files: review them in chat." : null;
     case "tool": return request.allowDeny ? "Review the tool details in chat." : "Needs more than Allow or Deny.";
     default: return null;
   }

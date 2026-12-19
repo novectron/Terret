@@ -11,17 +11,18 @@ const base = { ...label, defaultToNo: false, outsideFolders: false, allowDeny: t
 const render = (request: TeamRequest) => renderToStaticMarkup(createElement(RequestItem, { member, request, announce() {} }));
 
 describe("Action center native requests", () => {
-  it("keeps commands and Allow once hidden until expanded and sends long commands to chat", () => {
+  it("shows complete short commands and sends long commands to chat", () => {
     const command = Array(5).fill("echo first").concat("echo next && echo last").join("\r\n");
     const request = { ...base, kind: "command", command } as const;
     expect(canAnswerInline(request)).toBe(true);
     const html = render(request);
-    expect(html).not.toContain("echo first");
-    expect(html).toContain("Show details");
+    expect(html).toContain("echo first");
+    expect(html).not.toContain("Show details");
     expect(html).toContain("Mira asks permission");
-    expect(html).not.toContain("Allow once");
+    expect(html).toContain("Allow once");
     expect(html).toContain(">Deny</button>");
-    expect(html).not.toMatch(/Always allow|Review in chat|<kbd/);
+    expect(html).toContain("Review in chat");
+    expect(html).not.toMatch(/Always allow|<kbd/);
     for (const long of [command + "\nlast", "x\r".repeat(6) + "last", "echo " + "x".repeat(300) + " && echo last"]) {
       const item = { ...request, command: long, title: "Run " + long };
       expect(canAnswerInline(item)).toBe(false);
@@ -30,19 +31,20 @@ describe("Action center native requests", () => {
     }
   });
 
-  it("keeps file paths and tool names hidden until expanded", () => {
+  it("shows paths but reserves file approval for the full diff", () => {
     const changes = [{ kind: "move" as const, path: "before.ts", movePath: "after.ts" }];
     const files = { ...base, kind: "file_change" as const, changes };
     const tool = { ...base, kind: "tool" as const, name: "Read", hasDetails: false };
-    expect(canAnswerInline(files)).toBe(true);
-    expect(render(files)).not.toMatch(/before\.ts|after\.ts|Allow once/);
+    expect(canAnswerInline(files)).toBe(false);
+    expect(render(files)).toMatch(/before\.ts.*after\.ts.*Deny.*Review changes/);
+    expect(render(files)).not.toContain("Allow once");
     expect(canAnswerInline(tool)).toBe(true);
-    expect(render(tool)).not.toMatch(/Read|Allow once/);
+    expect(render(tool)).toMatch(/Read.*Allow once/);
     for (const request of [files, tool, { ...base, kind: "command", command: "ls" } as const]) {
       for (const guard of [{ defaultToNo: true }, { outsideFolders: true }, { allowDeny: false }]) {
         const item = { ...request, ...guard };
         expect(canAnswerInline(item)).toBe(false);
-        expect(render(item)).toContain("Review in chat");
+        expect(render(item)).toContain(request.kind === "file_change" ? "Review changes" : "Review in chat");
         expect(render(item)).not.toMatch(/Allow once|>Deny</);
       }
     }
@@ -53,7 +55,7 @@ describe("Action center native requests", () => {
     for (const item of [...forms, TeamRequest.parse({ ...label, kind: "summary" }), { ...base, kind: "file_change", changes: [] } satisfies TeamRequest,
       { ...base, kind: "command", command: "" } as const]) {
       expect(canAnswerInline(item)).toBe(false);
-      expect(render(item)).toContain("Review in chat");
+      expect(render(item)).toContain(item.kind === "file_change" ? "Review changes" : "Review in chat");
       expect(render(item)).not.toMatch(/Allow once|>Deny</);
     }
   });
@@ -85,7 +87,7 @@ describe("Action center native requests", () => {
     const many = { ...base, kind: "file_change" as const, changes };
     expect(canAnswerInline(many)).toBe(false);
     expect(chatReason(many)).toBe("Many files: review them in chat.");
-    expect(canAnswerInline({ ...many, changes: changes.slice(0, 6) })).toBe(true);
+    expect(canAnswerInline({ ...many, changes: changes.slice(0, 6) })).toBe(false);
     const grant = { ...many, changes: changes.slice(0, 1), asksAccess: true };
     expect(canAnswerInline(grant)).toBe(false);
     expect(chatReason(grant)).toBe("Asks for more access.");
@@ -95,6 +97,6 @@ describe("Action center native requests", () => {
     const placeholder = { ...base, kind: "command" as const, command: "" };
     expect(canAnswerInline(placeholder)).toBe(false);
     expect(chatReason(placeholder)).toBe("No command to show here.");
-    expect(render({ ...base, kind: "command", command: "npm test", reason: "Run the release tests" })).not.toContain("Run the release tests");
+    expect(render({ ...base, kind: "command", command: "npm test", reason: "Run the release tests" })).toContain("Run the release tests");
   });
 });
