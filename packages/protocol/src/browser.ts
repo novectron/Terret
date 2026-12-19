@@ -32,17 +32,31 @@ export const BrowserState = z.strictObject({
 export type BrowserState = z.infer<typeof BrowserState>;
 
 const tab = z.uuid();
-const ref = z.string().max(60);
+const ref = z.string().min(1).max(60);
 const url = z.string().min(1).max(8192);
+const term = z.string().trim().min(1).max(240).optional();
+const position = {
+  tabId: tab, ref: ref.optional(), x: coordinate.optional(), y: coordinate.optional(), screenshotId: z.uuid().optional(),
+};
+function singleTarget(args: { ref?: string; x?: number; y?: number; screenshotId?: string }) {
+  return args.ref !== undefined ? args.x === undefined && args.y === undefined && !args.screenshotId
+    : args.x !== undefined && args.y !== undefined;
+}
+const target = z.strictObject(position).refine(singleTarget, "Supply either ref or x and y.");
 export const BrowserActions = {
   tabs: z.strictObject({ action: z.enum(["list", "new", "close", "select"]), tabId: tab.optional(), url: url.optional() }),
   navigate: z.strictObject({ tabId: tab, url }),
   snapshot: z.strictObject({ tabId: tab }),
-  click: z.strictObject({ tabId: tab, ref }),
+  find: z.strictObject({ tabId: tab, query: term, label: term, role: term, exact: z.boolean().optional() })
+    .refine(args => !!(args.query || args.role || args.label), "Enter a query, label or role."),
+  click: target,
   type: z.strictObject({ tabId: tab, ref, text: z.string().max(4000) }),
   press_key: z.strictObject({ tabId: tab, ref, key: z.enum(["Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]) }),
-  hover: z.strictObject({ tabId: tab, ref }),
-  drag: z.strictObject({ tabId: tab, ref, to: ref }),
+  hover: target,
+  drag: z.strictObject({ ...position, to: ref.optional(), toX: coordinate.optional(), toY: coordinate.optional() })
+    .refine(args => singleTarget(args) && (args.ref !== undefined
+      ? !!args.to && args.toX === undefined && args.toY === undefined
+      : args.to === undefined && args.toX !== undefined && args.toY !== undefined), "Supply ref and to or x, y, toX and toY."),
   scroll: z.strictObject({ tabId: tab, delta: z.int().min(-2400).max(2400) }),
   screenshot: z.strictObject({ tabId: tab }),
   console: z.strictObject({ tabId: tab }),
@@ -51,7 +65,7 @@ export const BrowserActions = {
 };
 const command = <K extends keyof typeof BrowserActions>(op: K) => z.strictObject({ op: z.literal(op), args: BrowserActions[op] });
 export const BrowserOperation = z.discriminatedUnion("op", [
-  command("tabs"), command("navigate"), command("snapshot"), command("click"), command("type"), command("press_key"),
+  command("tabs"), command("navigate"), command("snapshot"), command("find"), command("click"), command("type"), command("press_key"),
   command("hover"), command("drag"), command("scroll"), command("screenshot"), command("console"), command("network"), command("viewport"),
 ]);
 export type BrowserOperation = z.infer<typeof BrowserOperation>;
