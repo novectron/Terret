@@ -16,6 +16,7 @@ window.addEventListener("focusout", e => historyFocus(e.relatedTarget));
 
 const bridge: TerretBridge = {
   browser: (sessionId, command) => ipcRenderer.invoke(IPC.browser, sessionId, command),
+  answerBrowser: (sessionId, answer) => ipcRenderer.invoke(IPC.answerBrowser, sessionId, answer),
   onBrowser(listener) {
     const handler = (_event: IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state);
     ipcRenderer.on(IPC.browserState, handler);

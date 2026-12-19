@@ -1,15 +1,16 @@
 import type { TerretClient } from "@terret/client-sdk";
-import { BrowserRequest, BrowserResult, type BrowserState } from "@terret/protocol";
+import { BrowserRequest, BrowserResult, type BrowserPrompt, type BrowserState } from "@terret/protocol";
 
 type Grant = {
   id: string;
   origins: Set<string>;
   request?: { id: string; controller: AbortController };
-  question?: { id: string; label: string; origin: string; answer(approved: boolean): void };
+  question?: { prompt: BrowserPrompt; answer(approved: boolean): void };
 };
 export type Controls = {
   signal: AbortSignal;
   allowed(url: string): boolean;
+  authorize(origin: string): Promise<boolean>;
   confirm(origin: string, label: string): Promise<boolean>;
   check(): void;
 };
@@ -53,10 +54,9 @@ export function browserAccess(changed: (id: string) => void, removed: (id: strin
 
   function state(id: string): Pick<BrowserState, "access" | "origins" | "pending"> {
     const grant = active.get(id);
-    const prompt = grant?.question;
     return {
-      access: grant ? "allowed" : paused.has(id) ? "paused" : "off", origins: Array.from(grant?.origins ?? []),
-      pending: prompt && { requestId: prompt.id, label: prompt.label, origin: prompt.origin },
+      access: grant?.origins.size ? "allowed" : paused.has(id) ? "paused" : "off", origins: Array.from(grant?.origins ?? []),
+      pending: grant?.question?.prompt,
     };
   }
 
@@ -71,23 +71,34 @@ export function browserAccess(changed: (id: string) => void, removed: (id: strin
     function check() {
       if (signal.aborted || active.get(id) !== grant || Date.now() >= expires) throw Error("Access expired.");
     }
+    const ask = (prompt: BrowserPrompt): Promise<boolean> => {
+      check();
+      if (grant.question) return Promise.resolve(false);
+      return new Promise(resolve => {
+        const abort = () => answer(false);
+        const answer = (approved: boolean) => {
+          signal.removeEventListener("abort", abort);
+          grant.question = undefined;
+          changed(id);
+          resolve(approved);
+        };
+        signal.addEventListener("abort", abort, { once: true });
+        grant.question = { prompt, answer };
+        changed(id);
+      });
+    };
     try {
       const result = await execute(input, {
         signal, check, allowed: url => grant.origins.has(new URL(url).origin),
-        confirm(origin, label) {
+        confirm: (origin, label) => ask({ requestId: crypto.randomUUID(), origin, label }),
+        async authorize(origin) {
           check();
-          return new Promise(resolve => {
-            const abort = () => answer(false);
-            function answer(approved: boolean) {
-              signal.removeEventListener("abort", abort);
-              grant!.question = undefined;
-              changed(id);
-              resolve(approved);
-            }
-            signal.addEventListener("abort", abort, { once: true });
-            grant.question = { id: crypto.randomUUID(), origin, label, answer };
-            changed(id);
-          });
+          if (grant.origins.has(origin)) return true;
+          if (!await ask({ requestId: crypto.randomUUID(), origin, label: "Access this site?", site: true })) return false;
+          check();
+          grant.origins.add(origin);
+          changed(id);
+          return true;
         },
       });
       check();
@@ -102,14 +113,24 @@ export function browserAccess(changed: (id: string) => void, removed: (id: strin
 
   function connect(connection: TerretClient) {
     client = connection;
+    void connection.request("browser.host", {}).catch(() => {});
     connection.on("browser.request", raw => {
       const request = BrowserRequest.safeParse(raw);
       if (!request.success || connection !== client) return;
-      const { sessionId, grant, requestId } = request.data;
-      void handle(request.data).then(result => {
-        if (client === connection && active.get(sessionId)?.id === grant)
-          return connection.request("browser.reply", { sessionId, grant, requestId, result });
-      }).catch(() => revoke(sessionId));
+      const { sessionId, grant, requestId, initial, operation } = request.data;
+      if (initial && !active.has(sessionId) && operation.op === "tabs" && operation.args.action === "new") {
+        if (paused.has(sessionId)) {
+          void connection.request("browser.bind", { sessionId, grant, enable: false }).catch(() => {});
+          return;
+        }
+        active.set(sessionId, { id: grant, origins: new Set() });
+      }
+      void handle(request.data).then(async result => {
+        if (client !== connection || active.get(sessionId)?.id !== grant) return;
+        await connection.request("browser.reply", { sessionId, grant, requestId, result });
+        const current = active.get(sessionId);
+        if (current?.id === grant && !current.origins.size && !current.request) revoke(sessionId);
+      }).catch(() => { if (active.get(sessionId)?.id === grant) revoke(sessionId); });
     });
     connection.on("browser.cancel", ({ sessionId, grant, requestId }) => {
       const current = active.get(sessionId);
@@ -125,8 +146,8 @@ export function browserAccess(changed: (id: string) => void, removed: (id: strin
   }
 
   function answer(id: string, requestId: string, approved: boolean) {
-    const prompt = active.get(id)?.question;
-    if (prompt?.id === requestId) prompt.answer(approved);
+    const question = active.get(id)?.question;
+    if (question?.prompt.requestId === requestId) question.answer(approved);
   }
   return { connect, revoke, state, allow, answer };
 }

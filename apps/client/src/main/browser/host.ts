@@ -1,5 +1,5 @@
 import { dialog, WebContentsView, type BrowserWindow } from "electron";
-import { BrowserControl, BrowserState, type BrowserBounds, type BrowserPointer, type BrowserRequest, type BrowserResult } from "@terret/protocol";
+import { BrowserAnswer, BrowserControl, BrowserState, type BrowserBounds, type BrowserPointer, type BrowserRequest, type BrowserResult } from "@terret/protocol";
 import { IPC } from "../../shared/bridge.ts";
 import { allowedRequest, pageUrl } from "./network.ts";
 import { browserProfile } from "./profile.ts";
@@ -14,6 +14,7 @@ export type Tab = {
   error?: string;
   url: string;
   revision: number;
+  redirect?: (url: string) => void;
 };
 type Chat = { tabs: Map<string, Tab>; active: string | null; pointer?: BrowserPointer };
 const blank = (): Tab => ({ id: crypto.randomUUID(), url: "", local: null, revision: 0 });
@@ -26,9 +27,9 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
   const access = browserAccess(changed, remove, execute);
 
   async function execute({ sessionId, operation }: BrowserRequest, controls: Controls): Promise<BrowserResult> {
-    const chat = chats.get(sessionId);
-    const unavailable = { error: true, text: "Open the site and allow control in this chat first." };
-    if (!chat) return unavailable;
+    const unavailable = { error: true, text: "Browser tab unavailable. List approved tabs or request a new tab." };
+    if (!window || window.isDestroyed()) return unavailable;
+    const chat = chatFor(sessionId);
     const granted = (tab: Tab) => !!tab.view && !tab.error && !!tab.url && controls.allowed(tab.url) &&
       !tab.view.webContents.isLoadingMainFrame() && controls.allowed(tab.view.webContents.getURL());
     const args = operation.args;
@@ -39,15 +40,14 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
       }
       if (operation.args.action === "new") {
         const input = operation.args.url;
-        if (!input || !controls.allowed(pageUrl(input).url.href)) return unavailable;
+        if (!input) return unavailable;
         const tab = blank();
-        chat.tabs.set(tab.id, tab);
         try {
-          const settled = await navigate(sessionId, tab, input, controls);
+          const settled = await visit(sessionId, tab, input, controls);
+          if (settled === undefined) return declined;
           return { text: JSON.stringify({ tabId: tab.id, settled }) };
-        } catch (error) {
-          if (!controls.signal.aborted) close(sessionId, tab.id);
-          throw error;
+        } finally {
+          if (!tab.view) close(sessionId, tab.id);
         }
       }
     }
@@ -60,12 +60,46 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
       return { text: "Tab updated." };
     }
     if (operation.op === "navigate") {
-      const target = pageUrl(operation.args.url);
-      if (!controls.allowed(target.url.href) || target.local !== tab.local) return unavailable;
-      const settled = await navigate(sessionId, tab, target.url.href, controls);
+      const settled = await visit(sessionId, tab, operation.args.url, controls);
+      if (settled === undefined) return declined;
       return { text: settled ? "Page settled. Request a fresh snapshot." : "Page still loading or changing. Check again before acting." };
     }
     return withDriver(tab, chat, driver => driver.run(operation, controls));
+  }
+
+  function chatFor(id: string): Chat {
+    const chat = chats.get(id) ?? { tabs: new Map(), active: null };
+    chats.set(id, chat);
+    return chat;
+  }
+
+  const declined = { error: true, text: "Site access declined. Stop browsing this site." };
+
+  // Explicit browser navigations are GETs. Pause before following a redirect into another
+  // origin, including a different local port, which needs its own isolated profile.
+  async function visit(sessionId: string, tab: Tab, input: string, controls: Controls) {
+    const chat = chats.get(sessionId)!;
+    for (let hops = 0; hops < 10; hops++) {
+      const { url, local } = pageUrl(input);
+      const revision = tab.revision;
+      if (local && Number(url.port) === await reservedPort()) throw Error("This port belongs to Terret.");
+      if (!await controls.authorize(url.origin)) return;
+      controls.check();
+      if (revision !== tab.revision || chats.get(sessionId) !== chat) throw Error("Tab changed.");
+      chat.tabs.set(tab.id, tab);
+      chat.active ??= tab.id;
+      let redirect: string | undefined;
+      tab.redirect = target => { redirect = target; };
+      try {
+        const settled = await navigate(sessionId, tab, url.href, controls);
+        if (!redirect) return settled;
+      } catch (err) {
+        if (!redirect) throw err;
+      } finally { tab.redirect = undefined; }
+      controls.check();
+      input = redirect;
+    }
+    throw Error("Too many redirects.");
   }
 
   async function withDriver<T>(tab: Tab, chat: Chat, action: (driver: ReturnType<typeof pageDriver>) => Promise<T>) {
@@ -200,7 +234,12 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
         }
       };
       wc.on("will-frame-navigate", guard);
-      wc.on("will-redirect", guard);
+      wc.on("will-redirect", event => {
+        if (event.isMainFrame && tab.redirect && tab.view === view && URL.parse(event.url)?.origin !== URL.parse(tab.url)?.origin) {
+          event.preventDefault();
+          tab.redirect(event.url);
+        } else guard(event);
+      });
       wc.on("did-navigate", update);
       wc.on("did-navigate-in-page", update);
       wc.on("page-title-updated", refresh);
@@ -227,8 +266,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
 
   async function command(sessionId: string, raw: unknown) {
     const action = BrowserControl.parse(raw);
-    const chat: Chat = chats.get(sessionId) ?? { tabs: new Map(), active: null };
-    chats.set(sessionId, chat);
+    const chat = chatFor(sessionId);
     const tab = chat.active ? chat.tabs.get(chat.active) : undefined;
     if (action.type === "appearance") {
       chat.pointer = action.pointer;
@@ -239,7 +277,6 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
           pageUrl(tab.view.webContents.getURL()).url.origin !== action.origin) throw Error("Page changed.");
       await access.allow(sessionId, action.origin);
     } else if (action.type === "take" || action.type === "stop") access.revoke(sessionId, action.type === "take");
-    else if (action.type === "answer") access.answer(sessionId, action.requestId, action.allow);
     else if (action.type === "show") {
       if (action.bounds) shown = { sessionId, bounds: action.bounds };
       else if (shown?.sessionId === sessionId) shown = undefined;
@@ -274,5 +311,9 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     return state(sessionId);
   }
   function hide() { shown = undefined; layout(); }
-  return { attach, command, hide, connect: access.connect };
+  function answer(sessionId: string, raw: unknown) {
+    const { requestId, allow } = BrowserAnswer.parse(raw);
+    access.answer(sessionId, requestId, allow);
+  }
+  return { attach, command, hide, answer, connect: access.connect };
 }

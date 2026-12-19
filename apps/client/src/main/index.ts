@@ -216,6 +216,8 @@ function startDesktop() {
 
   let backupOperation: Promise<boolean> | undefined;
   handle(IPC.openExternal, (_window, url: unknown) => openExternal(url));
+  // The Action Center can answer a specific pending question without selecting the member's chat.
+  handle(IPC.answerBrowser, (_window, sessionId: string, answer: unknown) => browser.answer(sessionId, answer));
   handle(IPC.browser, (_window, sessionId: string, command: unknown) => {
     if (!sessionId || sessionId !== selected) throw Error("Select this chat to use its browser.");
     return browser.command(sessionId, command);

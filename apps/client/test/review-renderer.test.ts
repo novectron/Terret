@@ -223,6 +223,7 @@ it.each([
   "the right panel resizes from its edge and a double-click restores the default",
   "checkpoints list changed turns newest first and lead to their changes and restore",
   "usage opens on the chat it came from and narrows by agent and period",
+  "a site request can be answered from chat without opening the browser first",
   "browser tabs keep the selected page in view and the address field focused",
   "panel tabs switch, expand over the conversation and fall back when their feature goes away",
   "child history loads on expansion",

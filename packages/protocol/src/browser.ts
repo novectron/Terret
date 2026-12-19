@@ -11,21 +11,26 @@ export type BrowserPointer = z.infer<typeof BrowserPointer>;
 const coordinate = z.int().min(0).max(32768);
 export const BrowserBounds = z.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate });
 export type BrowserBounds = z.infer<typeof BrowserBounds>;
+export const BrowserAnswer = z.strictObject({ type: z.literal("answer"), requestId: z.uuid(), allow: z.boolean() });
+export type BrowserAnswer = z.infer<typeof BrowserAnswer>;
 export const BrowserControl = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("appearance"), pointer: BrowserPointer }),
   z.strictObject({ type: z.literal("allow"), tabId: z.uuid(), origin: z.string().max(8192) }),
   z.strictObject({ type: z.enum(["take", "stop"]) }),
-  z.strictObject({ type: z.literal("answer"), requestId: z.uuid(), allow: z.boolean() }),
   z.strictObject({ type: z.literal("show"), bounds: BrowserBounds.nullable() }),
   z.strictObject({ type: z.literal("navigate"), url: z.string().trim().min(1).max(8192) }),
   z.strictObject({ type: z.enum(["new", "reload", "back", "forward", "external", "clear", "state"]) }),
   z.strictObject({ type: z.enum(["select", "close"]), tabId: z.uuid() }),
 ]);
 export type BrowserControl = z.infer<typeof BrowserControl>;
+export const BrowserPrompt = z.strictObject({
+  requestId: z.uuid(), label: z.string(), origin: z.string(), site: z.boolean().optional(),
+});
+export type BrowserPrompt = z.infer<typeof BrowserPrompt>;
 export const BrowserState = z.strictObject({
   sessionId: z.string(), active: z.string().nullable(),
   access: z.enum(["off", "allowed", "paused"]), origins: z.array(z.string()),
-  pending: z.strictObject({ requestId: z.uuid(), label: z.string(), origin: z.string() }).optional(),
+  pending: BrowserPrompt.optional(),
   tabs: z.array(z.strictObject({ id: z.uuid(), title: z.string(), url: z.string(), loading: z.boolean(),
     back: z.boolean(), forward: z.boolean(), local: z.boolean(), error: z.string().optional() })),
 });
@@ -71,7 +76,7 @@ export const BrowserOperation = z.discriminatedUnion("op", [
 export type BrowserOperation = z.infer<typeof BrowserOperation>;
 const binding = z.strictObject({ sessionId: z.string().min(1), grant: z.uuid() });
 const request = binding.extend({ requestId: z.uuid() });
-export const BrowserRequest = request.extend({ operation: BrowserOperation, expires: z.int().positive() });
+export const BrowserRequest = request.extend({ operation: BrowserOperation, expires: z.int().positive(), initial: z.literal(true).optional() });
 export type BrowserRequest = z.infer<typeof BrowserRequest>;
 export const BrowserResult = z.strictObject({
   text: z.string().max(32000), error: z.boolean().optional(),
@@ -80,6 +85,7 @@ export const BrowserResult = z.strictObject({
 export type BrowserResult = z.infer<typeof BrowserResult>;
 const accepted = z.strictObject({ accepted: z.boolean() });
 export const BrowserMethods = {
+  "browser.host": { params: z.strictObject({}), result: accepted },
   "browser.bind": { params: binding.extend({ enable: z.boolean() }), result: accepted },
   "browser.reply": { params: request.extend({ result: BrowserResult }), result: accepted },
 };
