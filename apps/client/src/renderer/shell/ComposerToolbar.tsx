@@ -1,8 +1,7 @@
 import { Button, IconButton } from "../ui/primitives.tsx";
-import { needsSandboxSetup, binding, PermissionMode, type HarnessInfo, type SessionSettings, type SessionSummary } from "@terret/protocol";
+import { needsSandboxSetup, binding, PermissionMode, type HarnessInfo, type SessionSettings } from "@terret/protocol";
 import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { reviewDisabled, SessionReviewSheet } from "../panels/ReviewAction.tsx";
 import { useShortcutOverrides } from "../state/shortcuts.ts";
 import { ComposerAddMenu } from "./ComposerAddMenu.tsx";
 import { AgentOptions } from "./AgentOptions.tsx";
@@ -17,16 +16,15 @@ import { permissionModes } from "./provider-model.ts";
 import { CustomPermissions, SessionLaunchOptions, WorkspaceFolders } from "./WorkspaceOptions.tsx";
 import { useModelSelection } from "./use-model-selection.ts";
 
-export function ComposerToolbar({ addMenu, permission, picker, workspaceSheets, reviewSession, working, sending, connected,
+export function ComposerToolbar({ addMenu, permission, picker, workspaceSheets, working,
   interrupt, shellMode, stopCommand, onStop, reasonId, blocked, onSend,
 }: {
   addMenu: Omit<ComponentProps<typeof ComposerAddMenu>, "compact" | "permission">; permission: ComponentProps<typeof ModePicker>;
-  picker: ComponentProps<typeof ComposerPicker>; workspaceSheets: ReactNode; reviewSession?: SessionSummary;
-  working: boolean; sending: boolean; connected: boolean; interrupt?: () => void;
+  picker: ComponentProps<typeof ComposerPicker>; workspaceSheets: ReactNode;
+  working: boolean; interrupt?: () => void;
   shellMode: boolean; stopCommand?: () => void; onStop?: () => void; reasonId?: string; blocked?: string; onSend(): void;
 }) {
   const overrides = useShortcutOverrides();
-  const [reviewOpen, setReviewOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(Infinity);
   useLayoutEffect(() => {
@@ -40,10 +38,7 @@ export function ComposerToolbar({ addMenu, permission, picker, workspaceSheets, 
   return <div ref={controls} className="composer-controls">
     <ComposerAddMenu {...addMenu} permission={permission} compact={compact} />
     {workspaceSheets}
-    {reviewOpen && reviewSession && <SessionReviewSheet session={reviewSession} close={() => setReviewOpen(false)} />}
     {!compact && !!permission.modes.length && <ModePicker {...permission} />}
-    {reviewSession && <Button disabled={!connected || working || sending || reviewDisabled(reviewSession)}
-      onClick={() => setReviewOpen(true)}>Review</Button>}
     <div className="composer-spacer" />
     <ComposerPicker {...picker} />
     {!compact && interrupt && <Button className="composer-interrupt"

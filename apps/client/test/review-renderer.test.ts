@@ -247,7 +247,7 @@ it.each([
   "picker switches reported CLIs at a fixed height and locks existing sessions",
   "large model catalogs group providers and scroll only the choices",
   "last reply forks at its turn boundary from the copy icon row",
-  "native Review is gated by the session catalog in both entry points",
+  "only Changes offers Review when the session catalog supports it",
   "ACP settings test an unsaved command and keep its ID through edits and disabling",
   "a late session catalog adds commands and agent options without a model picker",
   "adjacent effort sublabels fit inside seven stops at minimum size",
