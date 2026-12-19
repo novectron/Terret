@@ -73,6 +73,17 @@ function setup(prepare?: (repos: Repos, store: Store) => void, storage = dataDir
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
+it("keeps rename, archive and restore local when the CLI has no history writer", async () => {
+  const f = setup(repos => seed(repos, "saved", "Original"));
+  Object.assign(f.h, { history: undefined });
+  await sessionOpsRemoval.rename(f.sessions, "saved", "Local");
+  for (const archived of [true, false]) {
+    expect((await sessionOpsRemoval.archive(f.sessions, "saved", archived)).warning).toBeUndefined();
+    expect(f.repos.sessions.getSession("saved")).toMatchObject({ title: "Local", archived });
+    expect(f.repos.native.state("saved")).toMatchObject({ titlePending: false, archivePending: false });
+  }
+});
+
 it("lists lightweight entries by normalized folder, excludes private paths, and imports messages only on open", async () => {
   const f = setup(), read = vi.spyOn(f.h.history, "read");
   f.h.native.push(ref("one", { cwd: "//?/c:/History/Work/" }), ref("two", { archived: true, cwd: "C:/History/Other" }),
