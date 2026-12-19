@@ -1,3 +1,4 @@
+import { reconcileSteer } from "./team-steer-recovery.ts";
 import { usesQueue } from "./session-membership.ts";
 import * as children from "./session-children.ts";
 import { catchUpNoticeId } from "./history-catchup.ts";
@@ -40,6 +41,9 @@ export async function recoverTeamQueue(core: SessionCore, continueAfterRestart =
     if (await registry.recoverySignedIn(core, id)) signedIn.add(id);
   }));
   core.turnQueue.recover(new Map(solo.map(s => [s.id, signedIn.has(s.harness)])), markers, core.unreadableRestarts);
+  for (const attempt of core.repos.teamDeliveries.unconfirmed()) {
+    if (core.teamsEnabled()) await reconcileSteer(core, attempt);
+  }
   for (const entry of core.entries.values()) {
     if (entry.summary.delegatedBy) delegationHost.delegationQueueChanged(core, entry.summary.id);
     sessionRateLimit.scheduleLimitReset(core, entry);

@@ -8,6 +8,7 @@ import { ActionCenter } from "./ActionCenter.tsx";
 import { planningBanner } from "./decision-view.ts";
 import { reviewItems } from "./review.ts";
 import { TasksView } from "./TaskBoard.tsx";
+import { DeliveryWarnings } from "./DeliveryWarnings.tsx";
 import { TeamHeader } from "./TeamHeader.tsx";
 import { TeamPanels } from "./TeamPanels.tsx";
 import { ThreadList } from "./ThreadList.tsx";
@@ -108,6 +109,7 @@ export function TeamView({ id }: { id: string }) {
             <span>{banner.label === "Approved" ? "Plan approved" : "No plan yet"}</span>}</p>}
       {view.kind !== "threads" && <p className="team-progress">{working} working{!!team.tasks.length && ` · ${finished} of ${team.tasks.length} tasks done`}</p>}
     </div>
+    {team.unconfirmed?.length ? <DeliveryWarnings team={team} /> : null}
     <div className="team-body">
       {view.kind === "turn" ? <TeamTurnView key={view.turn.sessionId + "/" + view.turn.turnId} team={team} turn={view.turn}
         back={() => show({ kind: "overview" })} /> :

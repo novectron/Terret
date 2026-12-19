@@ -1,3 +1,4 @@
+import { checkSteer, steerVersion } from "./steer.ts";
 import { openCodeMcp } from "./mcp.ts";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,12 +30,15 @@ export class OpenCodeHarness implements Harness {
   readonly defaultPermission = "ask";
   readonly teamPermissions = { ask: "ask", "full-access": "full-access" } as const;
   readonly toolTransport = "http";
-  readonly teamContract = {} as const;
+  readonly teamContract = {
+    steerReceipts: "session",
+    checkSteer: (session: string, dispatch: string, turn: string) => this.run(api => checkSteer(api, session, dispatch, turn)),
+  } as const;
   readonly terminalCommands = {
     login: ["opencode", "auth", "login"], interactive: ["opencode"], loginExecutablePolicy: "configured-cli" as const,
   };
   readonly installInstructionsUrl = "https://opencode.ai/docs/";
-  readonly testedVersion = "2.6.1";
+  readonly testedVersion = steerVersion;
   readonly updates: UpdateProvider = {
     probe: async tool => {
       const path = this.cliExecutable();

@@ -190,6 +190,7 @@ it.each([
   "a fresh Claude draft reads the resolved default before opening the picker",
   "message reference respects application reduced motion",
   "Activity focuses the selected pin in General",
+  "unconfirmed team messages offer a single explicit resend",
   "the Action Center opens agents and tasks in the panel and walks the board by keyboard",
   "Escape discards a changed hex color while Enter and blur commit",
   "systemMotion",

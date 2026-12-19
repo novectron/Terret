@@ -1,3 +1,4 @@
+import { reconcileSteer } from "../team-steer-recovery.ts";
 import { interrupt } from "../session-input.ts";
 import { releaseTaskFolder, memberPresence, memberBackground, memberActivity, hold } from "../session-team.ts";
 import { insideFolder } from "@terret/platform";
@@ -181,6 +182,22 @@ export class TeamService {
     // Park every delivery lane before an interrupt can release the next wake.
     for (const m of members) hold(this.opts.sessions, m.sessionId);
     await Promise.all(members.map(m => interrupt(this.opts.sessions, m.sessionId)));
+  }
+
+  async resend({ teamId, sessionId, dispatchId }: ParamsOf<"team.resend">) {
+    const find = () => this.repos.teamDeliveries.unconfirmed(teamId).find(d => d.sessionId === sessionId && d.dispatchId === dispatchId);
+    const attempt = find();
+    if (!attempt || !this.enabled()) throw new RpcError(ErrorCode.Conflict, "Delivery is no longer available.");
+    const sessions = this.opts.sessions;
+    const result = await reconcileSteer(sessions, attempt);
+    if (result === "delivered") return { ok: true as const };
+    if (result === "pending" || result === "other")
+      throw new RpcError(ErrorCode.Conflict, "The agent already has this message. Check the conversation.");
+    if (!find() || !this.enabled() || this.goalId(teamId) !== attempt.goalId || this.get(teamId).state === "done")
+      throw new RpcError(ErrorCode.Conflict, "The team or delivery changed.");
+    sessions.turnQueue.resendTeamSteer(sessionId, dispatchId);
+    this.memberChanged(sessionId);
+    return { ok: true as const };
   }
 
   deliverySteered(id: string, turnId: string, dispatchId: string) {

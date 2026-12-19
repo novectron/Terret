@@ -14,6 +14,7 @@ export function registerTeamMethods(router: Router, teams: TeamService): void {
     .handle("team.acceptSuggestion", p => teams.roster.acceptSuggestion(p.sessionId, p.id))
     .handle("team.dismissSuggestion", p => teams.roster.dismissSuggestion(p.sessionId, p.id))
     .handle("team.list", p => teams.repos.teams.list(p?.projectId))
+    .handle("team.resend", p => teams.resend(p))
     .handle("team.get", p => teams.get(p.teamId))
     .handle("team.stop", async p => { await teams.stop(p.teamId); return { ok: true }; })
     .handle("team.removeMember", async p => { await teams.removeMember(p.teamId, p.sessionId); return { ok: true }; })

@@ -269,7 +269,10 @@ export class TurnQueueRepo {
 
   recoverDispatched(unreadable: string[], sessionId?: string) {
     // A crash can lose a native start receipt. Never repeat a continuation that may already have reached the agent.
-    this.db.prepare(`UPDATE turn_queue SET state = CASE WHEN resume_of IS NULL AND NOT scheduled AND NOT delegated THEN 'queued' ELSE 'failed' END,
+    // An in-flight team correction may already have reached its recipient.
+    this.db.prepare(`UPDATE turn_queue SET state = CASE
+      WHEN origin = 'fabric' AND mode = 'steer' AND id IN (SELECT queue_id FROM fabric_dispatches WHERE steer_turn IS NOT NULL) THEN 'failed'
+      WHEN resume_of IS NULL AND NOT scheduled AND NOT delegated THEN 'queued' ELSE 'failed' END,
       turn_id = NULL, updated_at = ? WHERE (state = 'dispatched' OR (delegated AND state = 'bound'))
       AND (? IS NULL OR session_id = ?) AND session_id NOT IN (SELECT value FROM json_each(?))`)
       .run(Date.now(), sessionId ?? null, sessionId ?? null, JSON.stringify(unreadable));

@@ -216,6 +216,16 @@ export class TurnQueue {
     return id;
   }
 
+  resendTeamSteer(sessionId: string, dispatchId: string) {
+    const row = this.repos.queue.getQueueItem(dispatchId);
+    const member = this.repos.teams.getTeamMember(sessionId);
+    if (!row || row.sessionId !== sessionId || row.origin !== "fabric" || row.mode !== "steer" || row.state !== "failed" ||
+      !member || member.held || !this.host.teamEnabled(sessionId) || !this.host.input(row))
+      throw new RpcError(ErrorCode.Conflict, "This delivery is no longer available to resend.");
+    this.repos.queue.updateQueueItem(row.id, { mode: "queue", state: "queued", turnId: null });
+    this.wake(sessionId);
+  }
+
   setHeld(sessionId: string, held: boolean): void {
     if (!this.repos.teams.getTeamMember(sessionId)) throw new RpcError(ErrorCode.Conflict, "The session is not a team member");
     this.repos.teams.setMemberHeld(sessionId, held);
@@ -413,6 +423,8 @@ export class TurnQueue {
           return;
         }
         if (!team && !currentGeneration(this.repos, row)) return;
+        const latest = this.repos.queue.getQueueItem(row.id);
+        if (row.origin === "fabric" && row.mode === "steer" && latest?.state === "folded") continue;
         this.repos.queue.updateQueueItem(row.id, { state: "failed" });
         if (row.origin === "private") this.host.queueChanged(sessionId, { id: row.id, detail: err instanceof Error ? err.message : String(err) });
         if (row.id === requested) {
@@ -534,7 +546,12 @@ export class TurnQueue {
       lane.active = reservation;
       if (row.operation === "send") lane.starting = [];
     }
-    this.dispatch(row, steerTurn ? row.mode : "queue");
+    if (row.origin === "fabric" && steerTurn) {
+      repos.transaction(() => {
+        repos.teamDeliveries.targetSteer(row.id, steerTurn);
+        this.dispatch(row);
+      });
+    } else this.dispatch(row, steerTurn ? row.mode : "queue");
     try {
       const receipt = await sendNative(host, this.dataDir, live, row, input, true, steerTurn);
       if (receipt.kind === "steer") {

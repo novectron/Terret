@@ -3675,6 +3675,31 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     }
   });
 
+  await test("unconfirmed team messages offer a single explicit resend", async render => {
+    draftWorkspace();
+    const detail = TeamDetail.parse({ id: "delivery", name: "Interface", projectId: "project", state: "active", createdAt: 1,
+      teamMode: "normal", defaultWorkspace: "shared", goal: { text: "Review keyboard navigation", state: "active" },
+      members: [{ sessionId: "m", harness: "claude", displayName: "Mira", presence: "working", held: false }],
+      unconfirmed: [{ sessionId: "m", thread: "general", number: 42, dispatchId: "send" }],
+      threads: [{ name: "general", source: "user", creatorId: null, members: ["m"], dm: false, closed: false, planning: false, unreadCount: 0 }] });
+    useTeams.setState({ teams: { [detail.id]: { detail, decisions: [], needs: [] } } });
+    const calls: unknown[] = [];
+    connect(async (method, params) => {
+      if (method === "team.resend") { calls.push(params); await wait(50); return { ok: true }; }
+      return [];
+    });
+    render(<div className="app-body" style={{ display: "flex", height: 500 }}><TeamView id={detail.id} /></div>);
+    await wait(30);
+    check(button(".delivery-warning").textContent?.includes("Mira"), "Missing recipient");
+    button(".delivery-warning .team-link").focus();
+    await nativeKey("Tab");
+    check(document.activeElement?.textContent === "Resend", "Missing resend focus");
+    click(".delivery-warning .btn-gray");
+    click(".delivery-warning .btn-gray");
+    check(calls.length === 1 && JSON.stringify(calls[0]).includes('"dispatchId":"send"'), "Repeated the delivery");
+    await wait(60);
+  });
+
   await test("the Action Center opens agents and tasks in the panel and walks the board by keyboard", async render => {
     const task = (id: string, state: string) => ({ id, title: id, state, workspaceTaskId: id, parent: null, thread: null, workspace: "shared", workspaceOverride: null, workspaceLocked: false,
       acceptanceCriteria: ["It works"], expectedPaths: [], requiredReviews: 1, implementors: [], implementedBy: [], dependencies: [], flaggedDependencies: [],
