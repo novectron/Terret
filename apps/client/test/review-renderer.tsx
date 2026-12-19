@@ -1956,7 +1956,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const changed = applySessionEvent(view, { type: "turn.changes", turnId,
       files: [{ path: "file.ts", kind: "update", movePath: null, added: 1, removed: 0 }] });
     renderTranscript(render, changed);
-    check(document.querySelector('[data-key="changes:turn"] .turn-changes'), "Late changes did not add the changes card");
+    check(button('[data-key="changes:turn"] .turn-changes-actions button')?.textContent === "View changes", "Missing link to the turn diff");
     check(document.activeElement === button(selector), "The step lost focus on Copy tool call");
   });
 
@@ -3055,7 +3055,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     } finally { useSessionView.setState(previous, true); }
   });
 
-  await test("native Review is gated by the session catalog in both entry points", async render => {
+  await test("only Changes offers Review when the session catalog supports it", async render => {
     const base = fixtureHarnesses.claude!;
     const harness = { ...base, id: "third-harness", capabilities: { ...base.capabilities, terretTools: false } };
     const session = menuSession("Native review", harness.id);
@@ -3065,27 +3065,30 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const selectCatalog = (nativeReview: boolean) => useWorkspace.setState({
       catalogs: { [harness.id + "|c:/repo"]: { catalog: HarnessCatalog.parse({ ...available, nativeReview }) } },
     });
-    connect(method => method === "harness.catalog" ? { ...available, nativeReview: false } : undefined);
+    connect(method => {
+      if (method === "harness.catalog") return available;
+      if (method === "review.list") return [];
+      if (method === "diff.workingTree") return { files: [] };
+    });
     selectCatalog(false);
     render(<>
       <SessionHeader title={session.title} />
       <Composer target={{ ...sessionTarget, harness: harness.id, sessionId: session.id, cwd: session.cwd, settings }}
         configurationSession={session} onSend={async () => {}} onSettings={() => {}} />
+      <ChangesPanel />
     </>);
-    const review = () => [...document.querySelectorAll<HTMLButtonElement>(".composer-controls button")].find(b => b.textContent === "Review");
-    check(!review(), "Composer exposed Review for an unsupported catalog");
-    click(".titlebar-menu");
-    check(!menuItem("Review"), "Session menu exposed Review for an unsupported catalog");
+    const review = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)].find(b => b.textContent === "Review");
+    check(!review(".changes-toolbar button"), "Changes exposed Review for an unsupported catalog");
     flushSync(() => selectCatalog(true));
-    check(menuItem("Review"), "Session menu did not expose native Review");
-    flushSync(() => menuItem("Review")!.click());
-    check(button('dialog[aria-label="Code review"] select'), "Session menu did not open the native review sheet");
+    check(button(".composer-controls") && !review(".composer button"), "Composer should leave Review to Changes");
+    click(".titlebar-menu");
+    check(sessionMenu() && !menuItem("Review"), "Session menu should leave Review to Changes");
     await nativeKey("Escape");
     await wait(30);
-    const composerReview = review();
-    check(composerReview, "Composer did not expose native Review");
-    flushSync(() => composerReview.click());
-    check(button('dialog[aria-label="Code review"] select'), "Composer did not open the native review sheet");
+    const action = review(".changes-toolbar button");
+    check(action, "Changes did not expose Review");
+    flushSync(() => action.click());
+    check(button('dialog[aria-label="Code review"] select'), "Changes did not open the native review sheet");
   });
 
   await test("adjacent effort sublabels fit inside seven stops at minimum size", render => {

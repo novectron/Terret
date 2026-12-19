@@ -2,7 +2,6 @@ import { continueChat } from "./ContinueChat.tsx";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { PrivatePath } from "../ui/Disclosure.tsx";
 import { compactSession } from "./composer-commands.ts";
-import { canReview, reviewDisabled, SessionReviewSheet } from "../panels/ReviewAction.tsx";
 import { useRequest } from "../state/use-request.ts";
 import { errorText } from "../../shared/error-text.ts";
 import { hasAgentReply, CHATS_PROJECT_ID, type SessionSummary } from "@terret/protocol";
@@ -28,8 +27,8 @@ import { ConversationReuseSheet, reuseActions, useConversationReuse, type ReuseA
 
 import { composerAdapter } from "../state/composer-adapters.ts";
 
-type Action = "continue" | "review" | "cli" | "rename" | "fork" | "compact" | "archive" | "restore" | "add" | "delete" | "outputStyle" | "settings" | "instructions" | "hooks" | "mcp" | "autoResume" | ReuseAction;
-type ActionSheet = { kind: "review" | "rename" | "archive" | "settings" | "instructions" | "hooks" | "mcp"; session: SessionSummary }
+type Action = "continue" | "cli" | "rename" | "fork" | "compact" | "archive" | "restore" | "add" | "delete" | "outputStyle" | "settings" | "instructions" | "hooks" | "mcp" | "autoResume" | ReuseAction;
+type ActionSheet = { kind: "rename" | "archive" | "settings" | "instructions" | "hooks" | "mcp"; session: SessionSummary }
   | { kind: "compact"; session: SessionSummary; label: string }
   | { kind: "delete"; session: SessionSummary; canDeleteNative: boolean }
   | { kind: "cli"; review: NonNullable<Awaited<ReturnType<typeof openConversation>>> };
@@ -85,7 +84,6 @@ export function SessionMenu() {
       <NativeSettings harness={sheet.session.harness} session={sheet.session} initialSection={sheet.kind} close={closeSheet} />}
     {client && sheet?.kind === "compact" && <CompactSheet label={sheet.label} close={closeSheet}
       compact={instructions => compactSession(client, sheet.session.id, instructions)} />}
-    {sheet?.kind === "review" && <SessionReviewSheet session={sheet.session} close={closeSheet} />}
     {sheet?.kind === "delete" && <DeleteSessionSheet session={sheet.session} canDeleteNative={sheet.canDeleteNative} onClose={closeSheet} />}
     {sheet?.kind === "archive" && <ArchiveSessionSheet session={sheet.session} onClose={closeSheet}
       onArchived={() => clearArchivedSelection(sheet.session.id)} />}
@@ -132,7 +130,6 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
     dynamic ? session.id : undefined)?.catalog;
   const current = useSessionView(s => s.sessionId === session.id ? s.view?.catalog : undefined);
   const caps = effectiveCapabilities(harness, current, catalog);
-  const reviewingInCli = useSessionView(s => s.sessionId === session.id && !!s.view?.cliAttached);
   const checkReply = !selected && (solo || (!inTeam && installed !== false && canOpenConversation(session, true)));
   const [backgroundReply, setBackgroundReply] = useState(false);
   useRequest([open, client, checkReply, session.id], () => open && client && checkReply ? client.request("session.hasReply", { sessionId: session.id }) : undefined,
@@ -158,7 +155,7 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
     try {
       if (action === "copy" || action === "export" || action === "recap") {
         await runReuse(action);
-      } else if (action === "settings" || action === "hooks" || action === "mcp" || action === "instructions" || action === "rename" || action === "review") {
+      } else if (action === "settings" || action === "hooks" || action === "mcp" || action === "instructions" || action === "rename") {
         setSheet({ kind: action, session });
       } else if (action === "outputStyle") {
         setStyleAnchor(anchor);
@@ -211,8 +208,6 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
     ...(installed !== false && !inTeam && canOpenConversation(session, hasReply) ? [{ id: "cli" as const, label: "Open in CLI",
       description: conversationNote, disabled: ["working", "awaiting-input", "starting"].includes(session.status) }] : []),
     ...(caps.fork ? [{ id: "fork" as const, label: "Fork", description: "Continue in a new session from here." }] : []),
-    ...(solo && !reviewingInCli && canReview(session, catalog)
-      ? [{ id: "review" as const, label: "Review", disabled: reviewDisabled(session) }] : []),
     ...(compact ? [{ id: "compact" as const, label: "Compact", description: "Summarize the conversation to free up context.", disabled: session.archived }] : []),
     ...(solo ? [
       { id: "copy" as const, label: reuseActions.copy, disabled: !hasReply },

@@ -5,7 +5,6 @@ import { useUi } from "../state/ui.ts";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { ComposerEditor } from "./ComposerEditor.tsx";
 import { ComposerToolbar, useComposerControls } from "./ComposerToolbar.tsx";
-import { canReview } from "../panels/ReviewAction.tsx";
 import { ExternalEditReview } from "./ExternalEditReview.tsx";
 import { ComposerChips, ComposerPlace } from "./ComposerChips.tsx";
 import { errorText } from "../../shared/error-text.ts";
@@ -143,8 +142,6 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
   const conversation = useComposerConversation({
     sessionId: team ? undefined : sessionId, configurationSession: soloSession, info, client, changeContent, input,
   });
-  const reviewSession = soloSession && !(target.kind === "session" && target.cliAttached) && canReview(soloSession, catalog)
-    ? soloSession : undefined;
   const { cliProblem, required, permissionWarning, modelBlock, reason } = modelReadiness(
     pickerContext, info, info?.displayName ?? harness, probe, probesChecked, catalogState?.error, pendingModel, adapter);
   const unsupported = attachmentTypes && attachments.some(({ part }) =>
@@ -231,8 +228,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
             host, planMode: settings.planMode, sending,
             runHost: command => { setError(null); void command.invoke("").run().catch(showError); },
           }}
-          reviewSession={reviewSession}
-          working={working} sending={sending} connected={connected} interrupt={canInterrupt && !empty ? () => void submit("interrupt-and-send") : undefined}
+          working={working} interrupt={canInterrupt && !empty ? () => void submit("interrupt-and-send") : undefined}
           shellMode={shellMode} stopCommand={shell?.running && target.kind === "session" ?
             () => void client?.request("terminal.command.stop", { sessionId: target.sessionId, id: shell.running! }).catch(showError) : undefined}
           onStop={onStop} reasonId={showReason ? reasonId : undefined} blocked={blocked} onSend={() => void submit("send")} />

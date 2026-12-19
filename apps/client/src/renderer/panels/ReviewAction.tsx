@@ -1,10 +1,8 @@
 import { IndependentReview, availableReviewers, lastReview } from "./IndependentReview.tsx";
 import { useAction } from "../ui/use-action.ts";
-import { CodeReview, ReviewEffort, type ReviewSelection, type HarnessCatalog, type ResultOf, type SessionSummary } from "@terret/protocol";
+import { CodeReview, ReviewEffort, type ReviewSelection, type HarnessCatalog, type SessionSummary } from "@terret/protocol";
 import { useId, useState } from "react";
-import { useCatalog, useHarnessInfo, useWorkspace } from "../state/workspace.ts";
-import { useSessionView } from "../state/session-view.ts";
-import { useRequest } from "../state/use-request.ts";
+import { useHarnessInfo } from "../state/workspace.ts";
 import { useConnection } from "../state/connection.ts";
 import { Button, FormRow, Sheet, SheetActions } from "../ui/primitives.tsx";
 import { hasActiveStatus } from "./session-availability.ts";
@@ -18,34 +16,9 @@ type Props = { selection?: ReviewSelection; session: SessionSummary; refs: strin
 
 type ReviewCatalog = Pick<HarnessCatalog, "nativeReview" | "reviewTargets" | "prReview">;
 
-function reviewOptions(session: SessionSummary, catalog?: ReviewCatalog | null) {
-  if (!catalog?.nativeReview || session.team || session.teamMember || session.archived || session.nativeGone) return [];
+function reviewOptions(session: SessionSummary, catalog: ReviewCatalog) {
+  if (!catalog.nativeReview || session.team || session.teamMember || session.archived || session.nativeGone) return [];
   return (catalog.reviewTargets ?? []).filter(target => target !== "pullRequest" || catalog.prReview);
-}
-
-export function canReview(session: SessionSummary, catalog?: ReviewCatalog | null) {
-  return reviewOptions(session, catalog).length > 0 || availableReviewers(session).length > 0;
-}
-
-export function reviewDisabled(session: SessionSummary) {
-  return hasActiveStatus(session.status) || session.rateLimitResetAt !== 0 || session.limitResumeAt !== null;
-}
-
-export function SessionReviewSheet({ session, close }: { session: SessionSummary; close(): void }) {
-  const client = useConnection(s => s.client);
-  const current = useWorkspace(s => s.sessions[session.id] ?? session);
-  const catalog = useCatalog(current.harness, current.cwd)?.catalog;
-  const inCli = useSessionView(s => s.sessionId === current.id && !!s.view?.cliAttached);
-  const [bases, setBases] = useState<ResultOf<"diff.bases">>();
-  const options = reviewOptions(current, catalog);
-  const needsBases = options.includes("baseBranch");
-  useRequest([client, current.id, needsBases],
-    () => needsBases ? client?.request("diff.bases", { sessionId: current.id }) : undefined, setBases, () => setBases(undefined));
-
-  if (inCli || !canReview(current, catalog)) return null;
-  return <ReviewSheet session={current} refs={bases?.refs ?? []} base={bases?.defaultRef ?? ""} againstBase={false}
-    options={options}
-    prOptions={catalog?.prReview} hasEffort={!!catalog?.reviewEffort} disabled={reviewDisabled(current)} close={close} />;
 }
 
 export function ReviewAction({ available, reviewTargets, reviewEffort, ...props }: Props & { available?: boolean; reviewTargets?: HarnessCatalog["reviewTargets"]; reviewEffort?: boolean }) {
@@ -53,7 +26,7 @@ export function ReviewAction({ available, reviewTargets, reviewEffort, ...props 
   const [open, setOpen] = useState(false);
   const options = reviewOptions(session, { nativeReview: available, reviewTargets, prReview: props.prOptions });
   if (!options.length && !availableReviewers(session).length) return null;
-  const disabled = reviewDisabled(session);
+  const disabled = hasActiveStatus(session.status) || session.rateLimitResetAt !== 0 || session.limitResumeAt !== null;
   return <>
     <Button disabled={disabled} onClick={() => setOpen(true)}>Review</Button>
     {open && <ReviewSheet {...props} options={options} hasEffort={!!reviewEffort} disabled={disabled} close={() => setOpen(false)} />}

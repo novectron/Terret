@@ -123,7 +123,7 @@ function ChangesCard({ turnId, files, restore, sessionId, input, turnRunning }: 
     <span className="tool-stats"><span className="add">+{added}</span> <span className="del">−{removed}</span></span>
     <span className="turn-changes-files" title={files.map(f => displayPath(f.path)).join("\n")}>{names}</span>
     <span className="turn-changes-actions">
-      {sessionId && <Button onClick={() => showSessionChanges(sessionId, { kind: "turn", turnId })}>Review</Button>}
+      {sessionId && <Button onClick={() => showSessionChanges(sessionId, { kind: "turn", turnId })}>View changes</Button>}
       {restore === "rewind" && rewind && <Button onClick={() =>
         rewind(turnId, input as Parameters<typeof rewind>[1], { conversation: false, files: true })}>Restore files…</Button>}
       {restore === "team" && sessionId && <RestoreFilesAction key={sessionId + turnId} sessionId={sessionId} turnId={turnId} turnRunning={turnRunning} />}
