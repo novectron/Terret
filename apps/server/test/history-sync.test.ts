@@ -78,7 +78,7 @@ it("keeps rename, archive and restore local when the CLI has no history writer",
   Object.assign(f.h, { history: undefined });
   await sessionOpsRemoval.rename(f.sessions, "saved", "Local");
   for (const archived of [true, false]) {
-    expect((await sessionOpsRemoval.archive(f.sessions, "saved", archived)).warning).toBeUndefined();
+    expect(await sessionOpsRemoval.archive(f.sessions, "saved", archived)).toEqual({ keptFolder: null });
     expect(f.repos.sessions.getSession("saved")).toMatchObject({ title: "Local", archived });
     expect(f.repos.native.state("saved")).toMatchObject({ titlePending: false, archivePending: false });
   }
