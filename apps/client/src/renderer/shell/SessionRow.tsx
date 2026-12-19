@@ -60,7 +60,7 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
   const hasMenu = !session?.nativeGone;
   const id = session?.id ?? memberSessionId;
   const activity = useBrowserActivity(s => id && s[id]);
-  const browser = activity === "pending" ? "Browser needs approval" : activity && "Browser control allowed";
+  const browser = activity === "allowed" ? "Browser control allowed" : activity && "Browser needs approval";
   useLayoutEffect(() => {
     const anchor = row.current;
     return () => {
@@ -133,7 +133,7 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
       <HarnessLogo harness={harness} />
       <span className="label">{title}</span>
       {browser && <span className="session-browser" title={browser} aria-hidden="true">
-        {activity === "pending" ? <CircleHelp size={14} /> : <Globe size={13} />}
+        {activity === "allowed" ? <Globe size={13} /> : <CircleHelp size={14} />}
       </span>}
       {subagents && <span className="session-subagents" aria-hidden="true">{subagents}</span>}
       {!working && !attention && !opening && presence !== "blocked" && updatedAt !== undefined && <span aria-hidden="true" className="session-age"><Age time={updatedAt} /></span>}

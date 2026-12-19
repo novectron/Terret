@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConnectionBanner } from "../shell/ConnectionBanner.tsx";
 import { useConnection } from "../state/connection.ts";
 import { useTeams } from "../state/teams.ts";
+import { useBrowserActivity } from "../state/browser.ts";
 import { useUi } from "../state/ui.ts";
 import { Button, SegmentedControl } from "../ui/primitives.tsx";
 import { ActionCenter } from "./ActionCenter.tsx";
@@ -34,6 +35,7 @@ function taskView(view: View): TasksViewState {
 
 export function TeamView({ id }: { id: string }) {
   const record = useTeams(s => s.teams[id]);
+  const browser = useBrowserActivity();
   const loadError = useTeams(s => s.error);
   const retry = useTeams(s => s.retry);
   const client = useConnection(s => s.client)!;
@@ -52,7 +54,7 @@ export function TeamView({ id }: { id: string }) {
     <main className="content"><ConnectionBanner />{error ?? <p className="team-blank">Loading team…</p>}</main>
   </div>;
   const { detail: team, decisions, needs } = record;
-  const review = reviewItems(team, needs, decisions);
+  const review = reviewItems(team, needs, decisions, browser);
   const banner = planningBanner(team);
   const { view, thread: threadSelection } = navigation;
   const taskId = panel && "taskId" in panel ? panel.taskId : null;

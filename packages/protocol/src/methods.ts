@@ -79,7 +79,7 @@ export const QueuedMessage = QueueContent.extend({ id: z.string(), held: z.boole
 export type QueuedMessage = z.infer<typeof QueuedMessage>;
 
 /** Bumped on any breaking change to methods or notifications. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 export const ClientKind = z.enum(["desktop", "tray", "cli", "test", "remote"]);
 export type ClientKind = z.infer<typeof ClientKind>;

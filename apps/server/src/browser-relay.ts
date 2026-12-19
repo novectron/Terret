@@ -4,16 +4,23 @@ import type { Connection } from "./connection.ts";
 import type { Router } from "./router.ts";
 
 type Binding = { client: Connection; grant: string; pending?: { id: string; finish(result?: BrowserResult): void } };
-const unavailable = { text: "Browser unavailable or paused. Ask the user to allow control in this chat.", error: true };
+const unavailable = { text: "Browser unavailable or paused. Stop and return control to the user.", error: true };
 
 export class BrowserRelay {
   private readonly bindings = new Map<string, Binding>();
+  private host?: Connection;
   private readonly owner: (clientId: string) => Connection | undefined;
   private readonly available: (sessionId: string) => boolean;
 
   constructor(router: Router, owner: (clientId: string) => Connection | undefined, available: (sessionId: string) => boolean) {
     this.owner = owner;
     this.available = available;
+    router.handle("browser.host", (_, { clientId }) => {
+      const client = this.owner(clientId);
+      if (!client || this.host && this.host !== client) return { accepted: false };
+      this.host = client;
+      return { accepted: true };
+    });
     router.handle("browser.bind", ({ sessionId, grant, enable }, { clientId }) => {
       const client = this.owner(clientId);
       const existing = this.bindings.get(sessionId);
@@ -42,16 +49,26 @@ export class BrowserRelay {
   }
 
   disconnect(clientId: string) {
+    if (this.host?.id === clientId) this.host = undefined;
     for (const [id, binding] of this.bindings) if (binding.client.id === clientId) this.revoke(id);
   }
 
   async invoke(sessionId: string, operation: BrowserOperation, current: () => boolean): Promise<BrowserResult> {
-    const binding = this.bindings.get(sessionId);
-    if (!binding || !current() || !this.available(sessionId)) return unavailable;
+    if (!current() || !this.available(sessionId)) return unavailable;
+    let binding = this.bindings.get(sessionId);
+    const initial = !binding;
+    if (!binding) {
+      if (!this.host || operation.op !== "tabs") return unavailable;
+      if (operation.args.action === "list") return { text: "[]" };
+      if (operation.args.action !== "new" || !operation.args.url) return unavailable;
+      // Route the question to the desktop. Only the desktop can grant an origin.
+      binding = { client: this.host, grant: randomUUID() };
+      this.bindings.set(sessionId, binding);
+    }
     if (binding.pending) return { error: true, text: "Wait for the current browser action to finish." };
     const identity = { sessionId, grant: binding.grant, requestId: randomUUID() };
     const timeout = 45_000;
-    const request = BrowserRequest.parse({ ...identity, operation, expires: Date.now() + timeout });
+    const request = BrowserRequest.parse({ ...identity, operation, expires: Date.now() + timeout, initial: initial || undefined });
     return new Promise(resolve => {
       const timer = setTimeout(() => binding.pending?.finish(), timeout);
       binding.pending = { id: identity.requestId, finish: result => {

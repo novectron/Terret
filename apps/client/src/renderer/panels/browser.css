@@ -78,6 +78,8 @@
 .browser-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-1); }
 .browser-actions > span { flex: 1; min-width: 90px; color: var(--label-secondary); }
 .browser-prompt {
+  font: var(--text-callout);
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--space-1);
   margin-block: var(--space-1);
@@ -86,6 +88,7 @@
   border-radius: var(--radius-md);
   color: var(--label-secondary);
 }
-.browser-prompt strong { font: var(--text-callout); font-weight: 600; color: var(--label); }
+.browser-prompt strong, .browser-prompt .request-title { font: var(--text-callout); font-weight: 600; color: var(--label); }
+.browser-origin { font: var(--text-code); color: var(--label); overflow-wrap: anywhere; }
 .browser-prompt .browser-actions { margin-top: var(--space-1); }
 .browser-paused { color: var(--label-secondary); padding-block: var(--space-1); }

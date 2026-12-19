@@ -27,6 +27,7 @@ import { TranscriptActivity } from "../transcript/TranscriptActivity.tsx";
 import { Composer, type ComposerHandle } from "./Composer.tsx";
 import { ConnectionBanner } from "./ConnectionBanner.tsx";
 import { GoalIndicator } from "../panels/GoalPanel.tsx";
+import { ChatBrowserApproval } from "../panels/BrowserApproval.tsx";
 import { HandoffBackupActions } from "../panels/HandoffBackupActions.tsx";
 import { compactSession } from "./composer-commands.ts";
 import { harnessName } from "./SessionBits.tsx";
@@ -184,6 +185,7 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
             resume={() => client.request("team.resume", { sessionId: selectedId })} />)}
         {!gone && summary && goal && <GoalIndicator harness={summary.harness} key={selectedId} sessionId={selectedId} goal={goal}
           working={working} continuing={!!view?.nativeFollowUp} inCli={view?.cliAttached} />}
+        {summary && !gone && <ChatBrowserApproval sessionId={selectedId} harness={summary.harness} />}
         {!gone && request && client && (
           <RequestCard
             key={`${selectedId}:${request.id}`}

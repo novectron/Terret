@@ -1,10 +1,11 @@
-import { DismissTaskBody, type NeedsYouItem, type PlanningFlag, type TeamDecision, type TeamDetail, type WorkApproval } from "@terret/protocol";
+import { DismissTaskBody, type BrowserPrompt, type NeedsYouItem, type PlanningFlag, type TeamDecision, type TeamDetail, type WorkApproval } from "@terret/protocol";
 
 export type Member = TeamDetail["members"][number];
 type Need = { kind: "decision"; card: NeedsYouItem; decision: TeamDecision } | { kind: "work"; card: NeedsYouItem; work: WorkApproval }
   | { kind: "planning"; card: PlanningFlag }
   | { kind: "limit"; card: NeedsYouItem; sessionId: string }
   | { kind: "folder"; card: NeedsYouItem; taskId: string }
+  | { kind: "browser"; member: Member; prompt: BrowserPrompt }
   | { kind: "request"; member: Member; request: Member["requests"][number] };
 
 export function awaitsRuling(decision: TeamDecision) {
@@ -21,7 +22,8 @@ function directNeed(card: NeedsYouItem): Need | undefined {
 }
 
 /** Keep resolved decisions and votes out of the badge. Each native request has its own destination. */
-export function reviewItems(team: TeamDetail, cards: NeedsYouItem[], decisions: TeamDecision[]) {
+export function reviewItems(team: TeamDetail, cards: NeedsYouItem[], decisions: TeamDecision[],
+  browser: Record<string, BrowserPrompt | "allowed" | undefined> = {}) {
   const needs: Need[] = [];
   const seenCards = new Set<string>();
   const pending = new Set<string>();
@@ -41,6 +43,8 @@ export function reviewItems(team: TeamDetail, cards: NeedsYouItem[], decisions: 
   }
   for (const member of team.members) {
     for (const request of member.requests) needs.push({ kind: "request", member, request });
+    const prompt = browser[member.sessionId];
+    if (prompt && prompt !== "allowed") needs.push({ kind: "browser", member, prompt });
   }
   return { needs, count: needs.length, open: decisions.filter(d => d.state === "open"), recent: decisions.filter(d => d.state !== "open").reverse() };
 }

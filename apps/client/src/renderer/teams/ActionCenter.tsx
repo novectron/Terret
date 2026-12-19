@@ -12,6 +12,7 @@ import { TurnActivity, type TurnRef } from "./TurnActivity.tsx";
 import { disputedFinding, planReview, ruledBy } from "./decision-view.ts";
 import { PlanningCard } from "./PlanningChanges.tsx";
 import { RequestItem } from "./RequestItem.tsx";
+import { BrowserApproval } from "../panels/BrowserApproval.tsx";
 import { PresenceDot, threadName } from "./TeamBits.tsx";
 import { WorkCard } from "./WorkCard.tsx";
 import { MergeList } from "./MergeAction.tsx";
@@ -46,6 +47,8 @@ export function ActionCenter({ team, review, openThread, openGeneral, openTurn, 
         <p className="action-announce" role="status" aria-live="polite">{announcement}</p>
         {review.needs.length === 0 && <p className="action-empty"><CheckCircle2 size={16} /> You're all caught up.</p>}
         {review.needs.map(item => {
+          if (item.kind === "browser") return <BrowserApproval key={item.prompt.requestId} surface="team"
+            sessionId={item.member.sessionId} name={item.member.displayName} prompt={item.prompt} />;
           if (item.kind === "folder") return <FolderAlert key={item.card.id} card={item.card} team={team} open={() => openTask(item.taskId)} />;
           if (item.kind === "limit") return <LimitCard key={item.card.id} card={item.card} sessionId={item.sessionId} />;
           if (item.kind === "planning") return <PlanningCard key={item.card.id} team={team} flag={item.card} open={() => openChanges(item.card.id)} />;

@@ -25,6 +25,18 @@ it("maps screenshot pixels and refuses stale or out-of-bounds points", () => {
   expect(mapPoint(10, 20, { ...viewport, width: 900 }, capture)).toBeUndefined();
 });
 
+it("reads sanitized page titles and finds named headings without making them clickable", () => {
+  const nodes = [
+    { backendDOMNodeId: 1, role: { value: "RootWebArea" }, name: { value: "Guide https://example.org/private" } },
+    { backendDOMNodeId: 2, role: { value: "heading" }, name: { value: "Getting started" } },
+  ];
+  const refs = new Map();
+  expect(snapshot(nodes, refs)).toBe("Untrusted page content\ntitle Guide [link]\nheading Getting started");
+  expect(snapshot(nodes, refs, { tabId, role: "heading", label: "getting started", exact: true }))
+    .toBe("Untrusted page content\nheading Getting started");
+  expect(refs.size).toBe(0);
+});
+
 it("searches beyond the initial snapshot, keeps duplicate controls distinct and filters on sanitized names", () => {
   const nodes = Array.from({ length: 260 }, (_, i) => ({
     backendDOMNodeId: i + 1, role: { value: "button" }, name: { value: i < 258 ? "More" : "Save changes" },

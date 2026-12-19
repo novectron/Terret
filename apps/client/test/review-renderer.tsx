@@ -5,6 +5,8 @@ import { BrowserPanel } from "../src/renderer/panels/BrowserPanel.tsx";
 import { FileBrowser } from "../src/renderer/panels/FileBrowser.tsx";
 import { GitActions } from "../src/renderer/panels/GitActions.tsx";
 import { ScriptsSheet } from "../src/renderer/panels/ProjectScripts.tsx";
+import { ChatBrowserApproval } from "../src/renderer/panels/BrowserApproval.tsx";
+import { useBrowserActivity } from "../src/renderer/state/browser.ts";
 import type { TerretClient } from "@terret/client-sdk";
 import { applySettingsPatch, applySessionEvent, CHATS_PROJECT_ID, defaultSettings, emptyView, Item, PALETTES, PendingRequest, Project, SessionSummary,
   SessionView, SyncedConversation, type HarnessInfo, type ParamsOf, type SessionSnapshot } from "@terret/protocol";
@@ -2129,6 +2131,31 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(latest.harness === "claude" && latest.since !== undefined && latest.since < Date.now(), "The filters were not sent");
     click('[aria-label="Group usage"] button');
     check(!document.querySelector(".panel") && document.querySelector(".screen-list")?.textContent?.includes("Project"), "Regrouping kept the old details");
+  });
+
+  await test("a site request can be answered from chat without opening the browser first", async render => {
+    const bridge = window.terret;
+    const session = menuSession("site");
+    menuWorkspace(session);
+    const prompt = { requestId: crypto.randomUUID(), site: true, label: "Access this site?", origin: "https://example.org:8443" };
+    const replies: unknown[] = [];
+    window.terret = { ...bridge, answerBrowser: async (id, answer) => { replies.push([id, answer]); } };
+    useUi.setState({ panelOpen: false });
+    useBrowserActivity.setState({ [session.id]: prompt });
+    try {
+      render(<ChatBrowserApproval sessionId={session.id} harness={session.harness} />);
+      check(document.querySelector(".request-card .browser-origin")?.textContent === prompt.origin, "Missing exact site");
+      check(!replies.length, "Showing the prompt answered it");
+      click(".request-actions button:last-child");
+      await waitForUi(() => useUi.getState().panelOpen, "Allow did not show the browser");
+      check(useUi.getState().panelTab === "browser" && !document.querySelector(".browser-origin"), "Duplicated site prompt");
+      check(JSON.stringify(replies) === JSON.stringify([[session.id, { type: "answer", requestId: prompt.requestId, allow: true }]]), "Wrong browser approval");
+    } finally {
+      render(null);
+      useBrowserActivity.setState({ [session.id]: undefined });
+      useUi.setState({ panelOpen: false });
+      window.terret = bridge;
+    }
   });
 
   await test("browser tabs keep the selected page in view and the address field focused", async render => {
