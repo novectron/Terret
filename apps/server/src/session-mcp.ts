@@ -20,6 +20,7 @@ const delegateTools = Object.entries(delegationCatalog) as [DelegationTool, type
 const mcpResult = (result: ToolResult) => ({ content: [{ type: "text" as const, text: result.content }], isError: result.isError });
 
 export interface TerretToolServers {
+  sharedTools?: (id: string, current: () => boolean) => ToolDefinition[];
   forSession(sessionId: string, harness: HarnessId): ToolServer[];
   revoke?(sessionId: string): void;
 }
@@ -35,9 +36,10 @@ function httpInvocationId(meta: Record<string, unknown> | undefined, key?: strin
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function guideFor(args: TerretGuideParams, team?: TeamToolContribution, propose?: Propose, delegation = false) {
+function guideFor(args: TerretGuideParams, tools: ToolDefinition[], team?: TeamToolContribution, propose?: Propose, delegation = false) {
   const scope = !propose && team?.current() ? { shared: team.shared() } : undefined;
-  return terretGuide(args, scope, !!propose, !scope && delegation);
+  const memory = tools.some(t => t.name === "read_memory") ? tools.some(t => t.name === "save_memory") ? "write" : "read" : undefined;
+  return terretGuide(args, scope, !!propose, !scope && delegation, memory);
 }
 
 function proposalResult(callback: Propose | undefined, args: ProposeTeamParams) {
@@ -47,6 +49,7 @@ function proposalResult(callback: Propose | undefined, args: ProposeTeamParams) 
 
 export class TerretMcpServer implements TerretToolServers {
   teamTools?: (sessionId: string) => TeamToolContribution | undefined;
+  sharedTools?: (id: string, current: () => boolean) => ToolDefinition[];
   soloTools?: (id: string, current: () => boolean) => ToolDefinition[];
   sessionProposal?: (sessionId: string) => Propose | undefined;
   sessionDelegation?: (sessionId: string) => Delegate | undefined;
@@ -114,7 +117,7 @@ export class TerretMcpServer implements TerretToolServers {
         team = { ...binding, current: teamCurrent };
       }
       const definitions: ToolDefinition[] = [{ name: GUIDE, description: DESCRIPTION, schema: TerretGuideParams, eager: true,
-        invoke: args => guideFor(args as TerretGuideParams, team, this.sdkBindings.get(sessionId) === propose ? propose : undefined, !!delegate && current()) as ToolResponse }];
+        invoke: args => guideFor(args as TerretGuideParams, current() ? definitions : [], team, this.sdkBindings.get(sessionId) === propose ? propose : undefined, !!delegate && current()) as ToolResponse }];
       if (team && teamCurrent) definitions.push(...team.tools(teamCurrent));
       if (propose) {
         this.sdkBindings.set(sessionId, propose);
@@ -125,6 +128,7 @@ export class TerretMcpServer implements TerretToolServers {
         name, description, schema, strict: true, eager: name === "delegate_task",
         invoke: async args => mcpResult(await delegate(name, args, current)),
       });
+      definitions.push(...this.sharedTools?.(sessionId, teamCurrent ?? current) ?? []);
       if (!team) definitions.push(...this.soloTools?.(sessionId, current) ?? []);
       const instance = transport(name, definitions);
       return [{ kind: "sdk", name, ...preapproved, instance }];
@@ -133,7 +137,9 @@ export class TerretMcpServer implements TerretToolServers {
     const address = this.http.address();
     if (!address || typeof address === "string") throw new Error("Terret MCP endpoint is not listening");
     const token = randomBytes(32).toString("base64url");
-    const tools = team ? [] : this.soloTools?.(sessionId, () => this.sessionByToken.has(token)) ?? [];
+    const current = () => this.sessionByToken.has(token) && (!team || team.current());
+    const tools = this.sharedTools?.(sessionId, current) ?? [];
+    if (!team) tools.push(...this.soloTools?.(sessionId, current) ?? []);
     this.sessionByToken.set(token, { id: sessionId, tools, invocationIdKey: adapter?.mcpInvocationIdKey, team, propose, delegate });
     return [{
       kind: "http", name, url: `http://127.0.0.1:${address.port}${MCP_PATH}`, tokenEnvVar: "TERRET_MCP_TOKEN", token, ...preapproved,
@@ -171,7 +177,7 @@ export class TerretMcpServer implements TerretToolServers {
     const server = new McpServer({ name: TERRET_SERVER_NAME, version: "1.0.0" });
     const { team, propose, delegate } = owner;
     const current = () => this.sessionByToken.get(token) === owner;
-    server.registerTool(GUIDE, { description: DESCRIPTION, inputSchema: TerretGuideParams }, args => guideFor(args, team, propose, !!delegate && current()));
+    server.registerTool(GUIDE, { description: DESCRIPTION, inputSchema: TerretGuideParams }, args => guideFor(args, current() ? owner.tools : [], team, propose, !!delegate && current()));
     if (delegate) for (const [name, { description, schema }] of delegateTools) {
       server.registerTool(name, { description, inputSchema: schema }, async (args: unknown) => mcpResult(await delegate(name, args, current)));
     }

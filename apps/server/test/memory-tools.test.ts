@@ -1,0 +1,67 @@
+import { expect, it, vi } from "vitest";
+import { git } from "../../../packages/git/src/git.ts";
+import { memoryInstructions, memoryTools } from "../src/memory-tools.ts";
+import { call, fixture } from "./team-host-fixture.ts";
+
+it("shares a decision across worktrees and rechecks a competing edit before approval", async () => {
+  const f = await fixture();
+  for (const adapter of [f.claude, f.codex]) vi.spyOn(adapter, "catalog").mockResolvedValue({ models: [], modes: [], commands: [] });
+  const { id: projectId, path } = f.project;
+  await git(path, ["init", "-qb", "main"]);
+  await git(path, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", "seed"]);
+  const source = await f.client.request("session.create", { projectId, harness: "codex", workspace: "local", draft: {} });
+  const note = await f.client.request("memory.save", { sessionId: source.id,
+    note: { title: "Layout", category: "User", body: "Compact spacing" } });
+  const target = await f.client.request("session.create", { projectId, harness: "claude", workspace: "worktree", draft: {} });
+  expect(target.cwd).not.toBe(source.cwd);
+  const tools = await f.claudeTools();
+  expect(await call(tools, "read_memory", { id: note.id })).toEqual(note);
+  const sessionId = target.id;
+  await f.client.request("session.send", { sessionId, input: [{ type: "text", text: "Revise the preference" }] });
+  expect(await call(tools, "save_memory", { ...note, body: "Regular spacing" })).toEqual({ status: "pending" });
+  const core = f.server.sessions;
+  const card = core.view(core.entry(sessionId)).items.find(i => i.kind === "memory_change")!;
+  const current = await f.client.request("memory.save", { sessionId: source.id, note: { ...note, body: "Large spacing" } });
+  const review = { sessionId, id: card.id, action: "accept" as const };
+  expect(await f.client.request("memory.review", review)).toEqual({ conflict: current });
+  expect(await call(tools, "read_memory", { id: note.id })).toEqual(current);
+  await f.client.request("memory.review", { ...review, reviewedVersion: current.version });
+  expect(await call(tools, "read_memory", { id: note.id })).toMatchObject({ body: "Regular spacing" });
+});
+
+it.each(["claude", "codex"])("checks approvals, direct edits and revocation over %s tools", async harness => {
+  const f = await fixture();
+  for (const adapter of [f.claude, f.codex]) vi.spyOn(adapter, "catalog").mockResolvedValue({ models: [], modes: [], commands: [] });
+  const { id: sessionId } = await f.client.request("session.create", { projectId: f.project.id, harness, draft: {} });
+  const tools = harness === "claude" ? await f.claudeTools() : await f.codexTools();
+  const help = await tools.callTool({ name: "terret_guide", arguments: { topic: "memory" } });
+  expect(help.content).toMatchObject([{ text: expect.stringContaining("forget_memory") }]);
+  expect(memoryInstructions(f.server.sessions, sessionId, 2000)).toContain("save_memory");
+  const sent = await f.client.request("session.send", { sessionId, input: [{ type: "text", text: "Save a preference" }] });
+  if (harness === "codex") f.rpc.echo(sent.turnId!, f.rpc.calls("turn/start").at(-1));
+  const note = { title: "Font", category: "Feedback", body: "Use large text" };
+  expect(await call(tools, "save_memory", note)).toEqual({ status: "pending" });
+  expect((await call(tools, "read_memory")).entries).toEqual([]);
+  const core = f.server.sessions;
+  const card = core.view(core.entry(sessionId)).items.find(i => i.kind === "memory_change")!;
+  const accept = () => f.client.request("memory.review", { sessionId, id: card.id, action: "accept" });
+  await f.client.request("settings.set", { integrations: { projectMemory: "automatic" } });
+  expect((await call(tools, "read_memory")).entries).toEqual([]);
+  await accept();
+  await expect(accept()).rejects.toThrow(/no longer/);
+  const [{ id }] = (await call(tools, "read_memory")).entries;
+  const saved = await call(tools, "read_memory", { id });
+  const instructions = memoryInstructions(core, sessionId, 2000);
+  expect(instructions).toContain("Font");
+  expect(instructions).not.toContain(note.body);
+  const reviewer = vi.spyOn(core.repos.reviews, "get").mockReturnValue({} as NonNullable<ReturnType<typeof core.repos.reviews.get>>);
+  expect(memoryTools(core, sessionId, () => true).map(t => t.name)).toEqual(["read_memory"]);
+  await expect(call(tools, "save_memory", note)).rejects.toThrow(/unavailable/);
+  reviewer.mockRestore();
+  expect(saved).toMatchObject(note);
+  await call(tools, "save_memory", { ...saved, body: "Use small text" });
+  await expect(call(tools, "forget_memory", { id, version: saved.version })).rejects.toThrow(/changed/);
+  await f.client.request("settings.set", { integrations: { projectMemory: "off" } });
+  await expect(call(tools, "read_memory")).rejects.toThrow(/unavailable/);
+  expect((await f.client.request("memory.read", { sessionId, id })).body).toBe("Use small text");
+});

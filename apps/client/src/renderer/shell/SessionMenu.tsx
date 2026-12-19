@@ -197,7 +197,7 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
   };
 
   const items: MenuItem<Action>[] = [
-    ...(!session.teamMember && !session.team && !inTeam && caps.instructionFiles
+    ...(session.projectId !== CHATS_PROJECT_ID || (!session.teamMember && !session.team && !inTeam && caps.instructionFiles)
       ? [{ id: "instructions" as const, label: "Instructions and memory…" }] : []),
     ...(!session.teamMember && !session.team && !inTeam && !session.archived && !session.nativeGone && caps.extensions
       ? [{ id: "hooks" as const, label: "Hooks…" }, { id: "mcp" as const, label: "MCP servers…" }] : []),

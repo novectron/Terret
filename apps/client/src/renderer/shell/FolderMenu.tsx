@@ -78,7 +78,7 @@ export function DeleteFolderSheet({ project, teams, onClose }: { project: Projec
     });
   }
   return <Sheet title="Delete folder from Terret?" confirm busy={busy} onClose={onClose}>
-    <p className="sheet-text">Permanently delete all conversations and checkpoints for “{project.name}” from Terret?</p>
+    <p className="sheet-text">Permanently delete all conversations, shared memory and checkpoints for “{project.name}” from Terret?</p>
     <p className="sheet-text sheet-note selectable"><PrivatePath path={project.path} /></p>
     {confirmed.length > 0 && <>
       <p className="sheet-text">This also deletes these teams and their databases.</p>

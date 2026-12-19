@@ -7,6 +7,7 @@ import { DeliveryMethods, RewindFileSource } from "./delivery.ts";
 import { ExtensionMethods } from "./extensions.ts";
 import { ConfigurationMethods } from "./configuration.ts";
 import { GoalPatch } from "./goals.ts";
+import { ProjectMemoryMethods } from "./project-memory.ts";
 import { MemoryMethods } from "./memory.ts";
 import { ContextReading, RecordedTurn, UsageHistory } from "./usage-history.ts";
 import { LimitReading } from "./harness.ts";
@@ -104,6 +105,7 @@ export const Methods = {
   ...ConfigurationMethods,
   ...TeamMethods,
   ...MemoryMethods,
+  ...ProjectMemoryMethods,
   ...DeliveryMethods,
   hello: {
     params: z.object({

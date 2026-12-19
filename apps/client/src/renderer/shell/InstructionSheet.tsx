@@ -1,3 +1,5 @@
+import { CHATS_PROJECT_ID } from "@terret/protocol";
+import { SharedMemory } from "./SharedMemory.tsx";
 import { useAction } from "../ui/use-action.ts";
 import { useRequest } from "../state/use-request.ts";
 import { errorText } from "../../shared/error-text.ts";
@@ -104,12 +106,14 @@ export function InstructionSheet({ client, session, onClose, onSettings }: { cli
   const [files, setFiles] = useState<InstructionFile[]>();
   const [selected, setSelected] = useState<InstructionFile>();
   const [error, setError] = useState("");
-  useRequest([client, sessionId, selected], () => !selected ? client.request("instructions.list", { sessionId }) : undefined,
+  const nativeFiles = caps?.instructionFiles && !session.teamMember && !session.team;
+  useRequest([client, sessionId, selected, nativeFiles], () => nativeFiles && !selected ? client.request("instructions.list", { sessionId }) : undefined,
     files => { setFiles(files); setError(""); }, setError);
   if (selected) return <FileEditor client={client} sessionId={sessionId} file={selected} onClose={onClose} onBack={() => setSelected(undefined)} />;
   return <Sheet title="Instructions and memory" onClose={onClose}>
+      {session.projectId !== CHATS_PROJECT_ID && <SharedMemory key={sessionId} client={client} sessionId={sessionId} />}
       {error && <p className="sheet-text sheet-error">{error}</p>}
-      {!files && !error && <p className="sheet-text">Loading files…</p>}
+      {nativeFiles && !files && !error && <p className="sheet-text">Loading files…</p>}
       {files && !files.some(file => file.loaded !== undefined) && <p className="sheet-note">The current session did not report loaded sources.</p>}
       {files?.map(file => {
         const label = <>{file.scope} · {file.label ?? file.path}
@@ -127,6 +131,6 @@ export function InstructionSheet({ client, session, onClose, onSettings }: { cli
       </div>}
       {files && caps?.projectMemory && !files.some(f => f.memory) &&
         <p className="sheet-text">No project memory files yet.</p>}
-      {caps?.threadMemory && <ThreadMemory client={client} sessionId={sessionId} />}
+      {!session.teamMember && !session.team && caps?.threadMemory && <ThreadMemory client={client} sessionId={sessionId} />}
   </Sheet>;
 }

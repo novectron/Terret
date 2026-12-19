@@ -1,5 +1,6 @@
 import { ChatReference } from "./chat-context.ts";
 import { z } from "zod";
+import { MemoryChange } from "./project-memory.ts";
 import { ProposeTeamParams, TeamSuggestionState } from "./team-suggestion.ts";
 import { NativePermission, LaunchCatalog, PermissionReport, SessionLaunch } from "./workspace-permissions.ts";
 import { PullRequestRepository, ReviewTargetType } from "./code-review.ts";
@@ -388,6 +389,8 @@ const itemBase = {
 const tokenCount = z.number().int().nonnegative().optional();
 
 export const Item = z.discriminatedUnion("kind", [
+  z.object({ ...itemBase, kind: z.literal("memory_change"), projectId: z.string(), change: MemoryChange,
+    state: z.enum(["pending", "applying", "saved", "dismissed"]) }),
   z.object({
     ...itemBase, kind: z.literal("question"), turnId: z.string(), questions: z.array(QuestionSpec),
     requestId: z.string().optional(), delivery: z.enum(["open", "sending", "queued", "answered", "closed"]),

@@ -121,6 +121,22 @@ describe("Store", () => {
     expect(readFileSync(join(attachments, "draft.txt"), "utf8")).toBe("original");
   });
 
+  it("restores project memory with the database and clears it for older snapshots", async () => {
+    const file = tempDb(), dir = dirname(file);
+    Store.open(file).close();
+    const older = await createBackup(dir);
+    const notes = join(dir, "memory", "one");
+    mkdirSync(notes, { recursive: true });
+    const note = join(notes, "test.md");
+    writeFileSync(note, "original");
+    const saved = await createBackup(dir);
+    writeFileSync(note, "later");
+    await restoreBackup(dir, saved);
+    expect(readFileSync(note, "utf8")).toBe("original");
+    await restoreBackup(dir, older);
+    expect(existsSync(note)).toBe(false);
+  });
+
   it("restores a snapshot with no team databases and an empty attachment folder", async () => {
     const file = tempDb(), dir = dirname(file);
     Store.open(file).close();

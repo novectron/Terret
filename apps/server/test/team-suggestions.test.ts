@@ -4,6 +4,7 @@ import { PROPOSE_TEAM, type TeamSuggestionItem } from "@terret/protocol";
 import { expect, it, vi } from "vitest";
 import { assistant, result } from "../../../packages/harness-claude/test/fake-query.ts";
 import { threadStartResponse } from "../../../packages/harness-codex/test/fake-codex.ts";
+import { memoryRules } from "../src/memory-guide.ts";
 import { TEAM_SUGGESTION_DISMISSED, TEAM_SUGGESTION_RULE } from "../src/fabric/team-suggestion.ts";
 import { TerretServer } from "../src/server.ts";
 import { fixture, mira, text, theo } from "./team-host-fixture.ts";
@@ -21,7 +22,7 @@ it.each(["claude", "codex"] as const)("shows a team draft after consent in %s au
   f.rpc.on("thread/start", ({ cwd }) => ({ ...threadStartResponse("thr_1", cwd), approvalsReviewer: "auto_review" }));
   const { id: sessionId } = await f.client.request("session.create", { projectId: f.project.id, harness, draft: { mode: "auto" } });
   const tools = harness === "claude" ? await f.claudeTools() : await f.codexTools();
-  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "search_chats", "read_chat", "report_fixes"]);
+  expect((await tools.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", PROPOSE_TEAM, "read_memory", "save_memory", "forget_memory", "search_chats", "read_chat", "report_fixes"]);
   expect((await tools.callTool({ name: "terret_guide" })).content).toEqual([
     expect.objectContaining({ text: expect.stringContaining("After dismissal") }),
   ]);
@@ -66,7 +67,7 @@ it.each(["claude", "codex"] as const)("shows a team draft after consent in %s au
 
   await send("Could you put together a team?");
   if (harness === "codex") {
-    expect(f.rpc.calls("turn/start")[0].additionalContext).toEqual({ terret_solo: { kind: "application", value: TEAM_SUGGESTION_RULE } });
+    expect(f.rpc.calls("turn/start")[0].additionalContext).toEqual({ terret_solo: { kind: "application", value: TEAM_SUGGESTION_RULE + "\n\n" + memoryRules } });
   }
   expect((await propose()).isError).toBe(false);
   expect((await propose()).isError).toBe(true);

@@ -156,6 +156,7 @@ export function Transcript({ view: historyView, transcriptId, sessionId, harness
       if (sessionId || !teamMember) props.question = { sessionId, activeTurnId: view.activeTurnId, unavailable: unavailable || teamMember };
       return props;
     }
+    if (item.kind === "memory_change") { props.suggestionSessionId = unavailable ? undefined : sessionId; return props; }
     if (item.kind === "team_suggestion") { props.suggestionSessionId = unavailable || teamMember ? undefined : sessionId; return props; }
     if (item.kind === "assistant_message" && boundaries.retainedReplies.has(item.id)) props.final = true;
     if (!turnId || turnId === view.activeTurnId || compacted?.has(turnId)) return props;

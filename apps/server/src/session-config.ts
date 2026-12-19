@@ -1,3 +1,4 @@
+import { registerMemory } from "./session-memory.ts";
 import { isTeamMember, usesQueue } from "./session-membership.ts";
 import type { Router } from "./router.ts";
 import { readInstruction, saveInstruction } from "./instruction-files.ts";
@@ -243,6 +244,7 @@ export async function mcpReconnect(core: SessionCore, sessionId: string, name: s
 }
 
 export function registerSessionConfig(router: Router, sm: SessionCore) {
+  registerMemory(router, sm);
   const ok = { ok: true as const };
   const filesFor = async (id: string) => {
     const { harness, cwd, home } = instructionContext(sm, id);
