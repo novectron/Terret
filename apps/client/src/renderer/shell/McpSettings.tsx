@@ -3,7 +3,7 @@ import { useHarnessInfo } from "../state/workspace.ts";
 import { useRequest } from "../state/use-request.ts";
 import { errorText } from "../../shared/error-text.ts";
 import { useState } from "react";
-import { McpChange, type McpConfigRow, type McpInventory, type NativeContext, type NativeScope } from "@terret/protocol";
+import { McpChange, type HarnessInfo, type McpConfigRow, type McpInventory, type NativeContext, type NativeScope } from "@terret/protocol";
 import { useConnection } from "../state/connection.ts";
 import { Button, DestructiveSheet, FormRow } from "../ui/primitives.tsx";
 import { McpSection } from "../panels/McpSection.tsx";
@@ -13,7 +13,8 @@ type Draft = { name: string; scope: NativeScope | "web"; type: "stdio" | "http" 
 
 const transportLabels = { http: "HTTP", sse: "SSE", stdio: "Local command" };
 
-export function McpSettings({ harness, sessionId, projectId, onResource, webOnly = false }: NativeContext & {
+export function McpSettings({ harness, sessionId, projectId, onResource, webOnly = false, manager }: NativeContext & {
+  manager?: { agents: HarnessInfo[]; revision: number; refresh(): void };
   onResource?(server: string, name: string): void; webOnly?: boolean;
 }) {
   const transports = useHarnessInfo(harness)?.capabilities.presentation?.mcp?.transports;
@@ -23,9 +24,26 @@ export function McpSettings({ harness, sessionId, projectId, onResource, webOnly
   const [removing, setRemoving] = useState<McpConfigRow>();
   const [revision, setRevision] = useState(0);
   const { pending: busy, error, setError, act: perform } = useAction();
+  const [extra, setExtra] = useState<Record<string, McpInventory>>({});
+  const [selected, select] = useState<string[]>([]);
+  const [files, choose] = useState<Record<string, string>>({});
+  const [results, report] = useState<Record<string, string>>({});
+  const adding = !!manager && !!draft && !draft.version && draft.scope !== "web";
   const [note, setNote] = useState("");
-  useRequest([client, harness, sessionId, projectId, revision], () => client ? client.request("mcp.config", { harness, projectId, sessionId }) : undefined,
-    setConfig, setError);
+  useRequest([client, harness, sessionId, projectId, revision, manager?.revision], () => client ? client.request("mcp.config", { harness, projectId, sessionId }) : undefined,
+    value => { setConfig(value); setError(""); }, message => { setConfig(undefined); setError(message); });
+
+  useRequest([client, adding, projectId, manager?.revision], () => !adding || !client ? undefined :
+    Promise.all((manager?.agents ?? []).filter(a => a.id !== harness).map(async a => {
+      const value = await client.request("mcp.config", { harness: a.id, projectId }).catch(() => undefined);
+      return [a.id, value] as const;
+    })), rows => setExtra(Object.fromEntries(rows.filter(r => r[1])) as Record<string, McpInventory>));
+
+  const destinations = manager?.agents.filter(a => a.id === harness || selected.includes(a.id)) ?? [];
+  const inventory = (id: string) => id === harness ? config : extra[id];
+  const choices = (id: string) => inventory(id)?.addTargets?.filter(t => t.scope === draft?.scope) ?? [];
+  const compatible = (agent: HarnessInfo) => draft && draft.scope !== "web" &&
+    agent.capabilities.presentation?.mcp?.transports.includes(draft.type) && inventory(agent.id)?.scopes.includes(draft.scope);
 
   async function apply(input: unknown) {
     if (!client || busy) return;
@@ -33,6 +51,22 @@ export function McpSettings({ harness, sessionId, projectId, onResource, webOnly
     const parsed = McpChange.safeParse(input);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the server configuration."); return; }
     await perform(async () => {
+      const change = parsed.data;
+      if (adding && change.action === "save" && manager) {
+        const pending = destinations.filter(a => results[a.id] !== "Added");
+        if (!pending.length || pending.some(a => !compatible(a) || choices(a.id).length && !choices(a.id).some(t => t.file === files[a.id])))
+          throw new Error("Choose compatible destinations and configuration files.");
+        const outcomes = await Promise.allSettled(pending.map(a =>
+          client.request("mcp.change", { harness: a.id, projectId, change: { ...change, layerFile: files[a.id] } })));
+        const next = { ...results };
+        outcomes.forEach((result, i) => {
+          next[pending[i]!.id] = result.status === "fulfilled" ? "Added" : "Could not add. Refresh and check the destination.";
+        });
+        report(next);
+        if (outcomes.every(r => r.status === "fulfilled")) setDraft(undefined);
+        manager.refresh();
+        return;
+      }
       const result = await client.request("mcp.change", { harness, sessionId, projectId, change: parsed.data });
       setNote(result.message);
       setDraft(undefined);
@@ -54,21 +88,24 @@ export function McpSettings({ harness, sessionId, projectId, onResource, webOnly
   function edit(row?: McpConfigRow, web = false) {
     if (row && (!row.version || !row.editable || !["stdio", "sse", "http"].includes(row.transport))) return;
     setError("");
+    report({}); select([]); choose({}); setExtra({});
     setDraft({ name: row?.name ?? "", scope: web ? "web" : (row?.scope as NativeScope | undefined) ?? config?.scopes[0] ?? "user",
       version: row?.version, layerFile: row?.layerFile, type: web ? "http" : (row?.transport as Draft["type"] | undefined) ?? "http", target: "",
     });
   }
 
   return <>
+    {manager?.agents.map(a => results[a.id] && <p key={a.id} className="sheet-note" role="status">{a.displayName} · {results[a.id]}</p>)}
     {note && <p className="sheet-note" role="status">{note}</p>}
     {error && <p className="sheet-error" role="alert">{error}</p>}
     {!config && !error && <p className="sheet-note" role="status">Loading MCP configuration…</p>}
     {draft ? <form className="form-group" onSubmit={e => { e.preventDefault(); void save(draft); }}>
+      <fieldset disabled={Object.values(results).includes("Added")} style={{ border: 0, margin: 0, padding: 0 }}>
       <FormRow label="Name"><input className="shell-field request-input" aria-label="Server name" autoFocus value={draft.name} disabled={busy || !!draft.version}
         placeholder="my-server" onChange={e => setDraft({ ...draft, name: e.target.value })} /></FormRow>
       {draft.scope !== "web" && <>
         <FormRow label="Scope"><select aria-label="Scope" disabled={busy || !!draft.version} value={draft.scope}
-          onChange={e => setDraft({ ...draft, scope: e.target.value as NativeScope })}>{config?.scopes.map(scope => <option key={scope}>{scope}</option>)}</select></FormRow>
+          onChange={e => { choose({}); setDraft({ ...draft, scope: e.target.value as NativeScope, layerFile: undefined }); }}>{config?.scopes.map(scope => <option key={scope}>{scope}</option>)}</select></FormRow>
         <FormRow label="Transport"><select aria-label="Transport" disabled={busy || !!draft.version} value={draft.type}
           onChange={e => setDraft({ ...draft, type: e.target.value as Draft["type"], target: "" })}>
           {transports?.map(type => <option key={type} value={type}>{transportLabels[type]}</option>)}
@@ -88,6 +125,28 @@ export function McpSettings({ harness, sessionId, projectId, onResource, webOnly
           onChange={e => setDraft({ ...draft, args: e.target.value })} />
         {draft.version && <Button disabled={busy} onClick={() => setDraft({ ...draft, args: "" })}>Clear arguments</Button>}
       </FormRow>}
+      </fieldset>
+      {adding && <FormRow stacked label="Add to" help="Each CLI keeps its own entry. Later edits apply only to that entry.">
+        {manager.agents.map(a => {
+          const checked = a.id === harness || selected.includes(a.id);
+          const done = results[a.id] === "Added";
+          return <div key={a.id}>
+            <label><input type="checkbox" checked={checked} disabled={busy || done || a.id === harness || !checked && !compatible(a)}
+              onChange={() => select(checked ? selected.filter(id => id !== a.id) : [...selected, a.id])} /> {a.displayName}</label>
+            {checked && inventory(a.id)?.rows.some(r => r.name === draft.name && r.scope === draft.scope) && !done &&
+              <span className="sheet-note"> Already configured. Use Edit to change this entry.</span>}
+            {checked && !!choices(a.id).length && <select aria-label={"Configuration file for " + a.displayName} disabled={busy || done}
+              value={files[a.id] ?? ""} onChange={e => choose({ ...files, [a.id]: e.target.value })}>
+              <option value="">Choose file…</option>
+              {choices(a.id).map(t => <option key={t.file}>{t.file}</option>)}
+            </select>}
+          </div>;
+        })}
+      </FormRow>}
+      {!manager && !draft.version && !!choices(harness).length && <FormRow label="File">
+        <select required value={draft.layerFile ?? ""} onChange={e => setDraft({ ...draft, layerFile: e.target.value })}>
+          <option value="">Choose file…</option>{choices(harness).map(t => <option key={t.file}>{t.file}</option>)}
+        </select></FormRow>}
       <div className="sheet-actions"><Button disabled={busy} onClick={() => setDraft(undefined)}>Cancel</Button>
         <Button variant="filled" type="submit" disabled={busy || !draft.name || !draft.target.trim() && (!draft.version || draft.type !== "stdio" || draft.args === undefined)}>{draft.scope === "web" ? "Connect" : "Save"}</Button></div>
     </form> : config && <>
@@ -96,15 +155,15 @@ export function McpSettings({ harness, sessionId, projectId, onResource, webOnly
         onConfirm={() => apply({ action: "remove", name: removing.name,
           scope: removing.scope, version: removing.version, layerFile: removing.layerFile, confirmed: true })} />}
       {!webOnly && config.rows.map(row => <FormRow key={row.name + "/" + (row.layerFile ?? row.scope)} label={row.name}
-        help={[row.scope, row.layerFile, row.transport, row.endpoint, row.credentialsSet && "Credentials set", row.file && "Read-only"].filter(Boolean).join(" · ")}>
-        {row.editable && <><Button aria-label={`Edit ${row.name}, ${row.scope} scope${row.layerFile ? ", " + row.layerFile : ""}`} onClick={() => edit(row)}>Edit…</Button>
+        help={[row.scope, row.layerFile, row.transport, row.endpoint, row.credentialsSet && "Credentials set", !row.editable && "Read-only"].filter(Boolean).join(" · ")}>
+        {row.editable && row.version && <><Button aria-label={`Edit ${row.name}, ${row.scope} scope${row.layerFile ? ", " + row.layerFile : ""}`} onClick={() => edit(row)}>Edit…</Button>
           <Button disabled={busy} aria-label={`Remove ${row.name}, ${row.scope} scope${row.layerFile ? ", " + row.layerFile : ""}`} onClick={() => setRemoving(row)}>Remove…</Button></>}
         {row.file && <Button onClick={() => {
-          if (row.file) void window.terret.openSettingsFile(row.file, { harness, sessionId, projectId }).catch(e => setError(errorText(e)));
+          if (row.file) void window.terret.openSettingsFile(row.file, { harness, sessionId, projectId }, "mcp").catch(e => setError(errorText(e)));
         }} aria-label={`Open configuration file for ${row.name}, ${row.scope} scope`}>Open file</Button>}
       </FormRow>)}
       <div className="sheet-actions">
-        {config.web && <Button onClick={() => edit(undefined, true)}>Add web connector…</Button>}
+        {!manager && config.web && <Button onClick={() => edit(undefined, true)}>Add web connector…</Button>}
         {!webOnly && !!config.scopes.length && <Button variant="filled" onClick={() => edit()}>Add server…</Button>}
       </div>
       {sessionId && <McpSection sessionId={sessionId} harness={harness}

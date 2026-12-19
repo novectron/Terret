@@ -64,6 +64,7 @@ export function newAcpAgentId(): string {
 const credential = /api[_-]?key|token$|secret|pass(?:word|wd|phrase)|private[_-]?key|auth[_-]?(?:key|code)|authorization|credentials?|(?:^|[_-])(?:pwd|pass|bearer)$/i;
 const literal = z.string().regex(/^[^\0]*$/);
 export const AcpAgent = z.strictObject({
+  mcpConfigFile: z.string().regex(/^[a-z]:[\\/][^:*?"<>|\0\r\n]+\.json$/i, "Choose a local JSON file.").optional(),
   displayName: z.string().trim().min(1),
   command: z.string().trim().regex(/^(?:[^\s\\/:"<>|?*\0]+|(?:[a-z]:[\\/]|\\\\)[^"<>|?*\0\r\n]+)$/i,
     "Enter a command name or full executable path."),

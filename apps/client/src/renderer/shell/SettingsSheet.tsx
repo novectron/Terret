@@ -1,9 +1,10 @@
+import { McpManager } from "./McpManager.tsx";
 import { useAction } from "../ui/use-action.ts";
 import { errorText } from "../../shared/error-text.ts";
 import { useShallow } from "zustand/react/shallow";
 import { flushDrafts } from "../state/draft-sync.ts";
 import { newAcpAgentId, type Settings, type SettingsPatch } from "@terret/protocol";
-import { Bell, Bot, Keyboard, RefreshCw, Server, Settings2, SlidersHorizontal } from "lucide-react";
+import { Bell, Bot, Cable, Keyboard, RefreshCw, Server, Settings2, SlidersHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useConnection } from "../state/connection.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -23,7 +24,7 @@ import { Diagnostics } from "./Diagnostics.tsx";
 import { ConnectionBanner } from "./ConnectionBanner.tsx";
 import { AppearanceFields, AutoTitleField, ContinueAfterRestartField, IntegrationOptions, IntegrationsField, NameField, SettingInput, NotificationField, ServerPolicyField, SyncConversationsField } from "./SettingsFields.tsx";
 
-const tabs = [["General", Settings2], ["Harnesses", Bot], ["Defaults", SlidersHorizontal], ["Notifications", Bell], ["Shortcuts", Keyboard], ["Updates", RefreshCw], ["Server", Server]] as const;
+const tabs = [["General", Settings2], ["Harnesses", Bot], ["MCP servers", Cable], ["Defaults", SlidersHorizontal], ["Notifications", Bell], ["Shortcuts", Keyboard], ["Updates", RefreshCw], ["Server", Server]] as const;
 type Tab = typeof tabs[number][0];
 
 export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
@@ -105,6 +106,10 @@ export function SettingsSheet({ settings, onSetup, onPreviewAppearance }: {
           <div className="form-group"><FormRow label="Welcome to Terret"><Button variant="gray" onClick={async () => {
             if (await saved()) { useUi.getState().setSettingsOpen(false); onSetup(); }
           }}>Run setup again</Button></FormRow></div>
+        </>}
+        {tab === "MCP servers" && <>
+          <McpManager editAgent={async id => { if (await saved()) setAcp(id); }} />
+          {acp && <AcpAgentEditor id={acp} agent={settings.acpAgents[acp]} close={() => setAcp(undefined)} />}
         </>}
         {tab === "Harnesses" && <>
           <AgentSettings agents={settings.agents} beforeOpen={saved}

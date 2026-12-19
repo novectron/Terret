@@ -43,7 +43,15 @@ export function readVersionedText(file: string, missing = "") {
 export function readSettingsFile(file: string) {
   const current = readVersionedText(file, "{\n}\n");
   let data: unknown;
-  const json = withoutComments(current.source).replace(/^\uFEFF/, "");
+  let json = withoutComments(current.source).replace(/^\uFEFF/, "");
+  if (/\.jsonc$/i.test(file)) {
+    json = json.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (part, index: number) => {
+      if (part !== ",") return part;
+      let previous = index - 1;
+      while (previous >= 0 && /\s/.test(json[previous]!)) previous--;
+      return previous >= 0 && !"[{,:".includes(json[previous]!) ? " " : part;
+    });
+  }
   try { data = JSON.parse(json); }
   catch (e) {
     // V8 can put the invalid token, including credential text, in its message.
@@ -125,7 +133,7 @@ function editProperty(source: string, path: readonly (string | number)[], value:
     const at = tokens[i - 1]!.end;
     const gap = multiline ? newline + indent.repeat(depth + 1) : "";
     const tail = empty && multiline && !source.slice(at, tokens[i]!.at).includes("\n") ? newline + indent.repeat(depth) : "";
-    return source.slice(0, at) + (empty ? "" : ",") + gap + (array ? "" : JSON.stringify(key) + (multiline ? ": " : ":")) + render(nested, depth + 1) + tail + source.slice(at);
+    return source.slice(0, at) + (empty || tokens[i - 1]!.text === "," ? "" : ",") + gap + (array ? "" : JSON.stringify(key) + (multiline ? ": " : ":")) + render(nested, depth + 1) + tail + source.slice(at);
   }
   throw new Error("Choose a setting.");
 }

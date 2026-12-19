@@ -42,6 +42,7 @@ const bridge: TerretBridge = {
   },
   setThemeSource: (source) => ipcRenderer.send(IPC.themeSource, source),
   setWindowColors: (colors) => ipcRenderer.send(IPC.windowColors, colors),
+  pickMcpFile: () => ipcRenderer.invoke(IPC.pickMcpFile),
   pickFolder: () => ipcRenderer.invoke(IPC.pickFolder),
   confirmAddFolder: path => ipcRenderer.invoke(IPC.confirmAddFolder, path),
   openWorkFolder: path => ipcRenderer.invoke(IPC.openWorkFolder, path),

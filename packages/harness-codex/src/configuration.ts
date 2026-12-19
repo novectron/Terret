@@ -38,7 +38,9 @@ export async function codexMcpConfig(rpc: CodexRpc, cwd?: string): Promise<McpIn
     return { layer, projectFile, snapshot: projectFile ? readVersionedText(projectFile) : undefined };
   });
   const project = config.some(({ snapshot }) => snapshot && canEditProjectTable(snapshot.source, "mcp_servers", false));
-  return { scopes: project ? ["user", "project"] : ["user"], rows: config.flatMap(({ layer, projectFile, snapshot }) => {
+  const targets = config.flatMap(({ projectFile, snapshot }) => projectFile && snapshot && canEditProjectTable(snapshot.source, "mcp_servers", false)
+    ? [{ scope: "project" as const, file: projectFile }] : []);
+  return { ...targets.length > 1 && { addTargets: targets }, scopes: project ? ["user", "project"] : ["user"], rows: config.flatMap(({ layer, projectFile, snapshot }) => {
     const writable = !!projectFile || layer.name.type === "user" && !layer.name.profile && !layer.disabledReason;
     const version = snapshot?.version ?? layer.version;
     return Object.entries(record(record(layer.config).mcp_servers)).map(([name, value]) => {
@@ -65,9 +67,10 @@ export async function changeCodexMcp(rpc: CodexRpc, run: CodexCommand, change: M
   if (change.scope === "project") {
     const projects = config.flatMap(layer => layer.name.type === "project" && !layer.disabledReason
       ? [{ layer, file: join(layer.name.dotCodexFolder, "config.toml") }] : []);
-    const target = change.version ? projects.find(entry => entry.file === change.layerFile)
-      : projects.sort((a, b) => b.file.length - a.file.length).find(({ file }) =>
-        canEditProjectTable(readVersionedText(file).source, "mcp_servers", false));
+    const candidates = change.version ? projects : projects.filter(({ file }) =>
+      canEditProjectTable(readVersionedText(file).source, "mcp_servers", false));
+    const target = change.layerFile ? candidates.find(entry => entry.file === change.layerFile)
+      : !change.version && candidates.length === 1 ? candidates[0] : undefined;
     const layer = target?.layer;
     if (!layer || layer.name.type !== "project") throw new Error("Codex did not report a trusted project configuration.");
     const file = join(layer.name.dotCodexFolder, "config.toml");

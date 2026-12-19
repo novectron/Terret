@@ -275,6 +275,10 @@ function startDesktop() {
     }
   });
 
+  handle(IPC.pickMcpFile, async window => {
+    const result = await dialog.showOpenDialog(window, { properties: ["openFile"], filters: [{ name: "MCP settings", extensions: ["json"] }] });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
   handle(IPC.pickFolder, async window => {
     const r = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
     return r.canceled ? null : (r.filePaths[0] ?? null);
@@ -328,8 +332,8 @@ function startDesktop() {
     const error = await shell.openPath(folder);
     if (error) throw new Error(error);
   });
-  handle(IPC.openSettingsFile, async (_e, file: string, context: NativeContext, kind?: "agents" | "hooks") => {
-    if (kind !== undefined && kind !== "agents" && kind !== "hooks") throw new Error("Choose a CLI settings file.");
+  handle(IPC.openSettingsFile, async (_e, file: string, context: NativeContext, kind?: "agents" | "hooks" | "mcp") => {
+    if (kind !== undefined && kind !== "agents" && kind !== "hooks" && kind !== "mcp") throw new Error("Choose a CLI settings file.");
     // Re-read the adapter list in the trusted process before handing a file to the editor.
     if (typeof file !== "string" || !isAbsolute(file) || !(await host.settingsFiles(NativeContext.parse(context), kind)).includes(file))
       throw new Error("Choose a CLI settings file.");

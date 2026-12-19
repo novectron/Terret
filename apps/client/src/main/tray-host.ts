@@ -169,8 +169,9 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
       if (!observer) throw new Error("Connect to the server to reveal the backup.");
       return (await observer.request("session.handoffBackupPath", { sessionId, backupId })).path;
     },
-    async settingsFiles(context: NativeContext, kind?: "agents" | "hooks") {
+    async settingsFiles(context: NativeContext, kind?: "agents" | "hooks" | "mcp") {
       if (!observer) throw new Error("Connect to the server to open CLI settings.");
+      if (kind === "mcp") return (await observer.request("mcp.config", context)).rows.flatMap(row => row.file ? [row.file] : []);
       if (kind === "hooks") {
         if (!context.sessionId) throw new Error("Choose a session to open its hook settings.");
         return (await observer.request("hooks.list", { ...context, sessionId: context.sessionId })).rows.map(row => row.file);
