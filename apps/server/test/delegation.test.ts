@@ -183,11 +183,13 @@ async function delegatedFixture() {
 it.each(["claude", "codex"] as const)("binds %s tools to the caller and deduplicates concurrent cross-CLI launches and sends", async harness => {
   const f = await delegatedFixture();
   const parent = await f.parent(harness);
+  f.rpc.on("turn/steer", p => ({ turnId: p.expectedTurnId }));
   if (harness === "codex") expect(f.rpc.calls("turn/start")[0].additionalContext.terret_solo.value).toContain(delegationRules);
   const other = await f.parent("claude");
   const cli = harness === "claude" ? "codex" : "claude";
   const args = { ...launch, cli };
   const writeItem = vi.spyOn(f.server.sessions.repos.items, "upsertItem");
+  const insert = vi.spyOn(f.server.sessions.repos.queue, "insertQueueItem");
   const [one, two] = await Promise.all([call(parent.tools, "delegate_task", args), call(parent.tools, "delegate_task", args)]);
   expect(one.taskId).toBe(two.taskId);
   const id = one.taskId;
@@ -223,7 +225,13 @@ it.each(["claude", "codex"] as const)("binds %s tools to the caller and deduplic
   // The user reads the notice; the child's ID and the agent's wake text stay out of the transcript (live finding).
   expect(f.view(parent.id).items.find(item => item.kind === "notice" && isResult(item, id))).not.toMatchObject({ text: expect.stringContaining(id) });
   expect(f.view(id).items.some(item => item.kind === "user_message" && item.delegationResult)).toBe(false);
-  const wake = f.server.sessions.repos.queue.queuedItems(parent.id).find(row => row.delegated)!;
+  const [delivery] = insert.mock.calls.find(([row]) => row.sessionId === parent.id && row.delegated)!;
+  const queue = f.server.sessions.repos.queue;
+  await vi.waitFor(() => expect(queue.getQueueItem(delivery.id)).toMatchObject({ state: "done", turnId: parent.turnId }));
+  if (harness === "codex") expect(f.rpc.calls("turn/steer")).toEqual([
+    expect.objectContaining({ expectedTurnId: parent.turnId, input: [expect.objectContaining({ text: expect.stringContaining("Child findings") })] }),
+  ]);
+  const wake = queue.getQueueItem(delivery.id)!;
   const prompt = { id: wake.id, kind: "user_message", turnId: "wake", status: "completed", startedAt: 1, completedAt: 1, input: wake.input } as const;
   expect(f.server.sessions.turnQueue.stamp(parent.id, prompt, wake)).toMatchObject({ origin: "agent", delegationResult: true });
   expect(f.server.sessions.turnQueue.stamp(id, { ...prompt, id: followUp.requestId }, { ...wake, id: first.deliveryId })).not.toHaveProperty("delegationResult");
@@ -1086,13 +1094,12 @@ it("keeps a Stop recorded during launch preparation from creating a child", asyn
 it("drops a result wake that was already queued before the parent stopped", async () => {
   const f = await delegatedFixture();
   const parent = await f.parent();
+  Object.assign(f.claude, { capabilities: { ...f.claude.capabilities, steer: false } });
   const parentQuery = f.sdk.last();
   const { taskId } = await call(parent.tools, "delegate_task", launch);
   await vi.waitFor(() => expect(f.view(taskId).activeTurnId).toBeTruthy());
   f.finishClaude(f.sdk.last(), "Ready before Stop");
-  await vi.waitFor(() => expect(f.view(parent.id).items).toEqual(expect.arrayContaining([
-    expect.objectContaining({ kind: "notice", delegatedSessionId: taskId }),
-  ])));
+  await vi.waitFor(() => expect(f.server.sessions.repos.queue.queuedItems(parent.id)).toHaveLength(1));
   await f.client.request("session.interrupt", { sessionId: parent.id });
   await f.client.request("session.send", { sessionId: parent.id, input: text("Continue without children.") });
   const resumed = f.sdk.last();
@@ -1160,9 +1167,10 @@ it("exposes the shared instructions, guide and sub-toggles independently", async
     ["terret_guide", "delegate_task", "task_status", "task_send", "task_cancel", "read_memory", "save_memory", "forget_memory", "search_chats", "read_chat", "report_fixes"].sort());
 });
 
-it.each([false, true])("keeps the result on restart and wakes only when continuation is %s", async continueAfterRestart => {
+it.each([false, true])("keeps the queued result on restart and wakes only when continuation is %s", async continueAfterRestart => {
   const cwd = folder(), db = join(cwd, "delegation.sqlite");
   const f = setup(cwd, db);
+  Object.assign(f.claude, { capabilities: { ...f.claude.capabilities, steer: false } });
   vi.spyOn(f.claude, "catalog").mockResolvedValue(catalog("claude-test"));
   const { id } = await sessionOpsCreation.create(f.sessions, f.project.id, "claude", settings("default"), { input: text("Delegate."), workspace: "local" });
   await vi.waitFor(() => expect(sessionOpsTranscript.subscribe(f.sessions, "test", id).view.activeTurnId).toBeTruthy());
@@ -1172,7 +1180,7 @@ it.each([false, true])("keeps the result on restart and wakes only when continua
   await vi.waitFor(() => expect(sessionOpsTranscript.subscribe(f.sessions, "test", childId).view.activeTurnId).toBeTruthy());
   const query = f.sdk.last();
   query.emit(assistant("child-finish", text("Result before restart"), { user_message_uuid: query.inputs[0]!.uuid }), result());
-  await vi.waitFor(() => expect(f.repos.items.listItems(id)).toEqual(expect.arrayContaining([expect.objectContaining({ delegatedSessionId: childId })])));
+  await vi.waitFor(() => expect(f.repos.delegation.hasWake(id)).toBe(true));
   await f.close();
   const restarted = setup(cwd, db);
   vi.spyOn(restarted.claude.history, "read").mockImplementation(f.claude.history.read.bind(f.claude));
