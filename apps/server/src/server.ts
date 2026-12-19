@@ -1,3 +1,4 @@
+import { chatTools } from "./chat-context.ts";
 import { activeTeam } from "./session-membership.ts";
 import * as sessionReview from "./session-review.ts";
 import * as requests from "./session-requests.ts";
@@ -200,6 +201,7 @@ export class TerretServer {
       return member && teamToolContribution(member);
     };
     this.terretTools.sessionProposal = id => teamProposalFor(this.sessions, id);
+    this.terretTools.soloTools = (id, current) => chatTools(this.sessions, id, current);
     this.terretTools.sessionDelegation = id => this.sessions.delegation.enabled() ? sessionOpsDelegationHost.delegationTools(this.sessions, id) : undefined;
     registerTeamMethods(this.router, this.teams);
     this.updates = new UpdateCenter(this.sessions, snapshot => this.broadcast("updates.changed", snapshot));

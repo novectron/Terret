@@ -16,6 +16,7 @@ export type Host = {
   beforeStart: (sessionId: string, clientMessageId: string) => Promise<void>;
   error: (sessionId: string, err: unknown, background?: boolean, deliveryId?: string) => void;
   heldChanged: (sessionId: string) => void;
+  prepareInput?(id: string, input: UserInput): UserInput;
   input(row: TurnQueueRow): UserInput | null;
   steered(id: string, turnId: string, dispatchId: string): void;
 };

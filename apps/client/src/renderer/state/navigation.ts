@@ -31,7 +31,7 @@ export function preferredDraft(state: WorkspaceStore, draft = draftStore.getStat
   const { harnesses, probes, sessions } = state;
   const content = draftStore.getState().drafts.new;
   if (draft.harnessChosen || content?.text || content?.attachments.length || content?.goal || content?.plan ||
-      content?.reviewComments?.length || content?.terminalSelections?.length) return draft;
+      content?.chats?.length || content?.reviewComments?.length || content?.terminalSelections?.length) return draft;
   const project = state.projects.find(p => p.id === draft.projectId);
   const ready = harnesses.filter(({ id, capabilities }) => {
     const probe = probes[id];

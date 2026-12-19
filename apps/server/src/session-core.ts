@@ -240,6 +240,7 @@ export class SessionCore {
     const member = teamMember(this, entry.summary.id);
     return { ...entry.summary, status: sessionStatus(entry), pendingRequests: requestCount(entry), settings: entry.view?.settings ?? entry.summary.settings,
       runningSubagents: countRunningSubagents(entry.view),
+      ...(entry.live && { terretTools: !!entry.launched.tools }),
       ...(member && { teamMember: true }),
       busy: this.isBusy(entry) || undefined,
       ...(member && integrationsFor(this, entry) && { team: { held: member.held }, presence: presence(this, entry) }) };

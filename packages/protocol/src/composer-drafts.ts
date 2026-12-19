@@ -1,3 +1,4 @@
+import { ChatReference } from "./chat-context.ts";
 import { z } from "zod";
 import { GoalBudget } from "./goals.ts";
 import { CommandOption, HarnessId, InputPart } from "./harness.ts";
@@ -22,6 +23,7 @@ export const DraftContent = z.object({
   text: z.string(),
   terminalSelections: z.array(z.object({ text: z.string() })).optional(),
   quotes: z.array(z.object({ text: z.string(), reply: z.string().optional() })).optional(),
+  chats: z.array(ChatReference).max(20).optional(),
   reviewComments: z.array(z.object({ id: z.string(), paths: z.array(z.string()), label: z.string(), text: z.string() })).optional(),
   attachments: z.array(DraftAttachment),
   mentions: z.record(z.string(), z.string()),

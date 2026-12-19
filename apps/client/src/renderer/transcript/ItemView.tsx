@@ -42,6 +42,7 @@ import { renderDelivery } from "./FabricDelivery.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { PlanActions } from "./PlanActions.tsx";
 import { SentAttachment } from "./SentAttachment.tsx";
+import { ChatResult } from "@terret/protocol";
 import { useWorkspace } from "../state/workspace.ts";
 import { HarnessLogo } from "../ui/HarnessLogo.tsx";
 
@@ -314,6 +315,15 @@ function reasoningHeading(text: string) {
 /** Output shows its last lines first: that is where results and errors are. */
 const OUTPUT_LINES = 40;
 
+function MessageLinks({ output }: { output: string }) {
+  try {
+    const result = ChatResult.parse(JSON.parse(output));
+    return result.messages.map(m => <button type="button" className="chip" key={m.chatId + m.messageId}
+      onClick={() => useWorkspace.getState().select(m.chatId, undefined, { sessionId: m.chatId, itemId: m.messageId, query: "" })}>
+      {m.title} · {m.speaker}</button>);
+  } catch { return null; }
+}
+
 function ToolRow({ item, detail, activity }: { item: Extract<Item, { kind: "tool" }>; detail?: ReactNode; activity?: string }) {
   const [open, setOpen] = useOpen("item:" + item.id);
   const [all, setAll] = useOpen("all:" + item.id);
@@ -360,6 +370,7 @@ function ToolRow({ item, detail, activity }: { item: Extract<Item, { kind: "tool
         {item.output && item.changes.length === 0 && <>
           {cut && <Button className="tool-more" onClick={() => setAll(true)}>
             Show all {lines.length} lines</Button>}
+          {/(search_chats|read_chat)$/.test(item.name) && <MessageLinks output={item.output} />}
           <pre className="tool-output selectable">{cut ? lines.slice(-OUTPUT_LINES).join("\n") : item.output}</pre>
         </>}
         <div className="tool-actions"><CopyButton label="Copy tool call"

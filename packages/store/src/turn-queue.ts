@@ -154,6 +154,17 @@ export class TurnQueueRepo {
     return row && toQueueItem(row);
   }
 
+  referencedChats(sessionId: string): string[] {
+    // A fork can copy messages and a rewind can leave receipts. Require both in this session.
+    return this.db.prepare(`SELECT DISTINCT json_extract(p.value, '$.chat.id') AS chat
+      FROM turn_queue q JOIN items i ON i.session_id = q.session_id AND json_extract(i.json,'$.dispatchId') = q.id
+      JOIN json_each(q.input) p
+      WHERE q.session_id=? AND q.origin='private' AND NOT q.scheduled AND NOT q.delegated AND q.resume_of IS NULL
+        AND q.state IN ('bound','done') AND json_extract(i.json,'$.kind')='user_message'
+        AND json_extract(p.value,'$.type')='text' AND json_type(p.value,'$.chat.id')='text'`)
+      .all(sessionId).map(row => String(row.chat));
+  }
+
   inputReceipt(sessionId: string, messageId: string): TurnQueueRow | undefined {
     const row = this.db.prepare(`SELECT ${queueColumns} FROM turn_queue WHERE session_id = ? AND client_message_id = ?`)
       .get(sessionId, messageId) as RawQueueItem | undefined;

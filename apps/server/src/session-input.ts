@@ -1,3 +1,4 @@
+import { resolveChats } from "./chat-context.ts";
 import { usesQueue, isTeamMember } from "./session-membership.ts";
 import { BusyError, jobChanged } from "@terret/harness-api";
 import {
@@ -38,6 +39,7 @@ export function admit(core: SessionCore, sessionId: string, action: Action, expe
 async function submit(core: SessionCore, sessionId: string, action: "send" | "steer" | "compact" | "interrupt-and-send",
   input: UserInput, clientMessageId?: string, compactInstructions?: string) {
   const entry = admit(core, sessionId, action);
+  input = resolveChats(core, sessionId, input);
   const team = usesQueue(core, entry);
   const compact = action === "compact";
   const deferred = () => sessionRateLimit.inputDeferred(core, entry);

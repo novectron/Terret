@@ -1,3 +1,4 @@
+import { ChatReference } from "./chat-context.ts";
 import { z } from "zod";
 import { ProposeTeamParams, TeamSuggestionState } from "./team-suggestion.ts";
 import { NativePermission, LaunchCatalog, PermissionReport, SessionLaunch } from "./workspace-permissions.ts";
@@ -284,7 +285,7 @@ export type SessionSettings = z.infer<typeof SessionSettings>;
 export const InputPart = z.discriminatedUnion("type", [
   // Keep the requested collaboration mode with the Markdown, including while queued.
   z.object({ type: z.literal("text"), text: z.string(), planAction: z.enum(["implement", "revise"]).optional(),
-    mentions: z.record(z.string(), z.string()).optional(),
+    chat: ChatReference.optional(), mentions: z.record(z.string(), z.string()).optional(),
     review: z.object({ id: z.string(), paths: z.array(z.string()) }).optional(),
     savedPrompt: z.object({ name: z.string(), arguments: z.string() }).optional(),
     literalSlash: z.literal(true).optional() }),

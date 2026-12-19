@@ -73,6 +73,7 @@ export const SessionSummary = z.object({
   /** Zero when clear, null for an exhausted window with no known reset. */
   rateLimitResetAt: z.number().nullable().default(0),
   limitResumeAt: z.number().nullable().default(null),
+  terretTools: z.boolean().optional(),
   /** Present while Terret integrations apply to a member. */
   team: z.object({ held: z.boolean() }).optional(),
   /** A member's shared checkout still belongs to the team with integrations off. */

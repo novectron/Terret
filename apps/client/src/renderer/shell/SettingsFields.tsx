@@ -1,5 +1,5 @@
 import { useWorkspace } from "../state/workspace.ts";
-import { type Density, type Font, type LastClientPolicy, type Settings, type ThemePreference } from "@terret/protocol";
+import { chatScopes, type Density, type Font, type LastClientPolicy, type Settings, type ThemePreference } from "@terret/protocol";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useConnection } from "../state/connection.ts";
 import { queuedRefresh } from "../state/queued-refresh.ts";
@@ -103,9 +103,19 @@ export function IntegrationsField({ value, onChange }: Field<boolean>) {
   );
 }
 
+export function ChatAccessField({ value, onChange }: Field<Settings["integrations"]["chatAccess"]>) {
+  return <FormRow label="Cross-chat access" help="The receiving provider can see search previews and messages from permitted chats, including later replies. All chats includes archives and other projects.">
+    <select className="settings-name" aria-label="Cross-chat access" value={value}
+      onChange={e => onChange(e.target.value as typeof value)}>
+      {Object.entries(chatScopes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select>
+  </FormRow>;
+}
+
 export function IntegrationOptions({ value, onChange }: Field<Settings["integrations"], Partial<Settings["integrations"]>>) {
   if (!value.enabled) return null;
   return <>
+    <ChatAccessField value={value.chatAccess} onChange={chatAccess => onChange({ chatAccess })} />
     {([["agentTeams", "Agent teams"], ["delegation", "Delegation"]] as const).map(([key, label]) =>
       <FormRow key={key} label={label} help={key === "delegation"
         ? "Tools and instructions are set when a chat opens or resumes. Turning this off blocks calls in open chats immediately. If a chat opened while off, reopen it to get the tools."

@@ -729,7 +729,8 @@ describe("CodexSession", () => {
     await session.close();
   });
 
-  it.each([["allow", "accept"], ["deny", "decline"]] as const)("offers a form with no fields as a tool approval and answers %s", async (decision, action) => {
+  it.each([["allow", "accept", true], ["deny", "decline", true], ["allow", "accept", false], ["deny", "decline", false]] as const)(
+    "answers a fieldless tool request with %s (%s, choice %s)", async (decision, action, choice) => {
     const { fake, harness } = setup();
     const session = await harness.createSession({ cwd: "C:/work", mode: "ask" });
     const { until } = collect(session);
@@ -738,7 +739,7 @@ describe("CodexSession", () => {
       mode: "form", message, requestedSchema: { type: "object", properties: {} }, _meta: null });
     const { request } = await until(e => e.type === "request.opened") as Extract<SessionEvent, { type: "request.opened" }>;
     expect(request).toMatchObject({ kind: "tool", name: "mcp__terret__send_message", title: "terret send_message", reason: null, choices: [{ id: "allow" }, { id: "deny" }] });
-    await session.respond(request.id, { kind: "decision", decision });
+    await session.respond(request.id, choice ? { kind: "approval_choice", id: decision } : { kind: "decision", decision });
     expect(await answer).toEqual({ action, content: action === "accept" ? {} : null, _meta: null });
     await session.close();
   });

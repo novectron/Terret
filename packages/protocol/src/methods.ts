@@ -191,7 +191,7 @@ export const Methods = {
     params: z.object({ query: z.string().trim().min(1), projectId: z.string().optional(), archived: z.boolean() }),
     result: z.array(z.object({ sessionId: z.string(), itemId: z.string(), harness: HarnessId, title: z.string(), preview: z.string() })),
   },
-  "session.find": { params: HistoryRef.extend({ query: z.string() }), result: z.array(z.object({
+  "session.find": { params: HistoryRef.extend({ query: z.string(), itemId: z.string().min(1).optional() }), result: z.array(z.object({
     id: z.string(), position: z.number().int().nonnegative(), preview: z.string(),
   })) },
   "session.copyReply": { params: SessionRef, result: z.string().nullable() },

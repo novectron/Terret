@@ -95,6 +95,7 @@ export const HarnessCapabilities = z.strictObject({
   resumeInTerminal: z.boolean(),
   extensions: z.boolean(),
   recap: z.boolean(),
+  terretTools: z.boolean().optional(),
   sideQuestion: z.boolean(),
   plainTextExport: z.boolean(),
   mcpResourceCatalog: z.boolean(),

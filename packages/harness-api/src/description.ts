@@ -22,6 +22,7 @@ export function describeHarness(h: Harness, customAgent = false): HarnessInfo {
       resumeInTerminal: !!h.resumeCommand,
       extensions: !!h.extensions,
       recap: !!h.recap,
+      terretTools: !!h.toolTransport,
       sideQuestion: !!h.sideQuestion,
       plainTextExport: h.conversationExport === "text",
     },

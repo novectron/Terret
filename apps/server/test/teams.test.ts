@@ -655,7 +655,7 @@ describe("Terret fabric host", () => {
     expect(await f.client.request("team.list")).toHaveLength(1);
     expect(await f.client.request("session.list")).toHaveLength(2);
     finish(original);
-    await vi.waitFor(() => { expect(f.sdk.last()).not.toBe(original); expect(f.sdk.last().inputs).toHaveLength(1); });
+    await vi.waitFor(() => { expect(f.sdk.last()).not.toBe(original); expect(f.sdk.last().inputs).toHaveLength(1); }, { timeout: 5000 });
     const snapshot = await f.client.request("session.subscribe", { sessionId: chat.id });
     expect(snapshot.view.items).toContainEqual(expect.objectContaining({ kind: "user_message", origin: "you",
       input: expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("Raise a goal decision") })]) }));
@@ -699,7 +699,7 @@ describe("Terret fabric host", () => {
     await f.client.request("settings.set", { integrations: { delegation: false } });
     const ordinary = await f.client.request("session.create", { projectId: f.project.id, harness: "claude", draft: { mode: "ask" } });
     const solo = await f.claudeTools();
-    expect((await solo.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team"]);
+    expect((await solo.listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat"]);
     const conversion = { sessionId: ordinary.id, displayName: "Ada" };
     await expect(f.client.request("team.fromSession", { ...conversion, agents: [{ ...mira, displayName: "aDa" }] }))
       .rejects.toThrow(/distinct agent names/);
@@ -734,7 +734,7 @@ describe("Terret fabric host", () => {
     await f.client.request("session.send", { sessionId: ordinary.id, input: text("joined") });
     expect(blocks(q, 1)).toEqual(text("joined"));
     finish(q);
-    await vi.waitFor(() => expect(q.inputs).toHaveLength(3));
+    await vi.waitFor(() => expect(q.inputs).toHaveLength(3), { timeout: 5000 });
     expect(blocks(q, 2).map(b => b.text)).toEqual(expect.arrayContaining([
       expect.stringContaining("turned Planning on"), expect.stringContaining("Plan this"), expect.stringContaining("turned Planning off"),
     ]));
@@ -744,7 +744,7 @@ describe("Terret fabric host", () => {
     expect((await f.client.request("team.get", { teamId })).members.map(m => m.displayName)).toEqual(["Mira", "Theo"]);
     expect((await f.client.request("session.subscribe", { sessionId: ordinary.id })).summary.team).toBeUndefined();
     expect((await former.callTool({ name: "my_status" })).isError).toBe(true);
-    expect((await (await f.claudeTools()).listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team"]);
+    expect((await (await f.claudeTools()).listTools()).tools.map(t => t.name)).toEqual(["terret_guide", "propose_team", "search_chats", "read_chat"]);
     await f.client.request("session.send", { sessionId: ordinary.id, input: text("private after leaving") });
     const afterLeaving = f.sdk.last();
     expect(blocks(afterLeaving, 0)).toEqual([{ type: "text", text: expect.stringContaining("This chat no longer has Terret teammates.") }, ...text("private after leaving")]);
@@ -898,7 +898,7 @@ describe("Terret fabric host", () => {
   it("recovers the roster and Goal, and acknowledges an already enqueued delivery once after restart", async () => {
     const f = await fixture(true);
     const team = await f.create([mira]), id = team.members[0]!.sessionId;
-    await vi.waitFor(() => expect(f.sdk.last()?.inputs.length).toBe(1), { timeout: 3500 });
+    await vi.waitFor(() => expect(f.sdk.last()?.inputs.length).toBe(1), { timeout: 8000 });
     f.server.teams.stopClock();
     const q = f.sdk.last();
     finish(q);

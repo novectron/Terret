@@ -6,6 +6,7 @@ import type { Host } from "./turn-queue-state.ts";
 export function sendNative(host: Host, dataDir: string, live: HarnessSession, row: TurnQueueRow, input: UserInput, team: boolean, steerTurn?: string | null) {
   const options = { clientMessageId: row.clientMessageId, ...team && { origin: row.origin } };
   return host.startNativeTurn(row, live, async beforeDispatch => {
+    input = host.prepareInput?.(row.sessionId, input) ?? input;
     if (steerTurn) {
       if (!live.steer) throw new RpcError(ErrorCode.InvalidRequest, "This harness can't steer a running turn");
       const itemId = await live.steer(resolveInputAttachments(dataDir, input), { ...options, expectedTurnId: steerTurn, beforeDispatch });
