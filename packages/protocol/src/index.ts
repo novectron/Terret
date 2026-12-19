@@ -4,6 +4,7 @@ export * from "./goals.ts";
 export * from "./delivery.ts";
 export * from "./reviews.ts";
 export * from "./memory.ts";
+export * from "./project-memory.ts";
 export * from "./chat-context.ts";
 export * from "./palettes.ts";
 export * from "./configuration.ts";

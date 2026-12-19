@@ -132,7 +132,7 @@ function backupInventory(root: string) {
       throw new Error(`The backup contains an unsupported entry: ${path}.`);
     }
   }
-  for (const path of [mainFile, "teams", basename(attachmentFolder(root))]) visit(path);
+  for (const path of [mainFile, "teams", basename(attachmentFolder(root)), "memory"]) visit(path);
   return entries;
 }
 
@@ -153,7 +153,15 @@ function readBackup(dir: string, choice: NonNullable<ReturnType<typeof backupInf
   return { source, entries };
 }
 
-function backupAttachments(source: string, destination: string) {
+function backupFiles(source: string, destination: string) {
+  const memory = join(source, "memory");
+  if (lstatSync(memory, { throwIfNoEntry: false })) cpSync(memory, join(destination, "memory"), {
+    recursive: true, filter(path) {
+      const info = lstatSync(path);
+      if (info.isDirectory() || (info.isFile() && info.nlink === 1)) return true;
+      throw new Error("Shared memory contains a linked or unsupported file.");
+    },
+  });
   const folder = attachmentFolder(source);
   if (existsSync(folder)) cpSync(folder, attachmentFolder(destination), { recursive: true });
 }
@@ -192,7 +200,7 @@ export async function createBackup(dir: string, readOnly = false): Promise<strin
       const db = new DatabaseSync(join(dir, file), { readOnly });
       try { await backup(db, target); } finally { db.close(); }
     }
-    backupAttachments(dir, partial);
+    backupFiles(dir, partial);
     writeFileSync(join(partial, inventoryFile), JSON.stringify(backupInventory(partial)));
   });
 }
@@ -229,7 +237,7 @@ async function safetyBackup(dir: string) {
           copyFileSync(source, target);
         }
       }
-      backupAttachments(dir, partial);
+      backupFiles(dir, partial);
     });
   }
 }
@@ -252,6 +260,7 @@ export async function restoreBackup(dir: string, name: string): Promise<void> {
     for (const entry of readdirSync(teams, { withFileTypes: true })) {
       if (entry.isFile() && /\.sqlite(?:-journal|-wal|-shm)?$/.test(entry.name)) rmSync(join(teams, entry.name));
     }
+    rmSync(join(dir, "memory"), { recursive: true, force: true });
     rmSync(attachmentFolder(dir), { recursive: true, force: true });
     for (const { path, bytes } of entries) {
       const target = join(dir, path);

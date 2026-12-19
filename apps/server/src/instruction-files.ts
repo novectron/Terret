@@ -4,7 +4,7 @@ import { closeSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFil
 import { dirname, join } from "node:path";
 import type { FileRevision, InstructionFile } from "@terret/protocol";
 
-function snapshot(path: string): FileRevision {
+export function snapshot(path: string): FileRevision {
   const original = regular(path);
   if (!original) return { text: "", version: null };
   const fd = openSync(path, "r");
@@ -34,14 +34,18 @@ export function readInstruction(files: InstructionFile[], id: string) {
 
 export function saveInstruction(files: InstructionFile[], id: string, edit: FileRevision) {
   const { path, edit: capability } = selected(files, id);
+  return saveRevision(path, edit, capability.create);
+}
+
+export function saveRevision(path: string, edit: FileRevision, create?: "file" | "with-parent") {
   const before = snapshot(path);
   if (before.version !== edit.version) return { saved: false, revision: before };
-  if (before.version === null && !capability.create) throw new Error("This instruction source cannot be created.");
+  if (before.version === null && !create) throw new Error("This instruction source cannot be created.");
   const endings = before.text.match(/\r\n|\n|\r/g) ?? [];
   let line = 0;
   const text = edit.text.replace(/\r\n|\n|\r/g, ending => endings[line++] ?? endings.at(-1) ?? ending);
   const parent = dirname(path);
-  if (capability.create === "with-parent") mkdirSync(parent, { recursive: true });
+  if (create === "with-parent") mkdirSync(parent, { recursive: true });
   const temp = join(parent, "." + randomUUID() + ".tmp");
   const fd = openSync(temp, "wx", regular(path)?.mode ?? 0o600);
   try {

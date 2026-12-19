@@ -1,3 +1,4 @@
+import { removeProjectMemory } from "./project-memory.ts";
 import { taskFolder } from "./session-membership.ts";
 import { folderKey, insideFolder, normalizedFolder } from "@terret/platform";
 import { sidebarFolders } from "./sidebar-folders.ts";
@@ -185,6 +186,7 @@ async function finishProjectRemoval(core: SessionCore, receipt: ProjectRemoval, 
     for (const suffix of ["", "-wal", "-shm"]) rmSync(file + suffix, { force: true });
   }
   for (const entry of entries) core.repos.sessions.releaseDocumentCopies(entry.summary.id, removeDocumentCopy);
+  removeProjectMemory(dirname(core.chatsDir), projectId);
   core.repos.projects.deleteProject(projectId);
   for (const entry of entries) core.unregister(entry);
   rmSync(projectRemovalFile(core, projectId), { force: true });
