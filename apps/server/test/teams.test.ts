@@ -376,7 +376,7 @@ describe("Terret fabric host", () => {
     const start = f.rpc.calls("turn/start")[1];
     f.rpc.echo("codex-2", start);
     await vi.waitFor(() => expect(sessionOpsTranscript.subscribe(f.server.sessions, "test", id).view.activeTurnKind).toBe("fabric"));
-    expect((await call(tools, "send_message", { text: "Reply to the starting thread" })).thread).toBe("general");
+    expect((await call(tools, "send_message", { text: "Reply to the starting thread", refs: ["#1"] })).thread).toBe("general");
     f.rpc.notify("turn/completed", { threadId: start.threadId, turn: turn("codex-2", "completed") });
     await vi.waitFor(() => expect(f.presence(id)).toBe("idle"));
     f.rpc.on("turn/start", p => {
