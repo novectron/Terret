@@ -70,7 +70,9 @@ export class TeamInbox {
       reviews: t.reviews.map(r => ({ ...r, checkoutFolder: r.state === "claimed" && !r.stale ? this.options.folders.reviewFolder(teamId, r.id, r.reviewer) : undefined })) }));
     const plan = teamMode === "planning" ? TeamDetail.pick({ planStatus: true, planDecisionId: true }).parse(this.read(teamId, "team.planStatus")) : { planStatus: null };
     const defaultWorkspace = this.read(teamId, "work.workspaceDefault") as "shared" | "worktree";
-    return { ...team, defaultWorkspace, state: goal.state, goal, members, formerNames, threads, tasks, teamMode, ...plan };
+    const unconfirmed = this.options.repos.teamDeliveries.unconfirmed(teamId)
+      .map(({ sessionId, dispatchId, thread, number }) => ({ sessionId, dispatchId, thread, number }));
+    return { ...team, ...(unconfirmed.length && { unconfirmed }), defaultWorkspace, state: goal.state, goal, members, formerNames, threads, tasks, teamMode, ...plan };
   }
 
   readThread(teamId: string, thread: string, after?: number, limit?: number, before?: number) {

@@ -9,7 +9,7 @@ export class Turn {
   readonly startedAt = Date.now();
   readonly ledger = new TurnLedger();
   readonly items = new Map<string, Item>();
-  readonly pending = new Map<string, { input: UserInput; options: DispatchOptions }>();
+  readonly pending = new Map<string, { input: UserInput; options: DispatchOptions; confirm?(result: "delivered" | "cancelled" | "unknown"): void }>();
   private compaction?: string;
   readonly emit: (event: HarnessEvent) => void;
 
@@ -56,7 +56,8 @@ export class Turn {
         const steer = this.pending.get(inboxID);
         if (!steer) return;
         this.pending.delete(inboxID);
-        if (event.type === "session.inbox.delivered") this.accept(inboxID, steer.input, steer.options);
+        if (steer.confirm) steer.confirm(event.type === "session.inbox.delivered" ? "delivered" : "cancelled");
+        else if (event.type === "session.inbox.delivered") this.accept(inboxID, steer.input, steer.options);
         return;
       }
       case "session.text.delta":

@@ -205,6 +205,34 @@ test("updates native choices, executes a command and compacts", async () => {
   expect(events).toContainEqual(expect.objectContaining({ type: "item.completed", item: expect.objectContaining({ kind: "compaction" }) }));
 });
 
+test.each(["early", "late", "lost", "cancel", "next"])("checks the native turn for a team steer with %s delivery", async mode => {
+  const session = await harness.createSession(setup("steer-" + mode));
+  const events = collect(session);
+  const { turnId } = await session.send(prompt, { origin: "fabric" });
+  expect(session.steerReceipts).toBe(true);
+  const send = session.steer(prompt, { origin: "fabric", clientMessageId: "target", expectedTurnId: turnId });
+  if (mode === "cancel") await expect(send).rejects.toBeInstanceOf(BusyError);
+  else if (mode === "next") await expect(send).rejects.toThrow(/confirm delivery/);
+  else {
+    await expect(send).resolves.toBe("msg_terret_target");
+    await vi.waitFor(() => expect(events.filter(e => e.type === "item.completed" && e.item.id === "msg_terret_target")).toHaveLength(1));
+  }
+  await session.interrupt();
+});
+
+test("keeps Stop available when a team prompt has no delivery event", async () => {
+  const session = await harness.createSession(setup("steer-stop"));
+  const events = collect(session);
+  const { turnId } = await session.send(prompt, { origin: "fabric" });
+  const pending = session.steer(prompt, { origin: "fabric", clientMessageId: "target", expectedTurnId: turnId });
+  const result = expect(pending).rejects.toThrow(/confirm delivery/);
+  await vi.waitFor(() => expect(requests().some(r => r.body?.delivery === "steer")).toBe(true));
+  await session.interrupt();
+  await result;
+  expect(events.some(e => e.type === "turn.completed" && e.outcome === "interrupted")).toBe(true);
+  expect(events.some(e => e.type === "item.completed" && e.item.id === "msg_terret_target")).toBe(false);
+});
+
 test("answers forms, handles already answered permission, steers and interrupts", async () => {
   const session = await harness.createSession(setup("ask"));
   const events = collect(session);

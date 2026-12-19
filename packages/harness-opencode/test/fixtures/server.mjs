@@ -35,7 +35,7 @@ createServer(async (req, res) => {
       starting = false;
       return res.writeHead(503).end();
     }
-    if (mode !== "timeout") send(null, { version: mode === "old" ? "1.0.0" : "2.4.3", pid: process.pid });
+    if (mode !== "timeout") send(null, { version: mode === "old" ? "1.0.0" : mode.startsWith("steer-") ? "2.6.1" : "2.4.3", pid: process.pid });
     return;
   }
   if (path === "/event") {
@@ -90,11 +90,34 @@ createServer(async (req, res) => {
     if (mode === "mismatch") return receipt();
     rows.push({ type: "user", id, metadata: body.metadata, text: body.text, time: { created: 1 } });
     if (body.delivery === "steer") {
+      if (mode === "steer-lost") {
+        writeFileSync(state, JSON.stringify(rows));
+        return res.destroy();
+      }
+      if (mode === "steer-stop") {
+        rows.pop();
+        return receipt();
+      }
+      if (mode === "steer-cancel") {
+        rows.pop();
+        event("session.inbox.cancelled", { inboxID: id });
+        return receipt();
+      }
+      if (mode === "steer-late") {
+        receipt();
+        return setTimeout(() => event("session.inbox.delivered", { inboxID: id }), 60);
+      }
+      if (mode === "steer-next") rows.splice(-1, 0, { type: "idle", id: "end", outcome: "succeeded", time: { created: 2 } });
       event("session.inbox.delivered", { inboxID: id });
+      if (mode === "steer-early") {
+        event("session.inbox.delivered", { inboxID: id });
+        return setTimeout(receipt, 60);
+      }
       return receipt();
     }
     if (mode !== "early") receipt();
     event("session.execution.started");
+    if (mode.startsWith("steer-")) return;
     if (mode === "ask") {
       event("permission.asked", { id: "p", action: "bash", resources: ["echo ok"] });
       event("form.created", { form: { sessionID, id: "q", title: "Choose", fields: [

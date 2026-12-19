@@ -143,6 +143,7 @@ it("can join teams and receives the team rules through its own instruction exten
 it.each(["first", "reverse"])("waits for both prompt responses in %s order when steering", async scenario => {
   const { agent, config } = fixture(scenario);
   expect(agent.capabilities.steer).toBe(true);
+  expect(agent.teamContract).not.toHaveProperty("steerReceipts");
   const session = await agent.createSession(config);
   const events: HarnessEvent[] = [];
   void (async () => { for await (const event of session.events()) events.push(event); })();

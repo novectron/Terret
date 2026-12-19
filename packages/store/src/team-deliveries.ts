@@ -2,7 +2,7 @@ import type { ResultOf, TurnOutcome } from "@terret/protocol";
 import type { Store } from "./store.ts";
 import type { TurnQueueRow } from "./turn-queue.ts";
 
-type Receipt = { id: string; thread: string | null; assignment?: { task: string; notice: number }; kickoff?: string; reviewOffer?: number };
+type Receipt = { id: string; number?: number | null; thread: string | null; assignment?: { task: string; notice: number }; kickoff?: string; reviewOffer?: number };
 type Delivery = { dispatchId: string; mode: "wake" | "steer" | "queue"; items: readonly Receipt[]; goalId?: string | null };
 
 export class TeamDeliveryRepo {
@@ -15,9 +15,22 @@ export class TeamDeliveryRepo {
   private get db() { return this.store.db; }
 
   recordDelivery(delivery: Delivery): void {
-    const items = delivery.items.map(({ id, thread, assignment, kickoff, reviewOffer }) => ({ id, thread, assignment, kickoff, reviewOffer }));
+    const items = delivery.items.map(({ id, number, thread, assignment, kickoff, reviewOffer }) => ({ id, number, thread, assignment, kickoff, reviewOffer }));
     this.db.prepare("INSERT INTO fabric_dispatches (queue_id, mode, items, goal_id) VALUES (?, ?, ?, ?)")
       .run(delivery.dispatchId, delivery.mode, JSON.stringify(items), delivery.goalId ?? null);
+  }
+
+  targetSteer(dispatchId: string, turn: string) {
+    this.db.prepare("UPDATE fabric_dispatches SET steer_turn = ? WHERE queue_id = ?").run(turn, dispatchId);
+  }
+
+  unconfirmed(teamId?: string) {
+    return this.db.prepare(`SELECT q.id AS dispatchId, q.session_id AS sessionId, d.steer_turn AS turnId,
+      d.items ->> '$[0].thread' AS thread, d.items ->> '$[0].number' AS number, d.goal_id AS goalId
+      FROM turn_queue q JOIN fabric_dispatches d ON d.queue_id = q.id JOIN team_members m ON m.session_id = q.session_id
+      WHERE q.state = 'failed' AND q.mode = 'steer' AND q.origin = 'fabric' AND d.steer_turn IS NOT NULL
+      AND (? IS NULL OR m.team_id = ?) ORDER BY q.created_at`).all(teamId ?? null, teamId ?? null) as
+      { dispatchId: string; sessionId: string; turnId: string; thread: string | null; number: number | null; goalId: string | null }[];
   }
 
   recordStart(dispatchId: string): void {

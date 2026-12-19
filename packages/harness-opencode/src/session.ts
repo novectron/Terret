@@ -6,6 +6,7 @@ import { joinInstructions, redactToolTokens, activeStatus, BusyError, EventChann
   type SessionConfig, type SteerOptions } from "@terret/harness-api";
 import type { ForkPoint, HarnessCatalog, NativeActiveWork, RequestResponse, SessionSettings, SessionSettingsPatch, TurnOutcome, UserInput } from "@terret/protocol";
 import { catalog, effortFor, modelRef, permissions, selectedAgent, settings } from "./catalog.ts";
+import { checkSteer, steerId, steerVersion } from "./steer.ts";
 import { Turn } from "./events.ts";
 import { fork, history, messages, rewind } from "./history.ts";
 import { Requests } from "./requests.ts";
@@ -51,6 +52,7 @@ export class OpenCodeSession implements HarnessSession {
     this.launch = launch;
   }
 
+  get steerReceipts() { return this.server.version === steerVersion; }
   get needsRestart() { return this.server.signal.aborted; }
   private get api() { return this.server.api; }
   private get ref() { return { sessionID: this.sessionID }; }
@@ -251,6 +253,7 @@ export class OpenCodeSession implements HarnessSession {
   private finish(outcome: TurnOutcome, error: string | null = null, failure?: "exit") {
     const turn = this.active;
     if (!turn) return;
+    for (const pending of turn.pending.values()) pending.confirm?.("unknown");
     this.active = undefined;
     this.requests.reconcile([]);
     for (const item of turn.items.values()) if (item.status === "in_progress")
@@ -315,9 +318,33 @@ export class OpenCodeSession implements HarnessSession {
   async steer(input: UserInput, options: SteerOptions = {}) {
     const turn = this.active;
     if (!turn || options.expectedTurnId && options.expectedTurnId !== turn.id) throw new BusyError();
-    const id = "msg_terret_" + randomUUID();
+    const dispatch = options.origin === "fabric" ? options.clientMessageId : undefined;
+    if (dispatch && !this.steerReceipts) throw new BusyError();
+    const id = dispatch ? steerId(dispatch) : "msg_terret_" + randomUUID();
     if (options.beforeDispatch) (await options.beforeDispatch())();
     if (turn !== this.active) throw new BusyError();
+    if (dispatch) {
+      const session = this.sessionID;
+      const signal = new Promise<"delivered" | "cancelled" | "unknown">(confirm => {
+        turn.pending.set(id, { input, options, confirm });
+      });
+      const timer = new AbortController();
+      try {
+        const response = this.api.session.prompt({ ...this.ref, id, ...prompt(input), delivery: "steer",
+          metadata: { terretSteer: true, terretDispatch: dispatch } });
+        // A prompt receipt alone never confirms the intended execution. Events can arrive first.
+        const outcome = await Promise.race([signal, response.then(() => signal, () => "unknown"),
+          sleep(10_000, "unknown", { signal: timer.signal })]);
+        if (outcome === "cancelled") throw new BusyError();
+        const evidence = await checkSteer(this.api, session, dispatch, turn.id);
+        if (evidence !== "delivered") throw new Error("Could not confirm delivery to the intended turn.");
+        if (this.active === turn) turn.accept(id, input, options);
+        return id;
+      } finally {
+        timer.abort();
+        turn.pending.delete(id);
+      }
+    }
     turn.pending.set(id, { input, options });
     try {
       const receipt = await this.api.session.prompt({ ...this.ref, id, ...prompt(input), delivery: "steer",

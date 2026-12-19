@@ -250,7 +250,8 @@ export interface Harness {
   normalizeLaunch?(launch: NonNullable<SessionSettings["launch"]>): Record<string, unknown> | undefined;
   /** Delivery receipt and native instruction guarantees required for team membership. */
   readonly teamContract?: {
-    readonly steerReceipts?: true;
+    readonly steerReceipts?: true | "session";
+    checkSteer?(nativeId: string, dispatchId: string, turnId: string): Promise<"delivered" | "pending" | "unknown" | "other">;
   };
   readonly toolTransport?: ToolTransport;
   /** For negotiated HTTP transport, check before issuing bindings or instructions.
@@ -415,6 +416,7 @@ export interface HarnessSession {
    * A local ID can correlate solo events. Team delivery requires a native receipt. */
   send(input: UserInput, options?: DispatchOptions): Promise<{ turnId: string | null }>;
   /** Adds input to the running turn and returns its user item id when available. */
+  readonly steerReceipts?: boolean;
   steer?(input: UserInput, options?: SteerOptions): Promise<string | void>;
   /** Notify on CLI acknowledgment before cleanup. Return queued survivors when reported, and reject if a required receipt is missing. */
   interrupt(byUser?: boolean, expectedTurnId?: string, onAcknowledged?: () => void): Promise<{ stillQueued: string[] } | void>;

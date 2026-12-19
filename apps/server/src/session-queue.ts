@@ -26,7 +26,8 @@ export function createTurnQueue(core: SessionCore) {
       const entry = core.entry(id);
       const adapter = core.harnesses.get(entry.summary.harness);
       if (!entry.live?.steer || !adapter?.capabilities.steer) return false;
-      return !usesQueue(core, entry) || !!adapter.teamContract?.steerReceipts;
+      const receipts = adapter.teamContract?.steerReceipts;
+      return !usesQueue(core, entry) || receipts === true || (receipts === "session" && !!entry.live.steerReceipts);
     },
     queueChanged: (sessionId, failure) => {
       const entry = core.entries.get(sessionId);
@@ -78,7 +79,11 @@ export function createTurnQueue(core: SessionCore) {
     error: (sessionId, err, background, deliveryId) => {
       core.log.error("queued delivery failed", { sessionId, err: String(err) });
       const entry = core.entries.get(sessionId);
-      if (!background || !entry || usesQueue(core, entry)) return;
+      if (entry && usesQueue(core, entry)) {
+        core.fabric?.memberChanged(sessionId);
+        return;
+      }
+      if (!background || !entry) return;
       if (entry.summary.delegatedBy && deliveryId) core.delegation.failInput(sessionId, deliveryId,
         err instanceof Error ? err.message : String(err), sessionStatus(entry) !== "error");
       // The original send was acknowledged while it waited. Report a later failure in the chat.
