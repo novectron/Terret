@@ -88,7 +88,10 @@ export type ToolServer =
     };
 
 export type ToolInvocationContext = { invocationId?: string };
-export type ToolResponse = { content: { type: "text"; text: string }[]; isError?: boolean };
+export type ToolResponse = {
+  content: ({ type: "text"; text: string } | { type: "image"; mimeType: "image/jpeg"; data: string })[];
+  isError?: boolean;
+};
 export type ToolDefinition = {
   name: string; description: string; schema: import("zod").ZodObject;
   invoke(args: unknown, context?: ToolInvocationContext): Promise<ToolResponse> | ToolResponse;

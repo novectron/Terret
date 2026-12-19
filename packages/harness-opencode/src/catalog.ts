@@ -33,6 +33,7 @@ export async function catalog(api: OpenCodeClient, directory: string, limits?: M
   return {
     models: models.map(m => ({
       id: qualified(m), label: m.name, provider: names.get(m.providerID) ?? m.providerID,
+      acceptsImages: m.capabilities?.input?.includes("image"),
       isDefault: configuredModel === qualified(m), older: m.status === "deprecated",
       efforts: m.variants.map(({ id }) => ({ id, label: defaultEffortLabel(id) })), defaultEffort: null,
     })),

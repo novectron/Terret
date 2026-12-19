@@ -1,5 +1,5 @@
 import { dialog, WebContentsView, type BrowserWindow } from "electron";
-import { BrowserControl, BrowserState, type BrowserBounds, type BrowserRequest, type BrowserResult } from "@terret/protocol";
+import { BrowserControl, BrowserState, type BrowserBounds, type BrowserPointer, type BrowserRequest, type BrowserResult } from "@terret/protocol";
 import { IPC } from "../../shared/bridge.ts";
 import { allowedRequest, pageUrl } from "./network.ts";
 import { browserProfile } from "./profile.ts";
@@ -15,7 +15,7 @@ export type Tab = {
   url: string;
   revision: number;
 };
-type Chat = { tabs: Map<string, Tab>; active: string | null };
+type Chat = { tabs: Map<string, Tab>; active: string | null; pointer?: BrowserPointer };
 const blank = (): Tab => ({ id: crypto.randomUUID(), url: "", local: null, revision: 0 });
 
 export function createBrowserHost(external: (url: string) => Promise<void>, reservedPort: () => Promise<number>) {
@@ -68,7 +68,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
       view.setBounds({ x: -w - 1, y: 0, width: w, height: height || 720 });
       window.contentView.addChildView(view);
     }
-    const driver = tab.driver ??= pageDriver(view.webContents);
+    const driver = tab.driver ??= pageDriver(view.webContents, () => visible === view ? chat.pointer : undefined);
     try { return await driver.run(operation, controls); }
     finally {
       if (visible !== view && window && !window.isDestroyed() && tab.view === view) window.contentView.removeChildView(view);
@@ -180,9 +180,15 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
         refresh();
       };
       const guard = (e: { url: string; isMainFrame: boolean; preventDefault(): void }) => {
-        if (!allowedRequest(e.url, local)) {
+        const permissions = access.state(sessionId);
+        const site = URL.parse(e.url)?.origin;
+        const unapproved = e.isMainFrame && permissions.access === "allowed" && !permissions.origins.includes(site ?? "");
+        if (unapproved || !allowedRequest(e.url, local)) {
           e.preventDefault();
-          if (e.isMainFrame) { tab.error = "This destination is outside the tab’s network. Open it in a new tab."; refresh(); }
+          if (e.isMainFrame) {
+            tab.error = unapproved ? "Take over before visiting a different site." : "Open this destination in a new tab.";
+            refresh();
+          }
         }
       };
       wc.on("will-frame-navigate", guard);
@@ -215,6 +221,10 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     const chat: Chat = chats.get(sessionId) ?? { tabs: new Map(), active: null };
     chats.set(sessionId, chat);
     const tab = chat.active ? chat.tabs.get(chat.active) : undefined;
+    if (action.type === "appearance") {
+      chat.pointer = action.pointer;
+      return state(sessionId);
+    }
     if (action.type === "allow") {
       if (!tab?.view || tab.id !== action.tabId || tab.error || tab.view.webContents.isLoading() ||
           pageUrl(tab.view.webContents.getURL()).url.origin !== action.origin) throw Error("Page changed.");

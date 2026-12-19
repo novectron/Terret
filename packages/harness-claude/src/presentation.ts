@@ -3,6 +3,7 @@ import { claudeDocumentLimits } from "./document-limits.ts";
 import { goalValidation } from "./goal-validation.ts";
 
 export const capabilities: CapabilityFlags = {
+  toolImages: "supported",
   webConnectors: true,
   presentation: {
     inheritedPermissionLabel: { mode: "dontAsk", label: "Don't ask" },

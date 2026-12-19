@@ -26,6 +26,7 @@ export class AcpHarness implements Harness {
   readonly teamContract = {} as const;
   readonly terminalCommands: Harness["terminalCommands"] = { login: [], interactive: [] };
   readonly capabilities: CapabilityFlags = {
+    toolImages: "none",
     nativeImport: false, dynamicConfiguration: true, steer: false, fork: false, rewindConversation: false,
     rewindFiles: false, compact: false, planMode: false, attachmentTypes: [],
     presentation: { autoTitleHelp: "ACP agents that name conversations themselves keep their own title. Others use one small extra request when the agent can delete it afterwards." },

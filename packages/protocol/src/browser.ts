@@ -1,9 +1,18 @@
 import { z } from "zod";
+import { HexColor } from "./palettes.ts";
+
+export const BrowserPointer = z.strictObject({
+  name: z.string().min(1).max(80),
+  accent: HexColor, contrast: HexColor, outline: HexColor,
+  logo: z.array(z.int().min(0).max(255)).length(28 * 28).optional(),
+});
+export type BrowserPointer = z.infer<typeof BrowserPointer>;
 
 const coordinate = z.int().min(0).max(32768);
 export const BrowserBounds = z.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate });
 export type BrowserBounds = z.infer<typeof BrowserBounds>;
 export const BrowserControl = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("appearance"), pointer: BrowserPointer }),
   z.strictObject({ type: z.literal("allow"), tabId: z.uuid(), origin: z.string().max(8192) }),
   z.strictObject({ type: z.enum(["take", "stop"]) }),
   z.strictObject({ type: z.literal("answer"), requestId: z.uuid(), allow: z.boolean() }),
@@ -50,7 +59,10 @@ const binding = z.strictObject({ sessionId: z.string().min(1), grant: z.uuid() }
 const request = binding.extend({ requestId: z.uuid() });
 export const BrowserRequest = request.extend({ operation: BrowserOperation, expires: z.int().positive() });
 export type BrowserRequest = z.infer<typeof BrowserRequest>;
-export const BrowserResult = z.strictObject({ text: z.string().max(32000), error: z.boolean().optional() });
+export const BrowserResult = z.strictObject({
+  text: z.string().max(32000), error: z.boolean().optional(),
+  jpeg: z.string().max(1_400_000).startsWith("/9j/").base64().optional(),
+});
 export type BrowserResult = z.infer<typeof BrowserResult>;
 const accepted = z.strictObject({ accepted: z.boolean() });
 export const BrowserMethods = {

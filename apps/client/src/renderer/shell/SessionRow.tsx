@@ -3,7 +3,7 @@ import { IconButton } from "../ui/primitives.tsx";
 import type { Presence, SessionSummary, SyncedConversation } from "@terret/protocol";
 import { useShallow } from "zustand/react/shallow";
 import { CHATS_PROJECT_ID } from "@terret/protocol";
-import { ChevronRight, Ellipsis, Globe } from "lucide-react";
+import { ChevronRight, CircleHelp, Ellipsis, Globe } from "lucide-react";
 import { useBrowserActivity } from "../state/browser.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useUi } from "../state/ui.ts";
@@ -59,7 +59,8 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
   const working = status === "working";
   const hasMenu = !session?.nativeGone;
   const id = session?.id ?? memberSessionId;
-  const browser = useBrowserActivity(s => id && s[id]);
+  const activity = useBrowserActivity(s => id && s[id]);
+  const browser = activity === "pending" ? "Browser needs approval" : activity && "Browser control allowed";
   useLayoutEffect(() => {
     const anchor = row.current;
     return () => {
@@ -122,7 +123,7 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
       <ChevronRight size={12} className={showDelegates ? "chevron is-open" : "chevron"} aria-hidden="true" />
     </IconButton>}
     <button ref={selectButton} type="button" className="list-row session-row" aria-current={selected} disabled={busy && !id}
-      aria-label={title} aria-description={[cli, status, subagents && subagents + " running"].filter(Boolean).join(" · ")}
+      aria-label={title} aria-description={[cli, status, browser, subagents && subagents + " running"].filter(Boolean).join(" · ")}
       title={[title, [cli, folder].filter(Boolean).join(" · "), chat && cwd && home !== undefined && displayPath(cwd, home), branch && "Worktree on " + branch].filter(Boolean).join("\n")}
       onClick={select} onKeyDown={event => {
         if (hasMenu && (event.key === "ContextMenu" || event.key === "ArrowDown" || (event.shiftKey && event.key === "F10"))) {
@@ -131,7 +132,9 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
       }}>
       <HarnessLogo harness={harness} />
       <span className="label">{title}</span>
-      {browser && <span title={browser} aria-label={browser}><Globe size={13} /></span>}
+      {browser && <span className="session-browser" title={browser} aria-hidden="true">
+        {activity === "pending" ? <CircleHelp size={14} /> : <Globe size={13} />}
+      </span>}
       {subagents && <span className="session-subagents" aria-hidden="true">{subagents}</span>}
       {!working && !attention && !opening && presence !== "blocked" && updatedAt !== undefined && <span aria-hidden="true" className="session-age"><Age time={updatedAt} /></span>}
       <span aria-hidden="true" className={working ? "session-working" : "session-status"}>

@@ -2309,7 +2309,7 @@ describe("CodexHarness catalog", () => {
     ] }] }));
     const catalog = await harness.catalog("C:/work");
     expect(catalog.models).toEqual([
-      { id: "gpt-a", label: "GPT A", description: "Fast", isDefault: true, older: false, efforts: [{ id: "xhigh", label: "Extra high", description: "Most" }], defaultEffort: "xhigh",
+      { id: "gpt-a", label: "GPT A", description: "Fast", acceptsImages: true, isDefault: true, older: false, efforts: [{ id: "xhigh", label: "Extra high", description: "Most" }], defaultEffort: "xhigh",
         effortInfo: { override: null, effective: "xhigh", inherited: { value: "xhigh", source: "model" }, recommended: "xhigh" },
         serviceTiers: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }], defaultServiceTier: null },
     ]);

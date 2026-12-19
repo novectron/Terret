@@ -65,6 +65,8 @@ export type Entry = NativeSessionState & {
     httpTools?: boolean;
   };
   view: SessionView | null;
+  /** Available before the first live catalog so tool registration needs no extra CLI probe. */
+  toolCatalog?: SessionView["catalog"];
   seq: number;
   live: HarnessSession | null;
   starting: Promise<HarnessSession> | null;

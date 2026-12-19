@@ -86,6 +86,7 @@ export const ServiceTiers = z.array(z.object({ id: z.string(), standard: z.boole
 export const ReasoningSummaryLevel = z.enum(["auto", "concise", "detailed", "none"]).nullable();
 
 export const ModelOption = z.object({
+  acceptsImages: z.boolean().optional(),
   older: z.boolean().optional(),
   provider: z.string().optional(),
   id: z.string(),

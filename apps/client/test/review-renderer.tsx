@@ -1,6 +1,7 @@
 import "../src/renderer/layout-tokens.ts";
 import { conversationHtml } from "../src/renderer/shell/conversation-html.tsx";
 import { ConversationReuseSheet } from "../src/renderer/shell/ConversationReuse.tsx";
+import { BrowserPanel } from "../src/renderer/panels/BrowserPanel.tsx";
 import { FileBrowser } from "../src/renderer/panels/FileBrowser.tsx";
 import { GitActions } from "../src/renderer/panels/GitActions.tsx";
 import { ScriptsSheet } from "../src/renderer/panels/ProjectScripts.tsx";
@@ -2118,6 +2119,34 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(latest.harness === "claude" && latest.since !== undefined && latest.since < Date.now(), "The filters were not sent");
     click('[aria-label="Group usage"] button');
     check(!document.querySelector(".panel") && document.querySelector(".screen-list")?.textContent?.includes("Project"), "Regrouping kept the old details");
+  });
+
+  await test("browser tabs keep the selected page in view and the address field focused", async render => {
+    const bridge = window.terret;
+    const tabs = Array.from({ length: 6 }, (_, i) => ({
+      id: crypto.randomUUID(), title: "Sample " + i, url: "", loading: false, back: false, forward: false, local: false,
+    }));
+    let active: string = tabs[0]!.id;
+    window.terret = { ...bridge, onBrowser: () => () => {}, browser: async (sessionId, action) => {
+      if (action.type === "select") active = action.tabId;
+      if (action.type === "new") active = tabs.at(-1)!.id;
+      return { sessionId, active, tabs, access: "off", origins: [] };
+    } };
+    try {
+      render(<div style={{ width: 320, height: 480 }}><BrowserPanel sessionId="tabs" /></div>);
+      const selected = () => button(".browser-tab[data-selected=true]");
+      await waitForUi(() => !!selected(), "The tab strip did not load");
+      click('[aria-label="New tab"]');
+      await waitForUi(() => selected() === button(".browser-tab:last-child"), "The new tab was not selected");
+      const strip = button(".browser-tabs");
+      check(strip.scrollLeft > 0 && selected().getBoundingClientRect().right <= strip.getBoundingClientRect().right + 1,
+        "The selected tab was offscreen");
+      check(document.activeElement?.matches(".browser-row input"), "The address field lost focus");
+      button(".browser-tab:last-child button").focus();
+      key("Home");
+      await waitForUi(() => selected() === button(".browser-tab:first-child"), "Home did not select the first tab");
+      check(strip.scrollLeft === 0, "The first tab was offscreen");
+    } finally { render(null); window.terret = bridge; }
   });
 
   await test("panel tabs switch, expand over the conversation and fall back when their feature goes away", async render => {

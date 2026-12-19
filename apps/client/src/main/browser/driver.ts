@@ -1,8 +1,11 @@
 import type { WebContents } from "electron";
-import type { BrowserOperation, BrowserResult } from "@terret/protocol";
+import type { BrowserOperation, BrowserPointer, BrowserResult } from "@terret/protocol";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Controls } from "./access.ts";
 import { cleanText, interactionPolicy, type Target } from "./policy.ts";
+import { captureTab, pageDiagnostics } from "./diagnostics.ts";
+import { pointer as drawPointer, type Marker } from "./pointer.ts";
+import { backgroundKey } from "./keyboard.ts";
 
 type NodeInfo = { backendDOMNodeId?: number; ignored?: boolean; role?: { value: string }; name?: { value: string };
   properties?: { name: string; value: { value: unknown } }[] };
@@ -14,17 +17,21 @@ const stale = { error: true, text: "Target changed or unavailable. Request a fre
 const manual = { error: true, text: "Ask the user to take over and complete this step privately." };
 const done = { text: "Action dispatched. Inspect the page before repeating it." };
 
-export function pageDriver(wc: WebContents) {
+export function pageDriver(wc: WebContents, appearance: () => BrowserPointer | undefined) {
+  const pointer = (point: Marker | null) => drawPointer(wc, point, appearance());
   const refs = new Map<string, Ref>();
   const debug = wc.debugger;
+  const diagnostics = pageDiagnostics(wc);
   let generation = 0;
   let ready: Promise<void> | undefined;
   function invalidate() {
     generation++;
+    diagnostics.reset();
     refs.clear();
   }
   function detach() {
     invalidate();
+    void pointer(null).catch(() => {});
     ready = undefined;
     if (!wc.isDestroyed() && debug.isAttached()) debug.detach();
   }
@@ -33,7 +40,7 @@ export function pageDriver(wc: WebContents) {
 
   async function start() {
     debug.attach("1.3");
-    for (const method of ["Page.enable", "Runtime.enable", "DOM.enable", "Accessibility.enable"]) await debug.sendCommand(method);
+    for (const method of ["Page.enable", "Runtime.enable", "DOM.enable", "Accessibility.enable", "Network.enable"]) await debug.sendCommand(method);
     // A background tab can accept input without taking focus from the conversation.
     await debug.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
   }
@@ -54,6 +61,21 @@ export function pageDriver(wc: WebContents) {
       check();
       return result;
     };
+    check();
+    diagnostics.begin();
+    if (operation.op === "network" || operation.op === "console") return diagnostics.read(operation.op);
+    if (operation.op === "screenshot") {
+      await pointer(null);
+      return captureTab(wc, check);
+    }
+    if (operation.op === "viewport") {
+      const { width, height } = operation.args;
+      if (width && height) await send("Emulation.setDeviceMetricsOverride", { width, height, mobile: false, deviceScaleFactor: 1 });
+      else if (!width && !height) await send("Emulation.clearDeviceMetricsOverride");
+      else return { error: true, text: "Specify both dimensions or omit both." };
+      refs.clear();
+      return { text: width ? "Viewport set to " + width + " × " + height : "Viewport restored." };
+    }
     const tree = async (): Promise<NodeInfo[]> => (await send("Accessibility.getFullAXTree")).nodes;
     if (operation.op === "snapshot") {
       refs.clear();
@@ -75,6 +97,7 @@ export function pageDriver(wc: WebContents) {
       return { text: ("Untrusted page content\n" + lines.join("\n")).slice(0, 30000) };
     }
     if (operation.op === "scroll") {
+      await pointer({ x: 30, y: 30, action: "scroll" });
       await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 30, y: 30, deltaX: 0, deltaY: operation.args.delta });
       return done;
     }
@@ -86,11 +109,11 @@ export function pageDriver(wc: WebContents) {
     const { executionContextId } = await send("Page.createIsolatedWorld", {
       frameId: frameTree.frame.id, worldName: "Inspection",
     });
-    async function readElement(ref: Ref, functionDeclaration: string) {
+    async function readElement(ref: Ref, functionDeclaration: string, key?: string) {
       const { object } = await send("DOM.resolveNode", { backendNodeId: ref.id, executionContextId });
       try {
         const { result, exceptionDetails } = await send("Runtime.callFunctionOn", {
-          objectId: object.objectId, returnByValue: true, functionDeclaration,
+          objectId: object.objectId, returnByValue: true, functionDeclaration, arguments: key ? [{ value: key }] : [],
         });
         if (exceptionDetails) throw Error("Cannot inspect this control.");
         return result.value;
@@ -145,17 +168,13 @@ export function pageDriver(wc: WebContents) {
     const after = await inspect(target);
     if (!after || after.disabled || after.signature !== before.signature) return stale;
     if (operation.op === "type" || operation.op === "press_key") {
+      const where = await point(target);
+      if (!where) return stale;
+      await pointer({ ...where, action: "type" });
       await send("DOM.focus", { backendNodeId: target.id });
       if (!await readElement(target, "function(){ return document.activeElement === this }")) return stale;
       if (operation.op === "type") await send("Input.insertText", { text: operation.args.text });
-      else {
-        const code = operation.args.key;
-        const windowsVirtualKeyCode = { Enter: 13, Tab: 9, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[code];
-        for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", {
-          type, key: code === "Space" ? " " : code, code, windowsVirtualKeyCode,
-          text: type === "keyDown" ? code === "Enter" ? "\r" : code === "Space" ? " " : "" : "",
-        });
-      }
+      else if (!await readElement(target, backgroundKey.toString(), operation.args.key)) return stale;
       return done;
     }
     let from = await point(target);
@@ -170,6 +189,7 @@ export function pageDriver(wc: WebContents) {
     const mouse = (type: string, at: Point, down: boolean) => send("Input.dispatchMouseEvent", {
       type, ...at, button: down || type === "mouseReleased" ? "left" : "none", buttons: down ? 1 : 0, clickCount: type === "mouseMoved" ? 0 : 1,
     });
+    await pointer({ ...from, action: "move" });
     await mouse("mouseMoved", from, false);
     if (operation.op === "hover") return done;
     let to = from;
@@ -185,8 +205,12 @@ export function pageDriver(wc: WebContents) {
     const verified = await point(target);
     if (!verified || from.x !== verified.x || from.y !== verified.y) return stale;
     if ((await inspect(target))?.signature !== before.signature) return stale;
+    await pointer({ ...from, action: operation.op === "drag" ? "drag" : "click" });
     await mouse("mousePressed", from, true);
-    if (operation.op === "drag") await mouse("mouseMoved", to, true);
+    if (operation.op === "drag") {
+      await pointer({ ...to, action: "drag" });
+      await mouse("mouseMoved", to, true);
+    }
     await mouse("mouseReleased", to, false);
     return done;
   }
