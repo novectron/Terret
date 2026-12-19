@@ -51,7 +51,7 @@ it("settles a matching late receipt instead of resending", async () => {
     items: [], clientMessageTurns: request.includeCompletions ? new Map([[dispatchId, attempt.turnId]]) : undefined,
   }));
   expect(await reconcileSteer(sessions, attempt)).toBe("delivered");
-  expect(history.mock.calls[0]?.[0].pendingPrompts?.get(dispatchId)).toEqual({ turnId: null, steer: true });
+  expect(history).toHaveBeenCalledWith(expect.objectContaining({ pendingPrompts: new Map([[dispatchId, { turnId: null, steer: true }]]) }));
   expect(delivery()).toBeUndefined();
   await expect(resend()).rejects.toThrow();
   expect(sessions.repos.queue.getQueueItem(dispatchId)).toMatchObject({ state: "done", turnId: attempt.turnId });
