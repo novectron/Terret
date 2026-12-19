@@ -42,9 +42,13 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
         if (!input || !controls.allowed(pageUrl(input).url.href)) return unavailable;
         const tab = blank();
         chat.tabs.set(tab.id, tab);
-        try { await navigate(sessionId, tab, input, controls); }
-        catch (error) { close(sessionId, tab.id); throw error; }
-        return { text: JSON.stringify({ tabId: tab.id }) };
+        try {
+          const settled = await navigate(sessionId, tab, input, controls);
+          return { text: JSON.stringify({ tabId: tab.id, settled }) };
+        } catch (error) {
+          if (!controls.signal.aborted) close(sessionId, tab.id);
+          throw error;
+        }
       }
     }
     const tab = args.tabId && chat.tabs.get(args.tabId);
@@ -58,10 +62,14 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     if (operation.op === "navigate") {
       const target = pageUrl(operation.args.url);
       if (!controls.allowed(target.url.href) || target.local !== tab.local) return unavailable;
-      await navigate(sessionId, tab, target.url.href, controls);
-      return { text: "Navigation started. Request a fresh snapshot." };
+      const settled = await navigate(sessionId, tab, target.url.href, controls);
+      return { text: settled ? "Page settled. Request a fresh snapshot." : "Page still loading or changing. Check again before acting." };
     }
-    const view = tab.view;
+    return withDriver(tab, chat, driver => driver.run(operation, controls));
+  }
+
+  async function withDriver<T>(tab: Tab, chat: Chat, action: (driver: ReturnType<typeof pageDriver>) => Promise<T>) {
+    const view = tab.view!;
     if (visible !== view && window) {
       const { width, height } = view.getBounds();
       const w = width || 1024;
@@ -69,7 +77,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
       window.contentView.addChildView(view);
     }
     const driver = tab.driver ??= pageDriver(view.webContents, () => visible === view ? chat.pointer : undefined);
-    try { return await driver.run(operation, controls); }
+    try { return await action(driver); }
     finally {
       if (visible !== view && window && !window.isDestroyed() && tab.view === view) window.contentView.removeChildView(view);
     }
@@ -213,6 +221,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     tab.url = url.href;
     tab.error = undefined;
     changed(sessionId);
+    if (controls) return withDriver(tab, chats.get(sessionId)!, driver => driver.navigate(url.href, controls));
     void tab.view.webContents.loadURL(url.href).catch(() => { /* did-fail-load owns the visible error. */ });
   }
 

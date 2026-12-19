@@ -66,7 +66,7 @@ function drawPointer(point: Marker | null, style?: BrowserPointer) {
   const left = point.x + width + 20 > innerWidth ? Math.max(4 - point.x, -width - 8) : 16;
   label.style.left = left + "px";
   label.style.top = point.y > innerHeight - 44 ? "-28px" : "17px";
-  if (point.action === "click" || point.action === "drag") {
+  if (point.action === "click") {
     pulse.animate(reduce ? [{ opacity: 1 }, { opacity: 0 }] :
       [{ opacity: 1, transform: "scale(.4)" }, { opacity: 0, transform: "scale(1.8)" }], { duration: 400 });
   }

@@ -1,5 +1,7 @@
 import type { WebContents } from "electron";
 import type { BrowserResult } from "@terret/protocol";
+import type { Capture } from "./targets.ts";
+import type { Viewport } from "./readiness.ts";
 
 // Keep only classifications. Raw console messages and request URLs can contain private data.
 export function pageDiagnostics(wc: WebContents) {
@@ -51,7 +53,7 @@ export function pageDiagnostics(wc: WebContents) {
   };
 }
 
-export async function captureTab(wc: WebContents, check: () => void): Promise<BrowserResult> {
+export async function captureTab(wc: WebContents, check: () => void, viewport: Viewport): Promise<BrowserResult & { capture?: Capture }> {
   const safe = async () => {
     check();
     const blocked = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `
@@ -68,5 +70,8 @@ export async function captureTab(wc: WebContents, check: () => void): Promise<Br
   const scale = Math.min(1, 1440 / Math.max(width, height));
   const scaled = scale === 1 ? image : image.resize({ width: Math.round(width * scale), height: Math.round(height * scale) });
   const bytes = scaled.toJPEG(78);
-  return bytes.length > 1_000_000 ? unavailable : { text: "Tab screenshot", jpeg: bytes.toString("base64") };
+  if (bytes.length > 1_000_000) return unavailable;
+  const capture = { id: crypto.randomUUID(), viewport, ...scaled.getSize() };
+  const text = "Tab screenshot " + capture.width + " × " + capture.height + " pixels. screenshotId: " + capture.id;
+  return { text, jpeg: bytes.toString("base64"), capture };
 }

@@ -28,11 +28,23 @@ it.each(["sdk", "http"])("binds browser tools to the originating chat over %s", 
   expect(await host.request("browser.bind", { sessionId, grant, enable: true })).toEqual({ accepted: true });
   expect((await list()).content).toEqual([{ type: "text", text: "[]" }]);
   expect(request).toHaveBeenCalledWith(expect.objectContaining({ sessionId, grant, operation: { op: "tabs", args: { action: "list" } } }));
+  const tabId = randomUUID();
+  for (const [name, args] of [
+    ["find", { query: "settings", role: "button" }],
+    ["click", { x: 0, y: 15, screenshotId: randomUUID() }],
+    ["hover", { x: 10, y: 20 }],
+    ["drag", { x: 40, y: 80, toX: 90, toY: 120 }],
+  ] as const) {
+    expect((await tools.callTool({ name: "browser_" + name, arguments: { tabId, ...args } })).content)
+      .toEqual([{ type: "text", text: "[]" }]);
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId, grant,
+      operation: { op: name, args: { tabId, ...args } } }));
+  }
   const screenshot = () => tools.callTool({ name: "browser_screenshot", arguments: { tabId: randomUUID() } });
-  expect((await screenshot()).content).toEqual([{ type: "image", data: "/9j/2Q==", mimeType: "image/jpeg" }]);
+  expect((await screenshot()).content).toEqual([{ type: "image", data: "/9j/2Q==", mimeType: "image/jpeg" }, { type: "text", text: "Tab" }]);
   adapter.capabilities.toolImages = "none";
   expect((await screenshot()).isError).toBe(true);
   await host.request("browser.bind", { sessionId, grant, enable: false });
   expect((await list()).isError).toBe(true);
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledTimes(6);
 });
