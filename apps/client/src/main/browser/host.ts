@@ -3,6 +3,7 @@ import { BrowserControl, BrowserState, type BrowserBounds } from "@terret/protoc
 import { IPC } from "../../shared/bridge.ts";
 import { allowedRequest, pageUrl } from "./network.ts";
 import { browserProfile } from "./profile.ts";
+import { browserAccess } from "./access.ts";
 
 export type Tab = {
   id: string;
@@ -20,6 +21,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
   let window: BrowserWindow | undefined;
   let shown: { sessionId: string; bounds: BrowserBounds } | undefined;
   let visible: WebContentsView | undefined;
+  const access = browserAccess(changed, remove, async () => ({ error: true, text: "Browser interaction unavailable." }));
 
   function state(sessionId: string): BrowserState {
     const chat = chats.get(sessionId);
@@ -29,7 +31,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
         loading: !!wc?.isLoading(), back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
         error: tab.error, local: !!tab.local };
     });
-    return BrowserState.parse({ sessionId, active: chat?.active ?? null, tabs });
+    return BrowserState.parse({ sessionId, active: chat?.active ?? null, tabs, ...access.state(sessionId) });
   }
 
   function layout() {
@@ -73,15 +75,22 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     const tab = chat?.tabs.get(id);
     if (!chat || !tab) return;
     chat.tabs.delete(id);
+    if (!chat.tabs.size) access.revoke(sessionId);
     dispose(tab);
     if (chat.active === id) chat.active = chat.tabs.keys().next().value ?? null;
     changed(sessionId);
   }
 
+  function remove(sessionId: string) {
+    access.revoke(sessionId);
+    const chat = chats.get(sessionId);
+    if (chat) for (const tab of chat.tabs.values()) dispose(tab);
+    chats.delete(sessionId);
+  }
+
   function reset() {
     shown = undefined;
-    for (const chat of chats.values()) for (const tab of chat.tabs.values()) dispose(tab);
-    chats.clear();
+    for (const id of chats.keys()) remove(id);
   }
 
   function attach(owner: BrowserWindow) {
@@ -131,6 +140,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
       });
       wc.on("render-process-gone", () => {
         if (tab.view !== view) return;
+        access.revoke(sessionId);
         dispose(tab);
         tab.error = "Page stopped. Reload to try again.";
         changed(sessionId);
@@ -147,7 +157,13 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     const chat: Chat = chats.get(sessionId) ?? { tabs: new Map(), active: null };
     chats.set(sessionId, chat);
     const tab = chat.active ? chat.tabs.get(chat.active) : undefined;
-    if (action.type === "show") {
+    if (action.type === "allow") {
+      if (!tab?.view || tab.id !== action.tabId || tab.error || tab.view.webContents.isLoading() ||
+          pageUrl(tab.view.webContents.getURL()).url.origin !== action.origin) throw Error("Page changed.");
+      await access.allow(sessionId, action.origin);
+    } else if (action.type === "take" || action.type === "stop") access.revoke(sessionId, action.type === "take");
+    else if (action.type === "answer") access.answer(sessionId, action.requestId, action.allow);
+    else if (action.type === "show") {
       if (action.bounds) shown = { sessionId, bounds: action.bounds };
       else if (shown?.sessionId === sessionId) shown = undefined;
       layout();
@@ -180,5 +196,6 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     layout();
     return state(sessionId);
   }
-  return { attach, command };
+  function hide() { shown = undefined; layout(); }
+  return { attach, command, hide, connect: access.connect };
 }

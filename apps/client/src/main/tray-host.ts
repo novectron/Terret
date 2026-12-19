@@ -11,7 +11,8 @@ import { DesktopTray, notify, playTone } from "./tray.ts";
 
 /** Keep a single observer through window close/reopen. Only a window can start a replacement server. */
 export function trayHost(open: (id?: string) => void, watching: (id: string) => boolean, hasWindow: () => boolean,
-  exit: () => void, onStopped: Parameters<typeof ensureServer>[2], updatePolicy?: (policy: UpdatePolicy) => void) {
+  exit: () => void, onStopped: Parameters<typeof ensureServer>[2], updatePolicy?: (policy: UpdatePolicy) => void,
+  connected?: (client: TerretClient) => void) {
   let tray: DesktopTray | undefined;
   let endpoint: Awaited<ReturnType<typeof ensureServer>> | undefined;
   let attaching: Promise<Endpoint> | undefined;
@@ -90,6 +91,7 @@ export function trayHost(open: (id?: string) => void, watching: (id: string) => 
     });
     try {
       const { settings } = await client.connect();
+      connected?.(client);
       tray = new DesktopTray(() => open(), async () => { if (!updating) await client.request("server.shutdown"); }, log);
       log(`Tray attached to server ${endpoint.pid} (desktop ${process.pid})`);
       targets = [];
