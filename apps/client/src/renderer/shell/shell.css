@@ -762,6 +762,7 @@
 .project-group .session-row { padding-left: calc(var(--space-6) + var(--space-1)); }
 .session-row-wrap:has(.session-working):has(.session-more) > .session-row { padding-right: calc(2 * var(--control-height-sm) + var(--space-2)); }
 .session-row-wrap:has(> .session-disclosure) > .session-row { padding-left: calc(var(--control-height-sm) + var(--space-1)); }
+.session-browser { display: flex; flex: none; color: var(--label-secondary); }
 .session-subagents { flex: none; color: var(--label-secondary); font: var(--text-caption); white-space: nowrap; }
 .session-age { flex: none; font: var(--text-caption); color: var(--label-tertiary); }
 .session-status { display: inline-flex; align-items: center; }

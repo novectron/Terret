@@ -1,7 +1,9 @@
 import type { BrowserControl, BrowserState } from "@terret/protocol";
-import { ArrowLeft, ArrowRight, ExternalLink, Globe, Plus, RotateCw, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ellipsis, ExternalLink, Globe, Plus, RotateCw, Trash2, X } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspace } from "../state/workspace.ts";
+import { moveControlFocus } from "../ui/control-focus.ts";
+import { Menu, Popover } from "../ui/Popover.tsx";
 import { IconButton } from "../ui/primitives.tsx";
 import "./browser.css";
 import { BrowserAccess } from "./BrowserAccess.tsx";
@@ -11,6 +13,7 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
   const [address, setAddress] = useState<string>();
   const [error, setError] = useState("");
   const surface = useRef<HTMLDivElement>(null);
+  const activeTab = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const tab = state?.tabs.find(t => t.id === state.active);
   const send = useCallback((command: BrowserControl) => {
@@ -30,7 +33,11 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
     let last = "";
     function place() {
       const rect = element.getBoundingClientRect();
-      const hidden = !rect.width || !rect.height || document.querySelector('dialog[open], [role="dialog"], .popover-content, .sheet-backdrop');
+      const covered = [...document.querySelectorAll(".popover-positioned")].some(popup => {
+        const box = popup.getBoundingClientRect();
+        return box.bottom > rect.top && box.top < rect.bottom && box.left < rect.right && box.right > rect.left;
+      });
+      const hidden = !rect.width || !rect.height || covered || document.querySelector('dialog[open], [role="dialog"], .sheet-backdrop');
       const bounds = hidden ? null : { x: Math.max(0, Math.round(rect.x)), y: Math.max(0, Math.round(rect.y)),
         width: Math.round(rect.width), height: Math.round(rect.height) };
       const key = JSON.stringify(bounds);
@@ -53,6 +60,10 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
     };
   }, [sessionId, send]);
 
+  useLayoutEffect(() => {
+    activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [state?.active]);
+
   const submit = () => {
     let url = (address ?? tab?.url ?? "").trim();
     if (!url) return;
@@ -62,17 +73,17 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
     field.current?.blur();
   };
   return <div className="browser-panel">
-    <div className="browser-row">
-      <div className="browser-tabs">
-        {state?.tabs.map(item => <div className="browser-tab" key={item.id} data-selected={item.id === state.active}>
+    {tab && <div className="browser-row">
+      <div className="browser-tabs" role="group" aria-label="Browser tabs"
+        onKeyDown={event => moveControlFocus(event, "button[aria-pressed]", "horizontal", true)}>
+        {state?.tabs.map(item => <div className="browser-tab" key={item.id} ref={item.id === state.active ? activeTab : undefined} data-selected={item.id === state.active}>
           <button aria-pressed={item.id === state.active} title={item.title}
             onClick={() => { setAddress(undefined); send({ type: "select", tabId: item.id }); }}>{item.title}</button>
-          <IconButton small icon={X} label="Close tab" onClick={() => { setAddress(undefined); send({ type: "close", tabId: item.id }); }} />
+          <IconButton small size={14} icon={X} label={"Close tab " + item.title} onClick={() => { setAddress(undefined); send({ type: "close", tabId: item.id }); }} />
         </div>)}
       </div>
-      <IconButton icon={Plus} label="New tab" onClick={() => { setAddress(""); send({ type: "new" }); field.current?.focus(); }} />
-      <IconButton icon={Trash2} label="Clear public browser data" onClick={() => send({ type: "clear" })} />
-    </div>
+      <IconButton icon={Plus} label="New tab" onClick={() => { setAddress(undefined); send({ type: "new" }); field.current?.focus(); }} />
+    </div>}
     <form className="browser-row" onSubmit={e => { e.preventDefault(); submit(); }}>
       <IconButton icon={ArrowLeft} label="Back" disabled={!tab?.back} onClick={() => send({ type: "back" })} />
       <IconButton icon={ArrowRight} label="Forward" disabled={!tab?.forward} onClick={() => send({ type: "forward" })} />
@@ -80,17 +91,23 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
       <input ref={field} aria-label="Website address" autoComplete="off" spellCheck={false} placeholder="Enter an address"
         value={address ?? tab?.url ?? ""} onChange={e => setAddress(e.target.value)} onFocus={e => e.currentTarget.select()}
         onBlur={() => setAddress(undefined)} onKeyDown={e => { if (e.key === "Escape") e.currentTarget.blur(); }} />
-      <IconButton icon={ExternalLink} label="Open externally" disabled={!tab?.url} onClick={() => send({ type: "external" })} />
+      <Popover side="top" align="end" width={244} trigger={({ open, toggle }) =>
+        <IconButton icon={Ellipsis} label="Browser options" aria-haspopup="menu" aria-expanded={open} onClick={toggle} />}>
+        {close => <Menu role="menu" items={[
+          { id: "external", label: "Open externally", icon: <ExternalLink size={14} />, disabled: !tab?.url },
+          { id: "clear", label: "Clear public browser data…", icon: <Trash2 size={14} />, danger: true, separatorBefore: true },
+        ] as const} onSelect={type => { close(); send({ type }); }} />}
+      </Popover>
     </form>
     {(error || tab?.error || tab?.loading || tab?.local) && <div className="browser-hint" role="status">
       {error || tab?.error || (tab?.loading ? "Loading…" : "Local tab · Temporary sign-in")}
     </div>}
-    {state && <BrowserAccess state={state} send={send} />}
+    {state && <BrowserAccess key={state.active} state={state} send={send} />}
     <div className="browser-surface" ref={surface}>
       {!tab?.url && <div className="browser-blank">
         <Globe size={28} strokeWidth={1.5} />
         <strong>Open a website</strong>
-        <span>Enter a public address or a local development URL above.</span>
+        <span>Enter a website or local development URL in the address bar.</span>
         <span>Public sign-ins are shared across chats. Local tabs start fresh.</span>
       </div>}
     </div>

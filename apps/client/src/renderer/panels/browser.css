@@ -8,7 +8,7 @@
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--separator);
 }
 .browser-tabs {
@@ -21,13 +21,16 @@
 .browser-tab {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   min-width: 84px;
   max-width: 168px;
   border-radius: var(--radius-sm);
 }
+.browser-tab:hover { background: var(--bg-hover); }
 .browser-tab[data-selected="true"] { background: var(--bg-selected); }
 .browser-tab > button:first-child {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -37,16 +40,18 @@
   font: var(--text-footnote);
   padding: var(--space-1) var(--space-2);
 }
+.browser-tab button:focus-visible { outline-offset: -2px; }
 .browser-row input {
   min-width: 0;
   flex: 1;
   border: 1px solid var(--separator);
-  background: var(--bg-window);
+  background: var(--bg-input);
   color: var(--label);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   font: var(--text-callout);
 }
+.browser-row input:not(:focus) { text-overflow: ellipsis; }
 .browser-hint {
   padding: var(--space-1) var(--space-3);
   font: var(--text-footnote);
@@ -66,10 +71,21 @@
 .browser-blank strong { color: var(--label); font: var(--text-headline); }
 .browser-access {
   font: var(--text-footnote);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--separator);
   overflow-wrap: anywhere;
 }
 .browser-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-1); }
 .browser-actions > span { flex: 1; min-width: 90px; color: var(--label-secondary); }
-.browser-prompt { padding: var(--space-2); background: var(--bg-selected); border-radius: var(--radius-sm); }
+.browser-prompt {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-1);
+  padding: var(--space-3);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  color: var(--label-secondary);
+}
+.browser-prompt strong { font: var(--text-callout); font-weight: 600; color: var(--label); }
+.browser-prompt .browser-actions { margin-top: var(--space-1); }
+.browser-paused { color: var(--label-secondary); padding-block: var(--space-1); }
