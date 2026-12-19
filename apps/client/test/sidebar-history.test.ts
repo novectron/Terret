@@ -1,5 +1,6 @@
 import type { TerretClient } from "@terret/client-sdk";
-import { defaultSettings, Project, SessionSummary, SyncedConversation } from "@terret/protocol";
+import { defaultSettings, Project, SessionSummary, SyncedConversation, TeamDetail } from "@terret/protocol";
+import { canArchiveTeam } from "../src/renderer/state/teams.ts";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -105,6 +106,23 @@ it("keeps one row after import, including before the catalog refresh, and scopes
   expect(build().recent[0]?.root?.entries).toEqual([{ native: codex, updatedAt: 30 }]);
 });
 
+it("keeps archived team members grouped and lets a stopped team return intact", () => {
+  const p = project("repo", true);
+  const member = session("member", p.id, 1);
+  const team = TeamDetail.parse({ id: "team", projectId: p.id, name: "Review", createdAt: 1, state: "active",
+    teamMode: "normal", defaultWorkspace: "shared", goal: { text: "Review", state: "active" }, threads: [],
+    members: [{ sessionId: member.id, displayName: "Mira", harness: member.harness, presence: "idle", held: false }] });
+  expect(canArchiveTeam(team)).toBe(false);
+  team.members[0]!.held = true;
+  expect(canArchiveTeam(team)).toBe(true);
+  const folder = (ids: string[]) => groupSidebarHistory([p], { missing: [], repositories: {} },
+    { [member.id]: member }, [], [team], ids).pinned[0]!.root;
+  expect(folder([team.id])).toMatchObject({ hasArchived: true, entries: [], teams: [] });
+  expect(folder([])).toMatchObject({ entries: [], teams: [team] });
+  team.members[0]!.presence = "working";
+  expect(canArchiveTeam(team)).toBe(false);
+});
+
 it("links folders with only synced archives to the archive", () => {
   const p = project("repo", true);
   const archived = { ...native("old", p.id, 20, "codex"), archived: true };
@@ -116,11 +134,11 @@ it("links folders with only synced archives to the archive", () => {
     }));
   };
   const html = render([archived]);
-  expect(html).toContain(">View archived chats</button>");
+  expect(html).toContain(">View archive</button>");
   expect(html).not.toContain("No chats");
   expect(renderEntry).not.toHaveBeenCalled();
   expect(render([{ ...archived, removedAt: 100 }])).toContain("No chats");
-  expect(render([archived, native("active", p.id, 30)])).not.toContain("View archived chats");
+  expect(render([archived, native("active", p.id, 30)])).not.toContain("View archive");
 });
 
 it("lists a delegated chat under its parent and on its own once the parent is archived", () => {

@@ -10,7 +10,7 @@ export type FolderGroup = {
 };
 
 export function groupSidebarHistory(projects: Project[], facts: FolderFacts, sessions: Record<string, SessionSummary>,
-  synced: SyncedConversation[], teams: TeamDetail[]) {
+  synced: SyncedConversation[], teams: TeamDetail[], archivedTeams: string[] = []) {
   const folders = new Map<string, HistoryFolder>();
   const missing = new Set(facts.missing);
   const hidden = new Set(projects.filter(p => p.hidden).map(p => p.path));
@@ -23,6 +23,7 @@ export function groupSidebarHistory(projects: Project[], facts: FolderFacts, ses
     for (const m of team.members) members.add(m.sessionId);
     const folder = folders.get(team.projectId);
     if (!folder) continue;
+    if (archivedTeams.includes(team.id)) { folder.hasArchived = true; continue; }
     folder.teams.push(team);
     folder.activity = Math.max(folder.activity, team.createdAt, ...team.members.map(m => sessions[m.sessionId]?.updatedAt ?? 0));
   }

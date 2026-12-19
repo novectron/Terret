@@ -28,6 +28,7 @@ export function Sidebar({ onNewSession }: { onNewSession: (projectId?: string | 
   const toggleSidebar = useUi((s) => s.toggleSidebar);
   const { projects, sessions, selectedSessionId, selectedTeamId, screen, chooseFolder } = useWorkspace(useShallow(s => ({ projects: s.projects, sessions: s.sessions, selectedSessionId: s.selectedSessionId, selectedTeamId: s.selectedTeamId, screen: s.screen, chooseFolder: s.chooseFolder })));
   const teams = useTeams(s => s.teams);
+  const archivedTeams = useUi(s => s.archivedTeams);
   const enabled = useConnection(s => s.settings?.integrations.enabled);
   const agentTeams = useConnection(s => s.settings?.integrations.agentTeams);
   const { facts, catalog, error: historyError } = useSidebarHistory();
@@ -38,7 +39,7 @@ export function Sidebar({ onNewSession }: { onNewSession: (projectId?: string | 
   const [opening, setOpening] = useState<{ native: SyncedConversation } | null>(null);
 
   const { chats, pinned, recent, more } = useMemo(() => groupSidebarHistory(projects, facts, sessions, catalog,
-    enabled ? Object.values(teams).map(t => t.detail) : []), [projects, facts, sessions, catalog, teams, enabled]);
+    enabled ? Object.values(teams).map(t => t.detail) : [], archivedTeams), [projects, facts, sessions, catalog, teams, enabled, archivedTeams]);
   async function open(native: SyncedConversation, menuIntent?: AbortSignal) {
     const attempt = { native };
     const finish = () => setOpening(current => current === attempt ? null : current);

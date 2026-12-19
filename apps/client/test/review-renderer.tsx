@@ -2,6 +2,7 @@ import "../src/renderer/layout-tokens.ts";
 import { conversationHtml } from "../src/renderer/shell/conversation-html.tsx";
 import { ConversationReuseSheet } from "../src/renderer/shell/ConversationReuse.tsx";
 import { BrowserPanel } from "../src/renderer/panels/BrowserPanel.tsx";
+import { RequestItem } from "../src/renderer/teams/RequestItem.tsx";
 import { FileBrowser } from "../src/renderer/panels/FileBrowser.tsx";
 import { GitActions } from "../src/renderer/panels/GitActions.tsx";
 import { ScriptsSheet } from "../src/renderer/panels/ProjectScripts.tsx";
@@ -2191,7 +2192,11 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     const session = menuSession("panes", "claude");
     useWorkspace.setState({ selectedSessionId: session.id, sessions: { [session.id]: session }, probesChecked: true });
     useUi.setState({ panelOpen: true, panelTab: "goal", panelExpanded: false });
-    render(<ChatPanels />);
+    render(<div className="app-body" data-overlay-panel="true"><ChatPanels /></div>);
+    const close = button('[aria-label="Close panel"]');
+    check(close.innerText === "Close", "An overlay needs a visible close action");
+    document.querySelector<HTMLElement>(".app-body")!.dataset.overlayPanel = "false";
+    check(close.innerText === "", "A docked panel should use the compact icon");
     const title = () => document.querySelector(".panel-header h2")?.textContent;
     check(title() === "Details" && !document.querySelector('[role=tab][aria-label="Goal"]'), "A missing feature kept its tab");
     button('[role=tab][aria-selected="true"]').focus();
@@ -3776,6 +3781,22 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       check(document.activeElement?.getAttribute("aria-label") === label, label + " was not focused");
       if (label === "Final answer") check(history().scrollTop > 0, "The answer was not scrolled into view");
     }
+  });
+
+  await test("team permissions show context and open the specific request in chat", async render => {
+    const member = TeamDetail.shape.members.element.parse({ sessionId: "m", harness: "claude", displayName: "Mira", presence: "blocked", held: false });
+    const request = { id: "r", title: "Run a command", kind: "command", command: "git status", reason: null,
+      defaultToNo: false, outsideFolders: false, allowDeny: true, asksAccess: false, mainCopy: false } as const;
+    const saved = useWorkspace.getState().select;
+    let target: unknown;
+    useWorkspace.setState({ select: (id, requestId) => { target = [id, requestId]; } });
+    try {
+      render(<RequestItem member={member} request={request} announce={() => {}} />);
+      const card = document.querySelector(".work-card")!.textContent!;
+      check(card.includes("git status") && card.includes("Allow once"), "Missing inline command");
+      click(".work-actions button:last-child");
+      check(JSON.stringify(target) === '["m","r"]', "Review did not target the original request");
+    } finally { useWorkspace.setState({ select: saved }); }
   });
 
   await test("unconfirmed team messages offer a single explicit resend", async render => {

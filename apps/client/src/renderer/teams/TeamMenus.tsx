@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { harnessName } from "../shell/SessionBits.tsx";
 import { useConnection } from "../state/connection.ts";
 import { useWorkspace } from "../state/workspace.ts";
+import { canArchiveTeam } from "../state/teams.ts";
+import { useUi } from "../state/ui.ts";
 import { Menu, Popover } from "../ui/Popover.tsx";
 import { Button, IconButton, Sheet, SheetActions } from "../ui/primitives.tsx";
 import type { Member } from "./review.ts";
@@ -18,6 +20,8 @@ export function TeamMenu({ team }: { team: TeamDetail }) {
   const loadGit = useWorkspace(s => s.loadGit);
   useEffect(() => { void loadGit(team.projectId); }, [team.projectId, loadGit]);
   const [stopping, setStopping] = useState(false);
+  const archived = useUi(s => s.archivedTeams.includes(team.id));
+  const canArchive = canArchiveTeam(team);
   const act = useReportedAction();
   const stop = useAction();
   const planning = team.teamMode === "planning";
@@ -32,11 +36,16 @@ export function TeamMenu({ team }: { team: TeamDetail }) {
           id, label: workspaceLabels[id], selected: id === workspace, radio: true, disabled: act.pending || (id === "worktree" && noFolders), section: "Where agents work",
           description: id === "worktree" && noFolders ? "Needs a Git project with a commit." : workspaceHelp[id],
         })),
+        { id: "archive" as const, label: archived ? "Restore team" : "Archive team", disabled: !archived && !canArchive,
+          description: archived ? "Show this team in the sidebar." : canArchive ? "Move to Archive on this device. Keep all chats and tasks." : "Stop the team or finish its work first." },
         { id: "stop" as const, label: "Stop team…", description: "Interrupt every agent and hold their deliveries.", danger: true,
           disabled: !team.members.length},
       ]} onSelect={id => {
         close();
-        if (id === "stop") setStopping(true);
+        if (id === "archive") {
+          useUi.getState().setTeamArchived(team.id, !archived);
+          if (!archived) useWorkspace.getState().openScreen("archive");
+        } else if (id === "stop") setStopping(true);
         else if (id === "planning") void act.act(() => client.request("team.setPlanning", { teamId: team.id, scope: "team", on: !planning }));
         else if (id !== workspace) void act.act(() => client.request("team.setWorkspace", { teamId: team.id, workspace: id }));
       }} />}

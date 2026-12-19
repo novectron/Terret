@@ -39,7 +39,9 @@ export function PanelPane<S>({ panels, subject, selected, onSelect, onClose, loa
         <h2>{active.title}</h2>
         <IconButton className="no-drag panel-expand" icon={expanded ? Minimize2 : Maximize2} label={expanded ? "Restore panel" : "Expand panel"}
           onClick={() => useUi.setState({ panelExpanded: !expanded })} />
-        <IconButton className="no-drag" icon={PanelRight} label="Close panel" onClick={onClose} />
+        <IconButton className="no-drag panel-close" label="Close panel" onClick={onClose}>
+          <PanelRight size={16} strokeWidth={1.75} /><span>Close</span>
+        </IconButton>
       </header>
       {offered.length > 1 && <div className="panel-tabs" role="tablist" aria-label="Panel"
         onKeyDown={e => moveControlFocus(e, '[role="tab"]', "horizontal", true)}>

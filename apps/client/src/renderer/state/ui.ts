@@ -9,6 +9,8 @@ export type TeamFile = ParamsOf<"team.readFileRef">;
 type UiStore = {
   sessionMenu: { id: string; anchor: HTMLElement; opener: HTMLElement } | null;
   sidebarOpen: boolean;
+  archivedTeams: string[];
+  setTeamArchived(id: string, archived: boolean): void;
   panelOpen: boolean;
   /** The ID of a chat panel. See ChatPanels. */
   panelTab: string;
@@ -47,6 +49,9 @@ export const useUi = create<UiStore>()(
     (set, get) => ({
       sessionMenu: null,
       sidebarOpen: true,
+      archivedTeams: [],
+      setTeamArchived: (id, archived) => set(s => ({ archivedTeams: archived
+        ? [...s.archivedTeams, id] : s.archivedTeams.filter(team => team !== id) })),
       panelOpen: false,
       panelTab: "details",
       panelExpanded: false,
@@ -81,7 +86,7 @@ export const useUi = create<UiStore>()(
     }),
     {
       name: "terret.ui",
-      partialize: ({ sidebarOpen, panelOpen, panelTab, panelWidth }) => ({ sidebarOpen, panelOpen, panelTab, panelWidth }),
+      partialize: ({ sidebarOpen, panelOpen, panelTab, panelWidth, archivedTeams }) => ({ sidebarOpen, panelOpen, panelTab, panelWidth, archivedTeams }),
     },
   ),
 );

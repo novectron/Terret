@@ -3,10 +3,15 @@ import type { TerretClient } from "@terret/client-sdk";
 import { ErrorCode, RpcError, TeamDetail, type NeedsYouItem, type NotificationOf, type TeamDecision } from "@terret/protocol";
 import { create } from "zustand";
 import { useWorkspace } from "./workspace.ts";
+import { useUi } from "./ui.ts";
 
 type TeamState = { detail: TeamDetail; decisions: TeamDecision[]; needs: NeedsYouItem[] };
 type TeamStore = { teams: Record<string, TeamState>; error: string | null; retry(): void };
 export const useTeams = create<TeamStore>(() => ({ teams: {}, error: null, retry() {} }));
+
+export function canArchiveTeam(team: TeamDetail) {
+  return team.members.every(m => (team.state === "done" || m.held) && m.presence !== "working" && !m.requests.length);
+}
 
 /** Members are listed even when their archived session is absent from the workspace. */
 export function bindTeams(client: TerretClient): () => void {
@@ -52,6 +57,13 @@ export function bindTeams(client: TerretClient): () => void {
       }
       return { teams, ...(listed || ids.size ? { error: null } : {}) };
     });
+    // A resumed team must be visible again, including after a reconnect.
+    const ui = useUi.getState();
+    const current = useTeams.getState().teams;
+    for (const id of ui.archivedTeams) {
+      if (!listed && !ids.has(id)) continue;
+      if (!current[id] || !canArchiveTeam(current[id].detail)) ui.setTeamArchived(id, false);
+    }
     const selected = useWorkspace.getState().selectedTeamId;
     if (selected && (listed || ids.has(selected)) && !useTeams.getState().teams[selected] && !pending.has(selected)) {
       useWorkspace.getState().select(null);
