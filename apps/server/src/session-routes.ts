@@ -11,7 +11,7 @@ import { cliResumeCommand } from "./cli-terminal.ts";
 import { handoff, handoffPreview, discardHandoffBackup } from "./worktree-handoff.ts";
 import { archive, deleteSession, worktreeRemoval, rename, hasReply, canDeleteNative } from "./session-removal.ts";
 import { harness, probeHarness, listHarnesses, contextUsage, readUsageLimits } from "./harness-registry.ts";
-import { create } from "./session-create.ts";
+import { startChat } from "./session-switch.ts";
 import { startWithGoal } from "./session-goals.ts";
 import { send, steer, interrupt, compact } from "./session-input.ts";
 
@@ -38,7 +38,7 @@ export function registerSessionInput(router: Router, sm: SessionCore, shell: Com
       return ok;
     })
     .handle("session.startWithGoal", params => startWithGoal(sm, params, shell))
-    .handle("session.create", ({ projectId, harness, draft, input, dispatchId, workspace, worktree }) => create(sm, projectId, harness, draft, { input, dispatchId, workspace, worktree }))
+    .handle("session.create", params => startChat(sm, params))
     .handle("session.send", ({ sessionId, input, mode, commandOutputIds, dispatchId }) =>
       shell.withContext(sessionId, input, commandOutputIds, parts => send(sm, sessionId, parts, mode, dispatchId)))
     .handle("session.queue.list", ({ sessionId }) => sm.turnQueue.listMessages(sessionId))

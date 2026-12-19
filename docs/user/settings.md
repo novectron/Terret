@@ -24,6 +24,12 @@ Choose **Cross-chat access** during setup or in **Harnesses → Terret integrati
 
 Each delegated chat has its own references. Lookups use saved messages and exclude team conversations.
 
+## Continue with another agent
+
+Choose **Continue with another agent** from a project chat’s menu or a usage-limit notice. Check the folder and agent, edit the prompt and choose whether to pause upcoming scheduled runs. Unpaused tasks can still edit the same files. Cancel leaves the source unchanged.
+
+Sending keeps an exhausted chat paused after its limit resets. Its waiting messages stay there until you resume it. The new agent works in the same folder with its own permissions.
+
 ## Themes
 
 Under **General → Appearance**, pick a theme or choose **New theme…** to start from a copy of the one in use. The window previews your changes while you edit the light and dark colors. A theme can be saved once all its text is easy to read.

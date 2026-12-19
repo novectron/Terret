@@ -473,6 +473,14 @@ export const migrations: readonly { id: number; name: string; sql: string }[] = 
     id: 3, name: "project-scripts",
     sql: "ALTER TABLE projects ADD COLUMN scripts TEXT;",
   },
+  {
+    id: 4, name: "session-continuations",
+    sql: `CREATE TABLE session_continuations (
+      session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+      source_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      request_id TEXT NOT NULL UNIQUE
+    );`,
+  },
   // The release-test build stands in for the next release without reserving a schema ID.
   ...(typeof __TEST_MIGRATIONS__ !== "undefined" && __TEST_MIGRATIONS__
     ? [{ id: 1_000_000, name: "release-test-only", sql: "CREATE TABLE release_test (id INTEGER PRIMARY KEY)" }] : []),

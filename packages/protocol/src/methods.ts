@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EffectiveWorkspace, SessionFolders } from "./workspace-permissions.ts";
-import { EditorEdit, RecalledPrompt, DraftChange, DraftContent, DraftSave, DraftLaunch, DraftWorktree, SavedDraft } from "./composer-drafts.ts";
+import { Continuation, EditorEdit, RecalledPrompt, DraftChange, DraftContent, DraftSave, DraftLaunch, DraftWorktree, SavedDraft } from "./composer-drafts.ts";
 import { NativeSettingsMethods } from "./native-settings.ts";
 import { DeliveryMethods, RewindFileSource } from "./delivery.ts";
 import { ExtensionMethods } from "./extensions.ts";
@@ -181,6 +181,7 @@ export const Methods = {
       /** "worktree" runs the session on its own branch in a new git worktree. */
       workspace: Workspace.optional(),
       worktree: DraftWorktree.optional(),
+      continuation: Continuation.optional(),
     }),
     result: SessionSummary,
   },

@@ -41,7 +41,7 @@ describe("Store", () => {
     try {
       expect(second.getJson("k")).toEqual([1, 2, 3]);
       expect(new Repos(second).projects.scripts("p")).toEqual({ build: "dotnet build" });
-      expect(second.db.prepare("SELECT id, name FROM _migrations").all()).toEqual([{ id: 1, name: "release-baseline" }, { id: 2, name: "message-search" }, { id: 3, name: "project-scripts" }]);
+      expect(second.db.prepare("SELECT id, name FROM _migrations").all()).toEqual([{ id: 1, name: "release-baseline" }, { id: 2, name: "message-search" }, { id: 3, name: "project-scripts" }, { id: 4, name: "session-continuations" }]);
     } finally { second.close(); }
   });
 

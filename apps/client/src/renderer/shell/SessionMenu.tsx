@@ -1,3 +1,4 @@
+import { continueChat } from "./ContinueChat.tsx";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { PrivatePath } from "../ui/Disclosure.tsx";
 import { compactSession } from "./composer-commands.ts";
@@ -27,7 +28,7 @@ import { ConversationReuseSheet, reuseActions, useConversationReuse, type ReuseA
 
 import { composerAdapter } from "../state/composer-adapters.ts";
 
-type Action = "review" | "cli" | "rename" | "fork" | "compact" | "archive" | "restore" | "add" | "delete" | "outputStyle" | "settings" | "instructions" | "hooks" | "mcp" | "autoResume" | ReuseAction;
+type Action = "continue" | "review" | "cli" | "rename" | "fork" | "compact" | "archive" | "restore" | "add" | "delete" | "outputStyle" | "settings" | "instructions" | "hooks" | "mcp" | "autoResume" | ReuseAction;
 type ActionSheet = { kind: "review" | "rename" | "archive" | "settings" | "instructions" | "hooks" | "mcp"; session: SessionSummary }
   | { kind: "compact"; session: SessionSummary; label: string }
   | { kind: "delete"; session: SessionSummary; canDeleteNative: boolean }
@@ -185,6 +186,8 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
         await client.request("session.archive", { sessionId: session.id, archived: false });
       } else if (action === "delete") {
         setSheet({ kind: "delete", session, canDeleteNative: await client.request("session.canDeleteNative", { sessionId: session.id }) });
+      } else if (action === "continue") {
+        await continueChat(session);
       } else if (action === "autoResume") {
         await client.request("session.setAutoResume", { sessionId: session.id, autoResume: !session.autoResume });
       }
@@ -198,6 +201,8 @@ function SessionCommands({ session, open, close, setSheet, setError, clearArchiv
       ? [{ id: "instructions" as const, label: "Instructions and memory…" }] : []),
     ...(!session.teamMember && !session.team && !inTeam && !session.archived && !session.nativeGone && caps.extensions
       ? [{ id: "hooks" as const, label: "Hooks…" }, { id: "mcp" as const, label: "MCP servers…" }] : []),
+    ...(solo && !session.archived && session.projectId !== CHATS_PROJECT_ID
+      ? [{ id: "continue" as const, label: "Continue with another agent" }] : []),
     { id: "rename", label: "Rename…" },
     ...(harness?.nativeSettings ? [{ id: "settings" as const, label: "CLI settings…" }] : []),
     ...(showStyles ? [{ id: "outputStyle" as const, label: "Output style", submenu: true }] : []),

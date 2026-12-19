@@ -63,6 +63,7 @@ export const SessionSummary = z.object({
   pendingRequests: z.number(),
   /** Unexpected stop awaiting acknowledgment in the chat. */
   stopCause: z.enum(["Turn failed", "Usage limit reached", "CLI exited", "Sign-in required"]).optional(),
+  continuedFrom: z.string().optional(),
   delegatedBy: z.string().optional(),
   delegationPending: z.literal(true).optional(),
   delegationRequests: z.array(PendingRequest).optional(),
