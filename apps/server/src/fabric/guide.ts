@@ -2,17 +2,19 @@ import { coreGuideText, decisionsGuideText, reviewsGuideText, teamGuideText } fr
 import type { TerretGuideParams } from "@terret/protocol";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { TEAM_SUGGESTION_RULE } from "./team-suggestion.ts";
+import { memoryGuide } from "../memory-guide.ts";
 import { delegationGuide } from "../delegation-guide.ts";
 
 const topics = new Map([["core", { text: coreGuideText }]]);
 
 /** Only advertise guide topics available to the current session. */
-export function terretGuide({ topic = "core" }: TerretGuideParams, team?: { shared: boolean }, canSuggest?: boolean, delegation = false): CallToolResult {
+export function terretGuide({ topic = "core" }: TerretGuideParams, team?: { shared: boolean }, canSuggest?: boolean, delegation = false, memory?: "read" | "write"): CallToolResult {
   const guide = team && topic === "team" ? { text: teamGuideText({ shared: team.shared }) }
     : team && topic === "decisions" ? { text: decisionsGuideText }
     : team && topic === "reviews" ? { text: reviewsGuideText() }
+    : memory && topic === "memory" ? memoryGuide(memory === "read")
     : delegation && topic === "delegation" ? delegationGuide : topics.get(topic);
-  const list = `Available topics: core${team ? ", team, decisions, reviews" : ""}${delegation ? ", delegation" : ""}`;
+  const list = `Available topics: core${team ? ", team, decisions, reviews" : ""}${delegation ? ", delegation" : ""}${memory ? ", memory" : ""}`;
   const text = guide ? [guide.text, ...(canSuggest ? [TEAM_SUGGESTION_RULE] : []), list].join("\n\n") : list;
   return { content: [{ type: "text", text }] };
 }

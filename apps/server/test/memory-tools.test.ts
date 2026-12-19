@@ -7,6 +7,9 @@ it.each(["claude", "codex"])("checks approvals, direct edits and revocation over
   for (const adapter of [f.claude, f.codex]) vi.spyOn(adapter, "catalog").mockResolvedValue({ models: [], modes: [], commands: [] });
   const { id: sessionId } = await f.client.request("session.create", { projectId: f.project.id, harness, draft: {} });
   const tools = harness === "claude" ? await f.claudeTools() : await f.codexTools();
+  const help = await tools.callTool({ name: "terret_guide", arguments: { topic: "memory" } });
+  expect(help.content).toMatchObject([{ text: expect.stringContaining("forget_memory") }]);
+  expect(memoryInstructions(f.server.sessions, sessionId, 2000)).toContain("save_memory");
   const sent = await f.client.request("session.send", { sessionId, input: [{ type: "text", text: "Save a preference" }] });
   if (harness === "codex") f.rpc.echo(sent.turnId!, f.rpc.calls("turn/start").at(-1));
   const note = { title: "Font", category: "Feedback", body: "Use large text" };

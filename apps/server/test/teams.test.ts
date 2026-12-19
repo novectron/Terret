@@ -4,6 +4,7 @@ import * as sessionOpsTranscript from "../src/session-transcript.ts";
 import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { memoryRules } from "../src/memory-guide.ts";
 import { teamTools, sharedFolderLine, teamClosing, teamManual } from "@terret/acf-agent";
 import type { NeedsYouItem } from "@terret/protocol";
 import { describe, expect, it, vi } from "vitest";
@@ -191,7 +192,7 @@ describe("Terret fabric host", () => {
     for (const input of [kickoff, start.input]) {
       expect(input[0].text).toMatch(/Team kickoff in #general[\s\S]+Current Goal: Find the answer/);
     }
-    const sections = [...teamManual, sharedFolderLine];
+    const sections = [...teamManual, sharedFolderLine, memoryRules];
     expect(f.sdk.last().options.systemPrompt).toMatchObject({ preset: "claude_code", append: sections.join("\n\n") });
     expect(Object.keys(start.additionalContext)).toEqual(sections.map((_, i) => "terret_team_0" + (i + 1)));
     expect(Object.values(start.additionalContext)).toEqual(sections.map(value => ({ kind: "application", value })));

@@ -64,7 +64,7 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
     ...(delegate ? [delegationRules] : []),
   ].join("\n\n");
   const teamRules = snapshot.team && snapshot.tools ? core.fabric?.instructions(id) : undefined;
-  const memory = () => snapshot.tools ? memoryInstructions(core, id, Math.min(3000,
+  const memory = () => snapshot.tools && core.toolServers.sharedTools ? memoryInstructions(core, id, Math.min(3000,
     (adapter.developerInstructionsMaxBytes ?? 16000) - Buffer.byteLength([CORE_PREAMBLE, soloRules()].join("\n\n")) - 4)) : "";
   const soloInstructions = !snapshot.team && (suggestTeam || delegate || memory())
     ? () => [soloRules(), memory()].filter(Boolean).join("\n\n") : undefined;
