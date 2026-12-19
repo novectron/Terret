@@ -37,11 +37,21 @@ it("isolates an uncertain correction from restart replay and allows one explicit
   expect(rpc.calls("turn/steer")).toHaveLength(1);
 });
 
+it("removes the resend option when membership ends", async () => {
+  const { sessions, sessionId, delivery, resend } = await missed();
+  sessions.repos.queue.removeMemberInputs(sessionId, false, false);
+  expect(delivery()).toBeUndefined();
+  await expect(resend()).rejects.toThrow(/no longer/);
+});
+
 it("settles a matching late receipt instead of resending", async () => {
   const { sessions, dispatchId, delivery, codex, resend } = await missed();
   const attempt = delivery()!;
-  vi.spyOn(codex.history, "read").mockResolvedValue({ items: [], clientMessageTurns: new Map([[dispatchId, attempt.turnId]]) });
+  const history = vi.spyOn(codex.history, "read").mockImplementation(async request => ({
+    items: [], clientMessageTurns: request.includeCompletions ? new Map([[dispatchId, attempt.turnId]]) : undefined,
+  }));
   expect(await reconcileSteer(sessions, attempt)).toBe("delivered");
+  expect(history.mock.calls[0]?.[0].pendingPrompts?.get(dispatchId)).toEqual({ turnId: null, steer: true });
   expect(delivery()).toBeUndefined();
   await expect(resend()).rejects.toThrow();
   expect(sessions.repos.queue.getQueueItem(dispatchId)).toMatchObject({ state: "done", turnId: attempt.turnId });

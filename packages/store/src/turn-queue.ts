@@ -59,6 +59,8 @@ export class TurnQueueRepo {
     if (limited && !keepSoloMessages) this.db.prepare(`UPDATE turn_queue SET limit_deferred = 1, mode = 'queue'
       WHERE session_id = ? AND state = 'queued' AND origin = 'private'`).run(sessionId);
     // A later team must never receive a delivery addressed to the old membership.
+    this.db.prepare(`UPDATE fabric_dispatches SET steer_turn = NULL WHERE steer_turn IS NOT NULL
+      AND queue_id IN (SELECT id FROM turn_queue WHERE session_id = ?)`).run(sessionId);
     this.db.prepare(`UPDATE turn_queue SET state = 'failed', updated_at = ? WHERE session_id = ? AND state = 'queued'
       AND (origin = 'fabric' OR (NOT limit_deferred AND NOT (? AND ${privateMessage})))`).run(Date.now(), sessionId, Number(keepSoloMessages));
   }

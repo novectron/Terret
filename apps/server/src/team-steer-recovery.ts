@@ -12,7 +12,9 @@ export async function reconcileSteer(core: SessionCore, attempt: { sessionId: st
     if (state !== "delivered") return state;
   } else {
     const history = await readCatchUp(core, entry, nativeId, {
-      pendingPrompts: new Map([[dispatchId, { turnId, steer: true }]]),
+      // The expected turn is a comparison target, never evidence of actual delivery.
+      includeCompletions: true, pendingTurnIds: new Set([turnId]),
+      pendingPrompts: new Map([[dispatchId, { turnId: null, steer: true }]]),
     });
     const found = history?.clientMessageTurns?.get(dispatchId);
     if (!found) return "unknown";
