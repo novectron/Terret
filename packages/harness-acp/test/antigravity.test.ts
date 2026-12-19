@@ -41,7 +41,12 @@ it("reads the installed version without connecting to ACP or assuming custom age
   const update = await agent.updates.probe(async () => undefined);
   expect(update).toMatchObject({ path: process.execPath, version: "1.5.32", route: "self",
     action: { command: ["agy", "update"], executablePolicy: "configured-cli" } });
-  expect(update?.source).toBeUndefined();
+  const source = update?.source;
+  expect(source).toMatchObject({ kind: "json", url: expect.stringMatching(/\/manifests\/windows_amd64\.json$/) });
+  if (source?.kind !== "json") throw new Error("Expected a release manifest");
+  expect(source.parse({ version: "1.6.1" })).toBe("1.6.1");
+  expect(source.parse({ version: 2 })).toBeUndefined();
+  expect(source.parse(null)).toBeUndefined();
   expect(inspect).toHaveBeenCalledWith(process.execPath, ["--help"], expect.anything());
   expect(inspect).toHaveBeenCalledWith(process.execPath, ["--version"], expect.anything());
   expect(calls).toThrow(/ENOENT/);
@@ -56,7 +61,7 @@ it("keeps instructions when agy does not advertise an update command", async () 
     .mockResolvedValueOnce({ stdout: "  --update-channel  Set update channel", stderr: "" });
   const row = await agent.updates.probe(async () => undefined);
   expect(row?.action).toEqual({ updateUrl: agent.installInstructionsUrl });
-  expect(row?.source).toBeUndefined();
+  expect(row?.source?.kind).toBe("json");
 });
 
 it("selects the Antigravity CLI WinGet package without invoking its self-updater", async () => {

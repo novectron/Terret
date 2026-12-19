@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { isObject, wingetRoute, type Harness, type UpdateProvider } from "@terret/harness-api";
+import { isObject, wingetRoute, type Harness, type UpdateProvider, type UpdateSource } from "@terret/harness-api";
 import type { CommandOption, HarnessProbe } from "@terret/protocol";
 import { AcpError, SignInRequired, type Connection } from "../connection.ts";
 import type { Tool } from "../events.ts";
@@ -13,6 +13,13 @@ import { antigravityTool, editChange, unfinished } from "./tools.ts";
 
 const builtins = new Set(["goal", "compact", "schedule", "browser", "plan", "grill-me", "teamwork", "learn", "boost"]);
 const entitlement = "This Google account needs an eligible Antigravity subscription.";
+
+// Read only the version from the manifest used by Google's Windows CLI installer.
+const release: UpdateSource = {
+  kind: "json",
+  url: "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/windows_amd64.json",
+  parse: value => isObject(value) && typeof value.version === "string" ? value.version : undefined,
+};
 
 async function inspect(path: string, args: string[]) {
   const { stdout, stderr } = await promisify(execFile)(path, args, { cwd: homedir(), windowsHide: true, timeout: 5000 });
@@ -36,8 +43,8 @@ export class AntigravityHarness extends AcpHarness {
       if (winget) return { path, version, ...winget };
       const help = await inspect(path, ["--help"]).catch(() => "");
       if (/^\s*update\s+\S/m.test(help))
-        return { path, version, route: "self", action: { command: ["agy", "update"], executablePolicy: "configured-cli" } };
-      return { path, version, route: "manual", action: { updateUrl: this.installInstructionsUrl } };
+        return { path, version, source: release, route: "self", action: { command: ["agy", "update"], executablePolicy: "configured-cli" } };
+      return { path, version, source: release, route: "manual", action: { updateUrl: this.installInstructionsUrl } };
     },
   };
   override readonly terminalCommands: Harness["terminalCommands"] = {
