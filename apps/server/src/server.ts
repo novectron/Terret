@@ -60,6 +60,7 @@ import { SessionCore } from "./session-core.ts";
 import { DAY } from "./checkpoint-retention.ts";
 import { TerretMcpServer, type TerretToolServers } from "./session-mcp.ts";
 import { BrowserRelay } from "./browser-relay.ts";
+import { browserTools } from "./browser-tools.ts";
 import { teamToolContribution } from "./fabric/tool-servers.ts";
 import { TeamService } from "./fabric/teams.ts";
 import { registerTeamMethods } from "./fabric/team-routes.ts";
@@ -213,7 +214,10 @@ export class TerretServer {
       return member && teamToolContribution(member);
     };
     this.terretTools.sessionProposal = id => teamProposalFor(this.sessions, id);
-    this.terretTools.sharedTools = (id, current) => memoryTools(this.sessions, id, current);
+    this.terretTools.sharedTools = (id, current) => [
+      ...memoryTools(this.sessions, id, current),
+      ...(this.browserHosts.size ? browserTools(this.browser, id, current) : []),
+    ];
     this.terretTools.soloTools = (id, current) => [...chatTools(this.sessions, id, current), ...reviewTools(this.sessions, id, current)];
     this.terretTools.sessionDelegation = id => this.sessions.delegation.enabled() ? sessionOpsDelegationHost.delegationTools(this.sessions, id) : undefined;
     registerTeamMethods(this.router, this.teams);

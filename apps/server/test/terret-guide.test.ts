@@ -91,7 +91,7 @@ describe("Terret guide", () => {
     onTestFinished(() => client.close());
     await client.connect(local);
     expect((await checkGuide(client))._meta).toMatchObject({ "anthropic/alwaysLoad": true });
-    expect(read).toHaveBeenCalledWith({ topic: "core" }, undefined, false, false, undefined);
+    expect(read).toHaveBeenCalledWith({ topic: "core" }, undefined, false, false, undefined, false);
   });
 
   it("keeps the full Codex entry under 4,000 UTF-8 bytes", () => {
@@ -141,7 +141,7 @@ describe("Terret guide", () => {
     onTestFinished(() => client.close());
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { authorization: `Bearer ${first}` } } }));
     await checkGuide(client, true);
-    expect(read).toHaveBeenCalledWith({ topic: "core" }, undefined, true, false, undefined);
+    expect(read).toHaveBeenCalledWith({ topic: "core" }, undefined, true, false, undefined, false);
     expect(await listStatus(url)).toBe(401);
     expect(await listStatus(url, server.token)).toBe(401);
 

@@ -3,7 +3,8 @@ import { IconButton } from "../ui/primitives.tsx";
 import type { Presence, SessionSummary, SyncedConversation } from "@terret/protocol";
 import { useShallow } from "zustand/react/shallow";
 import { CHATS_PROJECT_ID } from "@terret/protocol";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronRight, Ellipsis, Globe } from "lucide-react";
+import { useBrowserActivity } from "../state/browser.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useUi } from "../state/ui.ts";
 import { useWorkspace } from "../state/workspace.ts";
@@ -58,6 +59,7 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
   const working = status === "working";
   const hasMenu = !session?.nativeGone;
   const id = session?.id ?? memberSessionId;
+  const browser = useBrowserActivity(s => id && s[id]);
   useLayoutEffect(() => {
     const anchor = row.current;
     return () => {
@@ -129,6 +131,7 @@ export function SessionRow({ session, memberSessionId, native, title, harness, s
       }}>
       <HarnessLogo harness={harness} />
       <span className="label">{title}</span>
+      {browser && <span title={browser} aria-label={browser}><Globe size={13} /></span>}
       {subagents && <span className="session-subagents" aria-hidden="true">{subagents}</span>}
       {!working && !attention && !opening && presence !== "blocked" && updatedAt !== undefined && <span aria-hidden="true" className="session-age"><Age time={updatedAt} /></span>}
       <span aria-hidden="true" className={working ? "session-working" : "session-status"}>

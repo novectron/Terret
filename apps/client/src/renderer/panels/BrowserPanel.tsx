@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ExternalLink, Globe, Plus, RotateCw, Trash2, X }
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "../ui/primitives.tsx";
 import "./browser.css";
+import { BrowserAccess } from "./BrowserAccess.tsx";
 
 export function BrowserPanel({ sessionId }: { sessionId: string }) {
   const [state, setState] = useState<BrowserState>();
@@ -83,6 +84,7 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
     {(error || tab?.error || tab?.loading || tab?.local) && <div className="browser-hint" role="status">
       {error || tab?.error || (tab?.loading ? "Loading…" : "Local tab · Temporary sign-in")}
     </div>}
+    {state && <BrowserAccess state={state} send={send} />}
     <div className="browser-surface" ref={surface}>
       {!tab?.url && <div className="browser-blank">
         <Globe size={28} strokeWidth={1.5} />

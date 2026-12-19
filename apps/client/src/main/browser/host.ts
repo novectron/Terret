@@ -1,13 +1,15 @@
 import { dialog, WebContentsView, type BrowserWindow } from "electron";
-import { BrowserControl, BrowserState, type BrowserBounds } from "@terret/protocol";
+import { BrowserControl, BrowserState, type BrowserBounds, type BrowserRequest, type BrowserResult } from "@terret/protocol";
 import { IPC } from "../../shared/bridge.ts";
 import { allowedRequest, pageUrl } from "./network.ts";
 import { browserProfile } from "./profile.ts";
-import { browserAccess } from "./access.ts";
+import { browserAccess, type Controls } from "./access.ts";
+import { pageDriver } from "./driver.ts";
 
 export type Tab = {
   id: string;
   view?: WebContentsView;
+  driver?: ReturnType<typeof pageDriver>;
   local: string | null;
   error?: string;
   url: string;
@@ -21,7 +23,57 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
   let window: BrowserWindow | undefined;
   let shown: { sessionId: string; bounds: BrowserBounds } | undefined;
   let visible: WebContentsView | undefined;
-  const access = browserAccess(changed, remove, async () => ({ error: true, text: "Browser interaction unavailable." }));
+  const access = browserAccess(changed, remove, execute);
+
+  async function execute({ sessionId, operation }: BrowserRequest, controls: Controls): Promise<BrowserResult> {
+    const chat = chats.get(sessionId);
+    const unavailable = { error: true, text: "Open the site and allow control in this chat first." };
+    if (!chat) return unavailable;
+    const granted = (tab: Tab) => !!tab.view && !tab.error && !!tab.url && controls.allowed(tab.url) &&
+      !tab.view.webContents.isLoadingMainFrame() && controls.allowed(tab.view.webContents.getURL());
+    const args = operation.args;
+    if (operation.op === "tabs") {
+      if (operation.args.action === "list") {
+        const tabs = [...chat.tabs.values()].filter(granted).map(t => ({ tabId: t.id, site: new URL(t.url).origin }));
+        return { text: JSON.stringify(tabs) };
+      }
+      if (operation.args.action === "new") {
+        const input = operation.args.url;
+        if (!input || !controls.allowed(pageUrl(input).url.href)) return unavailable;
+        const tab = blank();
+        chat.tabs.set(tab.id, tab);
+        try { await navigate(sessionId, tab, input, controls); }
+        catch (error) { close(sessionId, tab.id); throw error; }
+        return { text: JSON.stringify({ tabId: tab.id }) };
+      }
+    }
+    const tab = args.tabId && chat.tabs.get(args.tabId);
+    if (!tab || !granted(tab) || !tab.view) return unavailable;
+    if (operation.op === "tabs") {
+      if (operation.args.action === "close") close(sessionId, tab.id);
+      else if (shown?.sessionId !== sessionId) { chat.active = tab.id; changed(sessionId); }
+      else return { text: "Use this tab ID directly. The visible tab stays under user control." };
+      return { text: "Tab updated." };
+    }
+    if (operation.op === "navigate") {
+      const target = pageUrl(operation.args.url);
+      if (!controls.allowed(target.url.href) || target.local !== tab.local) return unavailable;
+      await navigate(sessionId, tab, target.url.href, controls);
+      return { text: "Navigation started. Request a fresh snapshot." };
+    }
+    const view = tab.view;
+    if (visible !== view && window) {
+      const { width, height } = view.getBounds();
+      const w = width || 1024;
+      view.setBounds({ x: -w - 1, y: 0, width: w, height: height || 720 });
+      window.contentView.addChildView(view);
+    }
+    const driver = tab.driver ??= pageDriver(view.webContents);
+    try { return await driver.run(operation, controls); }
+    finally {
+      if (visible !== view && window && !window.isDestroyed() && tab.view === view) window.contentView.removeChildView(view);
+    }
+  }
 
   function state(sessionId: string): BrowserState {
     const chat = chats.get(sessionId);
@@ -49,6 +101,8 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
   }
 
   function changed(sessionId: string) {
+    if (access.state(sessionId).access !== "allowed")
+      for (const tab of chats.get(sessionId)?.tabs.values() ?? []) tab.driver?.detach();
     if (!window || window.isDestroyed()) return;
     layout();
     window.webContents.send(IPC.browserState, state(sessionId));
@@ -56,6 +110,8 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
 
   function dispose(tab: Tab) {
     tab.revision++;
+    tab.driver?.detach();
+    tab.driver = undefined;
     const view = tab.view;
     tab.view = undefined;
     if (!view) return;
@@ -99,13 +155,14 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
     owner.on("closed", () => { reset(); window = undefined; });
   }
 
-  async function navigate(sessionId: string, tab: Tab, input: string) {
+  async function navigate(sessionId: string, tab: Tab, input: string, controls?: Controls) {
     const { url, local } = pageUrl(input);
     const revision = ++tab.revision;
     if (local && Number(url.port) === await reservedPort()) throw Error("This port belongs to Terret.");
     if (revision !== tab.revision) return;
     if (!tab.view || tab.local !== local) {
       const profile = await browserProfile(local);
+      controls?.check();
       if (revision !== tab.revision || !window) return;
       dispose(tab);
       tab.local = local;
@@ -146,6 +203,7 @@ export function createBrowserHost(external: (url: string) => Promise<void>, rese
         changed(sessionId);
       });
     }
+    controls?.check();
     tab.url = url.href;
     tab.error = undefined;
     changed(sessionId);

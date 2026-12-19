@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { useWorkspace } from "./state/workspace.ts";
 import { restoreAppearance } from "./state/appearance.ts";
 import { watchDrafts } from "./state/draft-sync.ts";
+import { watchBrowser } from "./state/browser.ts";
 import { App } from "./App.tsx";
 import "@fontsource-variable/noto-sans/wght.css";
 import "@fontsource-variable/noto-sans/wght-italic.css";
@@ -19,6 +20,7 @@ import "./teams/teams.css";
 import "./teams/work.css";
 
 watchDrafts();
+watchBrowser();
 
 // Register navigation before reporting selection so a cold notification click reaches this window.
 window.terret.onOpenSession(id => useWorkspace.getState().select(id));

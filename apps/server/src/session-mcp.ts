@@ -7,6 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { delegationCatalog, type DelegationTool } from "./delegation-guide.ts";
 import { terretGuide } from "./fabric/guide.ts";
+import { browserToolNames } from "./browser-tools.ts";
 import { TEAM_SUGGESTION_DESCRIPTION } from "./fabric/team-suggestion.ts";
 
 type Propose = (args: ProposeTeamParams) => ToolResult;
@@ -39,7 +40,7 @@ function httpInvocationId(meta: Record<string, unknown> | undefined, key?: strin
 function guideFor(args: TerretGuideParams, tools: ToolDefinition[], team?: TeamToolContribution, propose?: Propose, delegation = false) {
   const scope = !propose && team?.current() ? { shared: team.shared() } : undefined;
   const memory = tools.some(t => t.name === "read_memory") ? tools.some(t => t.name === "save_memory") ? "write" : "read" : undefined;
-  return terretGuide(args, scope, !!propose, !scope && delegation, memory);
+  return terretGuide(args, scope, !!propose, !scope && delegation, memory, tools.some(t => t.name === "browser_tabs"));
 }
 
 function proposalResult(callback: Propose | undefined, args: ProposeTeamParams) {
@@ -101,6 +102,7 @@ export class TerretMcpServer implements TerretToolServers {
     const delegate = team ? undefined : this.sessionDelegation?.(sessionId);
     // The guide only returns Terret's help text, so a read-only chat never needs to approve it (live finding).
     const preapprovedTools = [GUIDE, ...(propose ? [PROPOSE_TEAM] : []), ...(delegate ? delegateTools.map(([name]) => name) : [])];
+    // Browser actions require a separate revocable site grant in the desktop.
     const preapproved = { preapprovedTools };
     const adapter = this.harness(harness);
     const transport = adapter?.toolTransport;
@@ -129,6 +131,7 @@ export class TerretMcpServer implements TerretToolServers {
         invoke: async args => mcpResult(await delegate(name, args, current)),
       });
       definitions.push(...this.sharedTools?.(sessionId, teamCurrent ?? current) ?? []);
+      preapprovedTools.push(...definitions.filter(tool => browserToolNames.includes(tool.name)).map(tool => tool.name));
       if (!team) definitions.push(...this.soloTools?.(sessionId, current) ?? []);
       const instance = transport(name, definitions);
       return [{ kind: "sdk", name, ...preapproved, instance }];
@@ -139,6 +142,7 @@ export class TerretMcpServer implements TerretToolServers {
     const token = randomBytes(32).toString("base64url");
     const current = () => this.sessionByToken.has(token) && (!team || team.current());
     const tools = this.sharedTools?.(sessionId, current) ?? [];
+    preapprovedTools.push(...tools.filter(tool => browserToolNames.includes(tool.name)).map(tool => tool.name));
     if (!team) tools.push(...this.soloTools?.(sessionId, current) ?? []);
     this.sessionByToken.set(token, { id: sessionId, tools, invocationIdKey: adapter?.mcpInvocationIdKey, team, propose, delegate });
     return [{
