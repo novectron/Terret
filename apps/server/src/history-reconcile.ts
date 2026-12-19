@@ -58,15 +58,17 @@ export class HistoryReconciler {
     if (entry.goingOffline === "deleting") throw new RpcError(ErrorCode.Conflict, "The conversation is being deleted");
     if (entry.locatingNative) throw new RpcError(ErrorCode.Conflict, "The conversation is being located");
     const patch = { ...change, ...("title" in change && { titleChosen: true }), updatedAt: Date.now() };
+    const history = this.sessions.harnesses.get(entry.summary.harness)?.history;
+    const writable = "title" in change ? history?.rename : history?.archive;
     this.repos.transaction(() => {
       check?.();
-      this.repos.native.edited(id, "title" in change ? "title" : "archived");
+      if (writable) this.repos.native.edited(id, "title" in change ? "title" : "archived");
       this.repos.sessions.updateSession(id, patch);
     });
     this.invalidate(entry);
     this.sessions.updateSummary(entry, patch, false, false);
     return async () => {
-      if (nativeId && !entry.summary.nativeGone && this.repos.items.hasAgentReply(id)) await this.writeNative(entry, change);
+      if (writable && nativeId && !entry.summary.nativeGone && this.repos.items.hasAgentReply(id)) await this.writeNative(entry, change);
     };
   }
 
