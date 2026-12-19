@@ -192,7 +192,6 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
         changeContent(d => restoreQueuedInput(d, parts, target, presentation?.input, compact));
         input.current?.focus();
       }} />}
-    {isNew && draft.continuation && <ContinuationPreview link={draft.continuation} supported={chatProject !== undefined} />}
     <ComposerChips target={target}
       content={content} changeContent={changeContent} onError={showError} planMode={settings.planMode}
       stagedGoal={adapter.goal?.stageFirstPrompt} team={team} sending={sending} working={working} empty={empty} shell={shell}
@@ -242,6 +241,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ ta
             <span key={attempts}>{attempts > 0 && "Can’t send. "}{blocked}</span>
           </div>}
       </div>
+      {isNew && draft.continuation && <ContinuationPreview link={draft.continuation} supported={chatProject !== undefined} />}
       {isNew && !draft.continuation && <ComposerPlace project={project} projectGit={projectGit} workspace={workspace} onError={showError} />}
     </div>
   </div>;

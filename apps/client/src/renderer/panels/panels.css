@@ -133,6 +133,53 @@
 .changes-base select { min-width: 0; flex: 1; }
 .code-review-form textarea { height: auto; padding-block: var(--space-2); resize: vertical; }
 .code-review-form select { max-width: 65%; }
+.review-target, .review-access > div, .review-report header, .review-follow-up, .review-decision {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.review-target { margin-top: var(--space-3); font: var(--text-callout); overflow-wrap: anywhere; }
+.review-target strong, .review-report header strong { margin-inline-end: auto; }
+.review-target code { font: var(--text-code); color: var(--label-secondary); }
+.review-target > svg, .review-report header > svg { flex: none; color: var(--label-secondary); }
+.review-coverage { max-height: 12vh; overflow: auto; overflow-wrap: anywhere; padding-left: var(--space-6); }
+.review-instructions { margin-block: var(--space-4); width: 100%; }
+.review-access { display: grid; gap: var(--space-2); color: var(--label-secondary); font: var(--text-callout); }
+.review-access .sheet-checkbox { color: var(--label); }
+.review-access .sheet-checkbox input { width: 15px; height: 15px; flex: none; }
+.review-report {
+  padding-block: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border-block: 1px solid var(--separator);
+  overflow-wrap: anywhere;
+  font: var(--text-callout);
+}
+.review-report header { gap: var(--space-1); }
+.review-report header strong { padding-inline-start: var(--space-1); font: var(--text-headline); }
+.review-meta, .review-state, .review-follow-up, .review-decision { font: var(--text-footnote); color: var(--label-secondary); }
+.review-report p { margin-block: var(--space-2); }
+.review-report pre { max-height: 30vh; }
+.review-finding { border-top: 1px solid var(--separator); }
+.review-finding summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  list-style: none;
+  cursor: pointer;
+}
+.review-finding summary > svg { flex: none; align-self: start; margin-top: var(--space-0_5); color: var(--label-secondary); }
+.review-finding[open] summary > svg { transform: rotate(90deg); }
+.review-finding summary:hover { background: var(--bg-hover); }
+.review-finding summary .review-meta { display: block; margin-top: var(--space-0_5); }
+.review-state, .review-meta [data-severity] { text-transform: capitalize; }
+.review-meta [data-severity="high"] { color: var(--red); }
+.review-meta [data-severity="medium"] { color: var(--amber); }
+.review-state { margin-left: auto; }
+.review-finding[open] .review-state { display: none; }
+.review-follow-up, .review-decision { justify-content: space-between; }
+.review-follow-up { border-top: 1px solid var(--separator); padding-top: var(--space-2); }
+.review-decision { margin-bottom: var(--space-2); }
 
 /* ── Terminal ───────────────────────────────────────────── */
 .script-command {

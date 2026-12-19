@@ -1,6 +1,6 @@
 import { folderKey } from "@terret/platform";
 import { type ConfigWatchRule, type Harness } from "@terret/harness-api";
-import { existsSync, unwatchFile, watch, watchFile } from "node:fs";
+import { existsSync, watch } from "node:fs";
 import type { Logger } from "./log.ts";
 
 type Rule = ConfigWatchRule & { harness: string };
@@ -75,14 +75,14 @@ export class ConfigWatcher {
       };
       if (existsSync(rule.dir)) start();
       else {
-        const created = () => {
+        // An asynchronous initial stat can see a newly created directory as the baseline and miss its creation.
+        const poll = setInterval(() => {
           if (!existsSync(rule.dir)) return;
-          unwatchFile(rule.dir, created);
+          clearInterval(poll);
           start();
           enqueue(); // A settings file may already exist by the time the directory appears.
-        };
-        watchFile(rule.dir, { persistent: false, interval: 1000 }, created);
-        this.stops.push(() => unwatchFile(rule.dir, created));
+        }, 1000).unref();
+        this.stops.push(() => clearInterval(poll));
       }
     }
   }

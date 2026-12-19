@@ -15,7 +15,7 @@ type Shape = {
 
 export function jsonMcp(shape: Shape): NonNullable<Harness["configuration"]> {
   function read(target: McpFile) {
-    const { data, version } = readSettingsFile(target.file);
+    const { data, version } = readSettingsFile(target.file, { allowBlank: !target.required });
     let entries = data;
     for (const key of shape.path) {
       const child = entries[key];
@@ -58,7 +58,8 @@ export function jsonMcp(shape: Shape): NonNullable<Harness["configuration"]> {
       const kind = isObject(existing) ? shape.kind(existing) : undefined;
       if (change.version && !kind) throw new Error("This entry is read-only.");
       const path = [...shape.path, name];
-      const write = (edits: { path: string[]; value: unknown }[]) => editSettingsFileValues(target.file, version, edits, true);
+      const write = (edits: { path: string[]; value: unknown }[]) => editSettingsFileValues(target.file, version, edits,
+        { preserveComments: true, allowBlank: !target.required });
       if (change.action === "remove") write([{ path, value: undefined }]);
       else {
         const t = change.transport;

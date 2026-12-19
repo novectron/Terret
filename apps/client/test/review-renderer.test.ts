@@ -113,6 +113,7 @@ it.each([
   "both MCP views share status and open actions in the server inspector",
   "contrastLayout",
   "F6 cycles visible panes in both directions from text and terminal controls",
+  "MCP server editor keeps partial results, retries only failures and restores focus",
   "destructive confirmations default to Cancel and restore invoking focus",
   "CLI updates confirm new work, restore focus and leave manual checks available",
   "native sheets trap focus and preserve the original invoker when dismissed",

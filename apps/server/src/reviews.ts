@@ -67,6 +67,7 @@ async function startReview(core: SessionCore, p: ParamsOf<"review.start">) {
       core.repos.reviews.save({ reviewer: id, source: s.id, dispatch, selection: p.selection, snapshot: reviewed, findings: [] });
     },
   });
+  core.notifyAll("review.changed", { source: s.id, reviewer: reviewer.id });
   const entry = core.entry(reviewer.id);
   const live = entry.live;
   if (!live || !entry.launched.tools) throw new Error("Review incomplete. The reviewer has no Terret tools.");
@@ -99,6 +100,7 @@ export function registerReviews(router: Router, core: SessionCore) {
       if (!review || review.source !== p.sessionId || !finding) throw new Error("Finding unavailable.");
       finding.decision = p.decision;
       reviews.save(review);
+      core.notifyAll("review.changed", { source: review.source, reviewer: review.reviewer });
       return review;
     });
 }
@@ -133,12 +135,16 @@ export function reviewTools(core: SessionCore, caller: string, current: () => bo
           if (finding?.decision === "accepted") selected.set(ref.id, finding);
         }
       }
+      const changed = new Set<string>();
       for (const fix of parsed.data.fixes) {
         const finding = selected.get(fix.id);
         if (!finding || finding.fix && JSON.stringify(finding.fix) !== JSON.stringify(fix)) return denied();
+        if (!finding.fix) changed.add(fix.id);
         finding.fix = fix;
       }
-      core.repos.transaction(() => { for (const record of records) reviews.save(record); });
+      const updates = records.filter(r => r.findings.some(f => changed.has(f.id)));
+      core.repos.transaction(() => { for (const record of updates) reviews.save(record); });
+      for (const { source, reviewer } of updates) core.notifyAll("review.changed", { source, reviewer });
       return reply("Outcomes saved.");
     },
   }];
@@ -160,6 +166,7 @@ export function reviewTools(core: SessionCore, caller: string, current: () => bo
       review.summary = summary;
       review.findings = findings.map(f => ({ ...f, id: randomUUID(), decision: "pending" }));
       reviews.save(review);
+      core.notifyAll("review.changed", { source: review.source, reviewer: review.reviewer });
       return reply("Review saved.");
     },
   });

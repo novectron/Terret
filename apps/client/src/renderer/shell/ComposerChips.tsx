@@ -1,6 +1,6 @@
 import { Button } from "../ui/primitives.tsx";
 import { type Project, type ProjectGit } from "@terret/protocol";
-import { ChevronDown, Folder, GitBranch, Laptop, Lightbulb, X } from "lucide-react";
+import { ChevronDown, Folder, GitBranch, Laptop, Lightbulb, MessageSquare, ListChecks, X } from "lucide-react";
 import { useWorkspace } from "../state/workspace.ts";
 import { draftStore } from "../state/composer-drafts.ts";
 import { canUseWorktree } from "../state/draft-settings.ts";
@@ -122,13 +122,13 @@ export function ComposerChips({ target, content, changeContent, onError, leavePl
         <Lightbulb size={13} /> {content.plan.planAction === "implement" ? "Implement plan" : "Revise plan"}
         <button type="button" aria-label="Remove plan" onClick={() => changeContent(d => ({ ...d, plan: undefined }))}><X size={12} /></button>
       </span>}
-      {content.findings?.map(f => <span key={f.id} className="chip chip-removable" title={f.text}><span>{f.title}</span>
+      {content.findings?.map(f => <span key={f.id} className="chip chip-removable" title={f.text}><ListChecks size={13} /><span>{f.title}</span>
         <button type="button" aria-label={"Remove finding " + f.title}
           onClick={() => changeContent(d => ({ ...d, findings: d.findings?.filter(v => v.id !== f.id) }))}><X size={12} /></button>
       </span>)}
       {content.chats?.map(chat =>
         <span key={chat.id} className="chip chip-removable" title="Shares this chat and future messages when sent">
-          <span>@{chat.title}</span>
+          <MessageSquare size={13} /><span>{chat.title}</span>
           <button type="button" aria-label={"Remove chat " + chat.title}
             onClick={() => changeContent(d => ({ ...d, chats: d.chats?.filter(c => c.id !== chat.id) }))}><X size={12} /></button>
         </span>)}

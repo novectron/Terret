@@ -1,3 +1,7 @@
+import { HarnessLogo } from "../ui/HarnessLogo.tsx";
+import { CalendarClock, Folder, GitBranch, CornerDownRight } from "lucide-react";
+import { usageDateTime } from "../usage/usage-date.ts";
+import { AutoResumeSwitch, harnessName } from "./SessionBits.tsx";
 import { CHATS_PROJECT_ID, type Continuation, type SessionSummary } from "@terret/protocol";
 import { useEffect, useState } from "react";
 import { client, useConnection } from "../state/connection.ts";
@@ -55,24 +59,34 @@ export function ContinuationPreview({ link, supported }: { link: Continuation; s
     });
   }, [supported, attached, link.sourceId]);
   const branch = source?.worktree?.branch ?? source?.sharedWorktree?.branch;
+  const limited = link.reset !== 0 || link.held !== null;
   return <div className="continuation-preview">
-    <strong>Continue from {source?.title ?? "Unavailable chat"}</strong>
-    <div>{[path(link.cwd), branch].filter(Boolean).join(" · ")}</div>
-    {!!waiting && <div>{waiting} queued {waiting === 1 ? "message stays" : "messages stay"} in the original chat.</div>}
-    {(link.reset !== 0 || link.held !== null) && <div>Sending keeps the original chat paused until you resume it.</div>}
-    {(!attached || !supported) && <div>No source mention. Provide instructions for the agent to use with the files.</div>}
-    {!!link.schedules.length && <div>Upcoming tasks may edit the same files. Select tasks to pause when sending.</div>}
-    {link.schedules.map(s => <label key={s.id}><input type="checkbox" checked={s.pause} onChange={() =>
-      useWorkspace.getState().updateDraft({ continuation: { ...link,
-        schedules: link.schedules.map(v => v.id === s.id ? { ...v, pause: !v.pause } : v) } })} />
-      Pause {s.title} · {new Date(s.nextDue).toLocaleString()}</label>)}
-    <Button className="cancel-switch" onClick={() => {
-      draftStore.setState(state => ({ launch: { ...state.launch, continuation: undefined } }));
-      setDrafts(drafts => {
-        const d = drafts.new ?? emptyDraft;
-        return { new: { ...d, chats: d.chats?.filter(c => c.id !== link.sourceId), text: d.text === instruction ? "" : d.text } };
-      });
-    }}>Cancel switch</Button>
+    <div className="composer-place">
+      <span className="chip"><Folder size={14} />{path(link.cwd)}</span>
+      {branch && <span className="chip"><GitBranch size={14} />{branch}</span>}
+      <Button onClick={() => {
+        draftStore.setState(state => ({ launch: { ...state.launch, continuation: undefined } }));
+        setDrafts(drafts => {
+          const d = drafts.new ?? emptyDraft;
+          return { new: { ...d, chats: d.chats?.filter(c => c.id !== link.sourceId), text: d.text === instruction ? "" : d.text } };
+        });
+      }}>Cancel switch</Button>
+    </div>
+    {(limited || !!waiting || !attached || !supported) && <div className="switch-note">
+      <CornerDownRight size={14} />
+      <span>{limited && <>The original chat stays paused after you send. </>}
+        {!!waiting && <>{waiting} queued {waiting === 1 ? "message stays" : "messages stay"} in {source?.title ?? "the original chat"}. </>}
+        {(!attached || !supported) && "Source chat not shared. Include instructions in your message."}</span>
+    </div>}
+    {!!link.schedules.length && <div className="switch-schedules">
+      <div className="switch-note"><CalendarClock size={14} />Upcoming tasks may edit the same files. Choose which to pause when you send.</div>
+      {link.schedules.map(s => <label className="sheet-checkbox" key={s.id}>
+        <input type="checkbox" checked={s.pause} onChange={() =>
+          useWorkspace.getState().updateDraft({ continuation: { ...link,
+            schedules: link.schedules.map(v => v.id === s.id ? { ...v, pause: !v.pause } : v) } })} />
+        <span>Pause “{s.title}”</span><time>{usageDateTime.format(s.nextDue)}</time>
+      </label>)}
+    </div>}
   </div>;
 }
 
@@ -82,16 +96,15 @@ export function ChatLinks({ session }: { session: SessionSummary }) {
   const parent = session.continuedFrom && sessions[session.continuedFrom];
   const limited = session.rateLimitResetAt !== 0 || session.limitResumeAt !== null;
   const run = (promise: Promise<unknown>) => { setError(""); void promise.catch(e => setError(errorText(e))); };
-  return <>
+  return <div className="chat-links">
     {parent && <Button onClick={() => useWorkspace.getState().select(parent.id)}>Continued from {parent.title}</Button>}
     {Object.values(sessions).filter(c => c.continuedFrom === session.id).map(c =>
-      <Button key={c.id} onClick={() => useWorkspace.getState().select(c.id)}>Continued with {c.harness} · {c.title}</Button>)}
+      <Button key={c.id} onClick={() => useWorkspace.getState().select(c.id)}><HarnessLogo harness={c.harness} />Continued with {harnessName(c.harness)} · {c.title}</Button>)}
     {limited && !session.teamMember && !session.archived && session.projectId !== CHATS_PROJECT_ID && <>
-      {session.rateLimitResetAt !== 0 && <label><input type="checkbox" checked={session.autoResume}
-        onChange={() => run(client().request("session.setAutoResume", { sessionId: session.id, autoResume: !session.autoResume }))} />
-        Resume automatically when the usage limit resets</label>}
+      {session.rateLimitResetAt !== 0 && <AutoResumeSwitch checked={session.autoResume}
+        change={autoResume => run(client().request("session.setAutoResume", { sessionId: session.id, autoResume }))} />}
       <Button variant="gray" onClick={() => run(continueChat(session))}>Continue with another agent</Button>
     </>}
     {error && <div role="alert">{error}</div>}
-  </>;
+  </div>;
 }

@@ -1,3 +1,4 @@
+import { draftStore } from "../state/composer-drafts.ts";
 import { ChatLinks } from "./ContinueChat.tsx";
 import { useSessionActions } from "./use-session-actions.tsx";
 import { useSessionGoal, effectiveSettings } from "./use-session-goal.ts";
@@ -240,6 +241,7 @@ function ResumeNotice({ title, detail, resume }: { title: string; detail: string
 function NewSessionScreen({ probesChecked, colors, composer, send, changeGoal }: {
   probesChecked: boolean; colors: ReturnType<typeof useHarnessColors>; composer: React.RefObject<ComposerHandle | null>;
 } & Pick<ReturnType<typeof useSessionGoal>, "send" | "changeGoal">) {
+  const switching = draftStore(s => !!s.launch.continuation);
   if (!probesChecked) return <main className="content" {...colors}><ConnectionBanner />
     <div className="empty-state" role="status">
       <span className="spinner" aria-hidden="true" />
@@ -249,7 +251,7 @@ function NewSessionScreen({ probesChecked, colors, composer, send, changeGoal }:
     <main className="content" {...colors}>
       <ConnectionBanner />
       <div className="new-chat">
-        <h1>What should we work on?</h1>
+        <h1>{switching ? "Continue with another agent" : "What should we work on?"}</h1>
         <div className="content-composer">
           <Composer
             key="new"

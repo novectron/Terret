@@ -1,3 +1,7 @@
+import { HarnessLogo } from "../ui/HarnessLogo.tsx";
+import { File } from "lucide-react";
+import { Age } from "../ui/Age.tsx";
+import { harnessName } from "./SessionBits.tsx";
 import { useWorkspace } from "../state/workspace.ts";
 import { useConnection } from "../state/connection.ts";
 import { CHATS_PROJECT_ID, chatScopes, binding, checkAttachmentSize, type CommandOption, type SessionAvailability } from "@terret/protocol";
@@ -107,8 +111,8 @@ export function ComposerEditor({ chatProject, draftId, content, changeContent, s
     id: optionId(file.path), label: file.relative.split("/").pop(), description: file.relative, pick: () => pickFile(file),
     hint: undefined, kind: undefined, title: undefined,
   })), ...chats.map(chat => ({
-    id: optionId("chat-" + chat.id), label: chat.title, title: chat.title, hint: undefined, kind: "Chat",
-    description: [projects.find(p => p.id === chat.projectId)?.name ?? "No folder", chat.harness, new Date(chat.updatedAt).toLocaleString()].join(" · "),
+    id: optionId("chat-" + chat.id), label: chat.title, title: chat.title, hint: undefined, kind: undefined, updatedAt: chat.updatedAt, harness: chat.harness,
+    description: [projects.find(p => p.id === chat.projectId)?.name ?? "No folder", harnessName(chat.harness), chat.archived && "Archived"].filter(Boolean).join(" · "),
     pick: () => {
       changeContent(d => ({ ...d, text: d.text.replace(/@[^\s@]*$/, ""), chats: [...d.chats ?? [], { id: chat.id, title: chat.title }] }));
       closeMentions();
@@ -129,14 +133,20 @@ export function ComposerEditor({ chatProject, draftId, content, changeContent, s
   return (
     <>
       {suggestion && <div id={listId} className={files ? "slash-menu" : "slash-menu command-list"} role="listbox" aria-label={chats.length ? "Files and chats" : files ? "Files" : "Commands"}>
-        {!!chats.length && scope && <div className="sheet-note">Chats · {chatScopes[scope]} · Includes future messages</div>}
+        {!!chats.length && scope && <div className="mention-access" role="presentation">
+          <span>{chatScopes[scope]}</span><span>Shared chats include future replies</span>
+        </div>}
         {rows.map((row, i) => <button key={row.id} id={row.id} type="button" role="option" tabIndex={-1} title={row.title}
           aria-selected={i === index} className={"menu-item" + (i === index ? " is-active" : "")}
           onMouseEnter={() => suggestion.select(i)} onMouseDown={e => e.preventDefault()} onClick={row.pick}>
+          {!!chats.length && <span className="menu-check menu-icon">
+            {"harness" in row ? <HarnessLogo harness={row.harness} /> : <File size={14} />}
+          </span>}
           <span className="menu-text">
-            <span className={files ? "menu-label mono" : "menu-label"}>{row.label} {row.hint && <span className="slash-hint">{row.hint}</span>}</span>
-            {row.description && <span className={files ? "menu-description mono" : "menu-description"}>{row.description}</span>}
+            <span className={files && !("updatedAt" in row) ? "menu-label mono" : "menu-label"}>{row.label} {row.hint && <span className="slash-hint">{row.hint}</span>}</span>
+            {row.description && <span className={files && !("updatedAt" in row) ? "menu-description mono" : "menu-description"}>{row.description}</span>}
           </span>
+          {"updatedAt" in row && <Age time={row.updatedAt} className="session-age" />}
           {row.kind && <span className="slash-kind">{row.kind}</span>}
         </button>)}
       </div>}
@@ -144,7 +154,7 @@ export function ComposerEditor({ chatProject, draftId, content, changeContent, s
         ref={input}
         data-prompt-history-keys={team ? undefined : ""}
         className="composer-input selectable"
-        placeholder={content.plan?.planAction === "revise" ? "What should change in this plan?" : working && !canSteer ? "Queue a message" : working ? `Queue a message, or ${binding("steer", overrides)} to send it now` : "Ask anything. / for commands, @ for files"}
+        placeholder={content.plan?.planAction === "revise" ? "What should change in this plan?" : working && !canSteer ? "Queue a message" : working ? `Queue a message, or ${binding("steer", overrides)} to send it now` : chatProject !== undefined && scope && scope !== "off" ? "Ask anything. / for commands, @ for files and chats" : "Ask anything. / for commands, @ for files"}
         rows={1}
         value={text}
         onChange={(e) => {
