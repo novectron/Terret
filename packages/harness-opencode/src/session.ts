@@ -69,7 +69,9 @@ export class OpenCodeSession implements HarnessSession {
       const { api } = server;
       this.choices = await catalog(api, config.cwd, this.usage.limits);
       const agent = selectedAgent(this.choices, config.options?.adapterOptions?.agent);
-      const model = config.model || config.effort ? modelRef(this.choices, config.model ?? null, config.effort ?? null) : undefined;
+      // Without a model, session creation can pick a different provider from the catalog default.
+      const choice = config.model ?? (nativeId ? undefined : this.choices.configuredModel);
+      const model = choice || config.effort ? modelRef(this.choices, choice ?? null, config.effort ?? null) : undefined;
       const rules = permissions(config.mode, config);
       const info = nativeId ? await api.session.get({ sessionID: nativeId }) : await api.session.create({
         location: { directory: config.cwd }, permissions: rules, agent, model, metadata: { terret: true },

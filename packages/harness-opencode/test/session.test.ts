@@ -99,6 +99,17 @@ test("uses the cursor alone for subsequent pages of native sessions", async () =
   expect(ids).toEqual(["ses_one", "ses_two"]);
 });
 
+test("sends the catalog default on creation and leaves an unpinned resume alone", async () => {
+  const config = setup("early");
+  const session = await harness.createSession(config);
+  expect(requests().find(r => r.path === "/session").body.model).toEqual({ providerID: "vendor", id: "m" });
+  const handle = session.handle();
+  await session.close();
+  const resumed = await harness.resumeSession(handle, config);
+  expect(requests().filter(r => r.body.model)).toHaveLength(1);
+  await resumed.close();
+});
+
 test("resumes a native default variant without requesting an effort named default", async () => {
   const config = { ...setup("default-variant"), model: "vendor/m" };
   const session = await harness.resumeSession({ harness: harness.id, nativeId: "ses_one", cwd }, config);
