@@ -20,7 +20,7 @@ vi.mock("electron", () => electron);
 vi.mock("../src/main/server-launcher.ts", async importOriginal => ({
   ...await importOriginal<typeof import("../src/main/server-launcher.ts")>(), liveServer: vi.fn(), stopServer: vi.fn(),
 }));
-vi.mock("../src/main/desktop-log.ts", () => ({ log: vi.fn(), logChromiumEvents: vi.fn() }));
+vi.mock("../src/main/desktop-log.ts", () => ({ log: vi.fn(), logChromiumEvents: vi.fn(), logRenderer: vi.fn() }));
 const host = vi.hoisted(() => ({ getEndpoint: vi.fn(async () => ({})), restore: vi.fn(), beforeQuit: vi.fn(), lastWindowClosed: vi.fn(), setAppUpdate: vi.fn() }));
 const trayHost = vi.hoisted(() => vi.fn((_open: unknown, _watch: unknown, _has: unknown, _exit: () => void) => host));
 vi.mock("../src/main/tray-host.ts", () => ({ trayHost }));
@@ -35,7 +35,7 @@ async function launch() {
     loadURL: vi.fn(async (url: string) => { win.webContents.mainFrame.url = url; }),
     session: { setPermissionRequestHandler: vi.fn() },
     isCrashed: () => false, setWindowOpenHandler: vi.fn(), setIgnoreMenuShortcuts: vi.fn(), send: vi.fn(),
-  }), close: vi.fn(), reload: vi.fn() });
+  }), close: vi.fn(), reload: vi.fn(), isDestroyed: () => false });
   electron.BrowserWindow.mockImplementation(function () { return win; });
   await import("../src/main/index.ts");
   const listener = (event: string) => electron.app.on.mock.calls.find(([name]) => name === event)![1];

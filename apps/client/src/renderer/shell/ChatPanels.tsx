@@ -1,5 +1,6 @@
 import { hasRunningTurn, type SessionSummary } from "@terret/protocol";
-import { Bot, FileDiff, Files, History, Info, SquareTerminal, Target } from "lucide-react";
+import { Bot, FileDiff, Files, Globe, History, Info, SquareTerminal, Target } from "lucide-react";
+import { BrowserPanel } from "../panels/BrowserPanel.tsx";
 import { useShallow } from "zustand/react/shallow";
 import { ChangesPanel } from "../panels/ChangesPanel.tsx";
 import { CheckpointsPanel } from "../panels/CheckpointsPanel.tsx";
@@ -24,6 +25,8 @@ const PANELS: readonly Panel<Chat>[] = [
   { id: "changes", title: "Changes", icon: FileDiff, shortcut: "changes", Body: () => <ChangesPanel /> },
   { id: "checkpoints", title: "Checkpoints", icon: History, available: chat => !!chat.session, Body: ({ subject }) => subject.session && <CheckpointsPanel key={subject.session.id} session={subject.session} /> },
   { id: "files", title: "Files", icon: Files, Body: () => <FileBrowser /> },
+  { id: "browser", title: "Browser", icon: Globe, fill: true, available: chat => !!chat.session,
+    Body: ({ subject }) => subject.session && <BrowserPanel key={subject.session.id} sessionId={subject.session.id} /> },
   { id: "terminal", title: "Terminal", icon: SquareTerminal, shortcut: "terminal", fill: true, ready: true, Body: () => <TerminalPanel /> },
   { id: "subagents", title: "Subagents", icon: Bot, available: chat => chat.hasSubagents, Body: ({ subject }) => <SubagentsPanel {...subject} /> },
   { id: "goal", title: "Goal", icon: Target, available: chat => chat.hasGoal, Body: ({ subject }) => <ChatGoal {...subject} /> },
