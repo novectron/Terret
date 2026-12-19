@@ -75,6 +75,7 @@ export function removeSentDraft(current: ComposerDraft, sent: ComposerDraft, rep
   return {
     ...(unchanged ? editDraftText(current, "") : current),
     goal: current.goal?.id === sent.goal?.id ? undefined : current.goal,
+    findings: current.findings?.filter(f => !sent.findings?.some(old => old.id === f.id)),
     chats: current.chats?.filter(c => !sent.chats?.some(old => old.id === c.id)),
     mentions: unchanged ? {} : current.mentions,
     attachments: current.attachments.filter(chip => !sent.attachments.some(old => old.id === chip.id)),
@@ -106,7 +107,7 @@ export function queuedPreview(input: UserInput): string {
 export function restoreQueuedInput(draft: ComposerDraft, input: UserInput, session: { cwd: string }, rules?: HarnessPresentation["input"], compact = false): ComposerDraft {
   const savedPrompt = input.find(p => p.type === "text" && p.savedPrompt);
   const plan = input.find(p => p.type === "text" && p.planAction);
-  const body = input.flatMap(p => p.type === "text" && p !== plan && !p.chat ? [p.text] : []).join("\n");
+  const body = input.flatMap(p => p.type === "text" && p !== plan && !p.chat && !p.finding ? [p.text] : []).join("\n");
   const skill = input.find(p => p.type === "skill");
   const text = [skill && attachmentName(skill), body].filter(Boolean).join(" ");
   const folder = session.cwd.replaceAll("\\", "/").replace(/\/+$/, "") + "/";
@@ -129,6 +130,7 @@ export function restoreQueuedInput(draft: ComposerDraft, input: UserInput, sessi
     ...draft,
     text: [text, draft.text].filter(Boolean).join("\n\n"),
     terminalSelections: draft.terminalSelections,
+    findings: !input.some(p => p.type === "text" && p.finding) ? draft.findings : [...input.flatMap(p => p.type === "text" && p.finding ? [{ ...p.finding, title: p.text.split("\n")[0]!, text: p.text }] : []), ...draft.findings ?? []],
     chats: !input.some(p => p.type === "text" && p.chat) ? draft.chats : [...input.flatMap(p => p.type === "text" && p.chat ? [p.chat] : []), ...draft.chats ?? []],
     reviewComments: draft.reviewComments,
     attachments: [...attachments, ...draft.attachments],
@@ -170,6 +172,7 @@ export function buildInput(draft: ComposerDraft, rules?: HarnessPresentation["in
     const quoted = selection.text.replace(/\r\n?/g, "\n").split("\n").map(line => "> " + line).join("\n");
     parts.push({ type: "text", text: "Terminal selection\n" + quoted });
   }
+  for (const { id, reviewer, text } of draft.findings ?? []) parts.push({ type: "text", text, finding: { id, reviewer } });
   for (const chat of draft.chats ?? []) parts.push({ type: "text", text: "@" + chat.title, chat });
   for (const review of draft.reviewComments ?? []) parts.push({ type: "text", text: review.text, review: { id: review.id, paths: review.paths } });
   if (rules?.prependPlan && draft.plan && (parts.length || hasCommandOutput || draft.plan.planAction === "implement")) parts.unshift(draft.plan);

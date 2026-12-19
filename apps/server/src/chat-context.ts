@@ -60,6 +60,11 @@ export function chatTools(core: SessionCore, caller: string, current: () => bool
   if (isTeamMember(core, caller)) return [];
   const scope = () => {
     const refs = new Set(core.repos.queue.referencedChats(caller));
+    const review = core.repos.reviews.get(caller);
+    if (review?.source) {
+      const receipt = core.repos.queue.inputReceipt(caller, review.dispatch);
+      if (receipt && (receipt.state === "bound" || receipt.state === "done")) refs.add(review.source);
+    }
     return (id: string) => eligible(core, caller, id, refs);
   };
   const invoke = async (search: boolean, args: unknown) => {

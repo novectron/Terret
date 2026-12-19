@@ -184,7 +184,7 @@ export class Checkpointer {
     const paths = planningOnly && row.planning && new Set(row.planning.files.map(path => fileKey(cwd, path)));
     const preview = await diffPreview(source || cwd, row.before, row.after, source ? cwd : undefined, undefined,
       paths ? f => paths.has(fileKey(cwd, f.path)) || !!f.movePath && paths.has(fileKey(cwd, f.movePath)) : undefined);
-    const concurrent = (planningOnly && row.planning?.concurrent) || ((team || planningOnly) && row.startedAt !== null && row.endedAt !== null &&
+    const concurrent = (planningOnly && row.planning?.concurrent) || (row.startedAt !== null && row.endedAt !== null &&
       this.repos.checkpoints.concurrentTurn(cwd, sessionId, row.startedAt, row.endedAt));
     return { ...preview, ...(concurrent && { concurrent: true }) };
   }

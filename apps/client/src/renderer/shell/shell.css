@@ -144,6 +144,16 @@
 }
 .composer-place .chip { border-color: transparent; background: transparent; }
 .composer-place .chip:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--label); }
+.review-findings {
+  flex: 0 1 auto;
+  max-height: 45%;
+  overflow: auto;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.review-findings summary { cursor: pointer; font-weight: 600; }
+.review-findings section, .review-findings details { padding-block: 6px; }
+.review-findings pre { overflow: auto; max-height: 14em; }
 .composer-context:empty { display: none; }
 .composer-context {
   display: flex;

@@ -111,7 +111,7 @@ export function attributePrompt(core: SessionCore, entry: Entry, previous: Sessi
   }
   const receipt = exactReceipt ?? (!entry.launched.team && item.turnId ? core.repos.queue.queueItemForMessage(id, item.turnId) : undefined);
   if (!saved && receipt && (exactReceipt || !previous.items.some(i => i.kind === "user_message" && i.turnId === item.turnId)) &&
-    receipt.input.some(p => p.type === "text" && p.chat)) {
+    receipt.input.some(p => p.type === "text" && (p.chat || p.finding))) {
     return { ...messageEvent, item: { ...item, dispatchId: receipt.id, input: receipt.input } };
   }
   return { ...messageEvent, item: saved?.kind === "user_message" && saved.origin

@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { checkTeamData, teamMigrations } from "@terret/acf-core";
 import { APP_VERSION, ChildWork, DelegateTask, DraftContent, FileStat, HarnessDefaults, Item, LimitReading, Methods, PlanningChanges,
-  ProjectScripts, RecalledPrompt, SavedDraft, ScheduledRun, ScheduleSpec, SessionSettings, Settings, SyncedConversation,
+  ProjectScripts, ReviewRecord, RecalledPrompt, SavedDraft, ScheduledRun, ScheduleSpec, SessionSettings, Settings, SyncedConversation,
   TurnCompletion, Usage, UsageAmounts, UserInput } from "@terret/protocol";
 import { checkInitialMigration, migrations } from "./migrations.ts";
 import { transcriptMovesKey } from "./worktrees.ts";
@@ -90,6 +90,7 @@ function checkMainData(db: DatabaseSync, ids: number[], full: boolean) {
   };
   check("projects", "session_defaults", HarnessDefaults);
   if (ids.includes(3)) check("projects", "scripts", ProjectScripts);
+  if (ids.includes(5)) check("session_reviews", "data", ReviewRecord.omit({ source: true, reviewer: true }));
   check("sessions", "settings", SessionSettings);
   check("sessions", "usage", Usage);
   check("schedules", "spec", ScheduleSpec, "schedule");

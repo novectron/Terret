@@ -2,6 +2,7 @@ export * from "./composer-drafts.ts";
 export * from "./jsonrpc.ts";
 export * from "./goals.ts";
 export * from "./delivery.ts";
+export * from "./reviews.ts";
 export * from "./memory.ts";
 export * from "./chat-context.ts";
 export * from "./palettes.ts";

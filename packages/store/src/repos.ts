@@ -1,3 +1,4 @@
+import { ReviewRepo } from "./reviews.ts";
 import { ProjectsRepo } from "./projects.ts";
 import { SessionsRepo } from "./sessions.ts";
 import { HandoffRepo } from "./handoffs.ts";
@@ -24,6 +25,7 @@ function createRepos(store: Store) {
   const delegation = new DelegationRepo(db);
   const queue = new TurnQueueRepo(store, delegation);
   return {
+    reviews: new ReviewRepo(store),
     projects: new ProjectsRepo(store, native),
     sessions: new SessionsRepo(store, native, delegation),
     handoffs: new HandoffRepo(db),

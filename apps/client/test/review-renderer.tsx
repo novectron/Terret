@@ -1371,6 +1371,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     connect((method, params) => {
       calls.push({ method, params });
       if (method === "diff.bases") return { refs: [] };
+      if (method === "review.list") return [];
       return { files: [] };
     });
     const select = (id: string, turnId: string) => {
@@ -2951,7 +2952,8 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
   });
 
   await test("native Review is gated by the session catalog in both entry points", async render => {
-    const harness = { ...fixtureHarnesses.claude!, id: "third-harness" };
+    const base = fixtureHarnesses.claude!;
+    const harness = { ...base, id: "third-harness", capabilities: { ...base.capabilities, terretTools: false } };
     const session = menuSession("Native review", harness.id);
     menuWorkspace(session);
     useWorkspace.setState({ harnesses: [harness] });
