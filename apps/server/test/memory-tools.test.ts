@@ -1,6 +1,33 @@
 import { expect, it, vi } from "vitest";
+import { git } from "../../../packages/git/src/git.ts";
 import { memoryInstructions, memoryTools } from "../src/memory-tools.ts";
 import { call, fixture } from "./team-host-fixture.ts";
+
+it("shares a decision across worktrees and rechecks a competing edit before approval", async () => {
+  const f = await fixture();
+  for (const adapter of [f.claude, f.codex]) vi.spyOn(adapter, "catalog").mockResolvedValue({ models: [], modes: [], commands: [] });
+  const { id: projectId, path } = f.project;
+  await git(path, ["init", "-qb", "main"]);
+  await git(path, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", "seed"]);
+  const source = await f.client.request("session.create", { projectId, harness: "codex", workspace: "local", draft: {} });
+  const note = await f.client.request("memory.save", { sessionId: source.id,
+    note: { title: "Layout", category: "User", body: "Compact spacing" } });
+  const target = await f.client.request("session.create", { projectId, harness: "claude", workspace: "worktree", draft: {} });
+  expect(target.cwd).not.toBe(source.cwd);
+  const tools = await f.claudeTools();
+  expect(await call(tools, "read_memory", { id: note.id })).toEqual(note);
+  const sessionId = target.id;
+  await f.client.request("session.send", { sessionId, input: [{ type: "text", text: "Revise the preference" }] });
+  expect(await call(tools, "save_memory", { ...note, body: "Regular spacing" })).toEqual({ status: "pending" });
+  const core = f.server.sessions;
+  const card = core.view(core.entry(sessionId)).items.find(i => i.kind === "memory_change")!;
+  const current = await f.client.request("memory.save", { sessionId: source.id, note: { ...note, body: "Large spacing" } });
+  const review = { sessionId, id: card.id, action: "accept" as const };
+  expect(await f.client.request("memory.review", review)).toEqual({ conflict: current });
+  expect(await call(tools, "read_memory", { id: note.id })).toEqual(current);
+  await f.client.request("memory.review", { ...review, reviewedVersion: current.version });
+  expect(await call(tools, "read_memory", { id: note.id })).toMatchObject({ body: "Regular spacing" });
+});
 
 it.each(["claude", "codex"])("checks approvals, direct edits and revocation over %s tools", async harness => {
   const f = await fixture();
