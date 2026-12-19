@@ -1,3 +1,4 @@
+export * from "./browser.ts";
 export * from "./composer-drafts.ts";
 export * from "./jsonrpc.ts";
 export * from "./goals.ts";

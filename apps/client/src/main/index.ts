@@ -1,5 +1,6 @@
 import { errorText } from "../shared/error-text.ts";
-import { log, logChromiumEvents } from "./desktop-log.ts";
+import { log, logChromiumEvents, logRenderer } from "./desktop-log.ts";
+import { createBrowserHost } from "./browser/host.ts";
 import { liveServer, matchesBuild, stopServer } from "./server-launcher.ts";
 import { trayHost } from "./tray-host.ts";
 import { appUserModelId, notify } from "./tray.ts";
@@ -29,6 +30,7 @@ let preparing = false;
 
 let selected: string | null | undefined;
 let pendingSession: string | undefined;
+const browser = createBrowserHost(openExternal, async () => Number(new URL((await host.getEndpoint()).url).port));
 
 function openWindow(sessionId?: string) {
   if (!win) createWindow();
@@ -76,6 +78,8 @@ function createWindow(): void {
   });
 
   const current = win;
+  logRenderer(current.webContents);
+  browser.attach(current);
   current.webContents.session.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
   // Let the renderer receive history search before Electron's default Reload accelerator.
   let historyKeys = false;
@@ -212,6 +216,10 @@ function startDesktop() {
 
   let backupOperation: Promise<boolean> | undefined;
   handle(IPC.openExternal, (_window, url: unknown) => openExternal(url));
+  handle(IPC.browser, (_window, sessionId: string, command: unknown) => {
+    if (!sessionId || sessionId !== selected) throw Error("Select this chat to use its browser.");
+    return browser.command(sessionId, command);
+  });
   handle(IPC.endpoint, async () => {
     await backupOperation;
     return host.getEndpoint();

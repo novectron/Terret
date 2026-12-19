@@ -1,5 +1,5 @@
 /** The API the preload script exposes to the renderer as `window.terret`. */
-import type { InputPart, NativeContext } from "@terret/protocol";
+import type { BrowserControl, BrowserState, InputPart, NativeContext } from "@terret/protocol";
 
 export type Endpoint = { url: string; token: string; pid: number; terretPid: number };
 
@@ -15,6 +15,8 @@ export type DiagnosticPaths = { dataDir: string; homeDir: string };
 export type BackupChoice = { name: string; version: string; schema: number; time: string; protected: boolean; problem?: string };
 
 export interface TerretBridge {
+  browser(sessionId: string, command: BrowserControl): Promise<BrowserState>;
+  onBrowser(listener: (state: BrowserState) => void): () => void;
   updates: import("./updates.ts").UpdateBridge;
   /** Attaches to (or starts) the local server. Safe to call again after a disconnect. */
   getEndpoint(): Promise<Endpoint>;
@@ -55,6 +57,8 @@ export interface TerretBridge {
 export type TextExport = "plan" | "markdown" | "text" | "html";
 
 export const IPC = {
+  browser: "terret:browser",
+  browserState: "terret:browser-state",
   saveText: "terret:save-text",
   testNotification: "terret:test-notification",
   updates: {

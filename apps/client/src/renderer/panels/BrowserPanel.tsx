@@ -1,0 +1,95 @@
+import type { BrowserControl, BrowserState } from "@terret/protocol";
+import { ArrowLeft, ArrowRight, ExternalLink, Globe, Plus, RotateCw, Trash2, X } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { IconButton } from "../ui/primitives.tsx";
+import "./browser.css";
+
+export function BrowserPanel({ sessionId }: { sessionId: string }) {
+  const [state, setState] = useState<BrowserState>();
+  const [address, setAddress] = useState<string>();
+  const [error, setError] = useState("");
+  const surface = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const tab = state?.tabs.find(t => t.id === state.active);
+  const send = useCallback((command: BrowserControl) => {
+    if (command.type !== "show") setError("");
+    void window.terret.browser(sessionId, command).then(result => {
+      if (command.type !== "show") setState(result);
+    }).catch(() => {
+      if (command.type !== "show") setError("Couldn’t open this page. Check the address and permissions.");
+    });
+  }, [sessionId]);
+
+  useLayoutEffect(() => {
+    const unsubscribe = window.terret.onBrowser(next => { if (next.sessionId === sessionId) setState(next); });
+    send({ type: "state" });
+    const element = surface.current!;
+    // Native content paints over the renderer, including modal and menu portals.
+    let last = "";
+    function place() {
+      const rect = element.getBoundingClientRect();
+      const hidden = !rect.width || !rect.height || document.querySelector('dialog[open], [role="dialog"], .popover-content, .sheet-backdrop');
+      const bounds = hidden ? null : { x: Math.max(0, Math.round(rect.x)), y: Math.max(0, Math.round(rect.y)),
+        width: Math.round(rect.width), height: Math.round(rect.height) };
+      const key = JSON.stringify(bounds);
+      if (key === last) return;
+      last = key;
+      send({ type: "show", bounds });
+    }
+    const resize = new ResizeObserver(place);
+    resize.observe(element);
+    const overlays = new MutationObserver(place);
+    overlays.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", place);
+    place();
+    return () => {
+      unsubscribe();
+      overlays.disconnect();
+      resize.disconnect();
+      window.removeEventListener("resize", place);
+      send({ type: "show", bounds: null });
+    };
+  }, [sessionId, send]);
+
+  const submit = () => {
+    let url = (address ?? tab?.url ?? "").trim();
+    if (!url) return;
+    if (!url.includes("://")) url = (/^(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url) ? "http://" : "https://") + url;
+    send({ type: "navigate", url });
+    setAddress(undefined);
+    field.current?.blur();
+  };
+  return <div className="browser-panel">
+    <div className="browser-row">
+      <div className="browser-tabs">
+        {state?.tabs.map(item => <div className="browser-tab" key={item.id} data-selected={item.id === state.active}>
+          <button aria-pressed={item.id === state.active} title={item.title}
+            onClick={() => { setAddress(undefined); send({ type: "select", tabId: item.id }); }}>{item.title}</button>
+          <IconButton small icon={X} label="Close tab" onClick={() => { setAddress(undefined); send({ type: "close", tabId: item.id }); }} />
+        </div>)}
+      </div>
+      <IconButton icon={Plus} label="New tab" onClick={() => { setAddress(""); send({ type: "new" }); field.current?.focus(); }} />
+      <IconButton icon={Trash2} label="Clear public browser data" onClick={() => send({ type: "clear" })} />
+    </div>
+    <form className="browser-row" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <IconButton icon={ArrowLeft} label="Back" disabled={!tab?.back} onClick={() => send({ type: "back" })} />
+      <IconButton icon={ArrowRight} label="Forward" disabled={!tab?.forward} onClick={() => send({ type: "forward" })} />
+      <IconButton icon={RotateCw} label="Reload" disabled={!tab?.url} onClick={() => send({ type: "reload" })} />
+      <input ref={field} aria-label="Website address" autoComplete="off" spellCheck={false} placeholder="Enter an address"
+        value={address ?? tab?.url ?? ""} onChange={e => setAddress(e.target.value)} onFocus={e => e.currentTarget.select()}
+        onBlur={() => setAddress(undefined)} onKeyDown={e => { if (e.key === "Escape") e.currentTarget.blur(); }} />
+      <IconButton icon={ExternalLink} label="Open externally" disabled={!tab?.url} onClick={() => send({ type: "external" })} />
+    </form>
+    {(error || tab?.error || tab?.loading || tab?.local) && <div className="browser-hint" role="status">
+      {error || tab?.error || (tab?.loading ? "Loading…" : "Local tab · Temporary sign-in")}
+    </div>}
+    <div className="browser-surface" ref={surface}>
+      {!tab?.url && <div className="browser-blank">
+        <Globe size={28} strokeWidth={1.5} />
+        <strong>Open a website</strong>
+        <span>Enter a public address or a local development URL above.</span>
+        <span>Public sign-ins are shared across chats. Local tabs start fresh.</span>
+      </div>}
+    </div>
+  </div>;
+}

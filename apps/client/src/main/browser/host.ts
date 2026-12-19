@@ -1,0 +1,184 @@
+import { dialog, WebContentsView, type BrowserWindow } from "electron";
+import { BrowserControl, BrowserState, type BrowserBounds } from "@terret/protocol";
+import { IPC } from "../../shared/bridge.ts";
+import { allowedRequest, pageUrl } from "./network.ts";
+import { browserProfile } from "./profile.ts";
+
+export type Tab = {
+  id: string;
+  view?: WebContentsView;
+  local: string | null;
+  error?: string;
+  url: string;
+  revision: number;
+};
+type Chat = { tabs: Map<string, Tab>; active: string | null };
+const blank = (): Tab => ({ id: crypto.randomUUID(), url: "", local: null, revision: 0 });
+
+export function createBrowserHost(external: (url: string) => Promise<void>, reservedPort: () => Promise<number>) {
+  const chats = new Map<string, Chat>();
+  let window: BrowserWindow | undefined;
+  let shown: { sessionId: string; bounds: BrowserBounds } | undefined;
+  let visible: WebContentsView | undefined;
+
+  function state(sessionId: string): BrowserState {
+    const chat = chats.get(sessionId);
+    const tabs = Array.from(chat?.tabs.values() ?? [], tab => {
+      const wc = tab.view?.webContents;
+      return { id: tab.id, url: tab.url, title: (wc?.getTitle() || tab.url || "New tab").slice(0, 160),
+        loading: !!wc?.isLoading(), back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
+        error: tab.error, local: !!tab.local };
+    });
+    return BrowserState.parse({ sessionId, active: chat?.active ?? null, tabs });
+  }
+
+  function layout() {
+    if (!window || window.isDestroyed()) return;
+    const chat = shown && chats.get(shown.sessionId);
+    const view = chat?.tabs.get(chat.active ?? "")?.view;
+    if (visible && visible !== view) {
+      window.contentView.removeChildView(visible);
+      visible = undefined;
+    }
+    if (!shown || !view) return;
+    view.setBounds(shown.bounds);
+    if (visible !== view) window.contentView.addChildView(view);
+    visible = view;
+  }
+
+  function changed(sessionId: string) {
+    if (!window || window.isDestroyed()) return;
+    layout();
+    window.webContents.send(IPC.browserState, state(sessionId));
+  }
+
+  function dispose(tab: Tab) {
+    tab.revision++;
+    const view = tab.view;
+    tab.view = undefined;
+    if (!view) return;
+    if (visible === view) {
+      if (window && !window.isDestroyed()) window.contentView.removeChildView(view);
+      visible = undefined;
+    }
+    const wc = view.webContents;
+    if (wc.isDestroyed()) return;
+    const profile = wc.session;
+    wc.close();
+    if (tab.local) void profile.clearData().catch(() => {});
+  }
+
+  function close(sessionId: string, id: string) {
+    const chat = chats.get(sessionId);
+    const tab = chat?.tabs.get(id);
+    if (!chat || !tab) return;
+    chat.tabs.delete(id);
+    dispose(tab);
+    if (chat.active === id) chat.active = chat.tabs.keys().next().value ?? null;
+    changed(sessionId);
+  }
+
+  function reset() {
+    shown = undefined;
+    for (const chat of chats.values()) for (const tab of chat.tabs.values()) dispose(tab);
+    chats.clear();
+  }
+
+  function attach(owner: BrowserWindow) {
+    window = owner;
+    owner.webContents.on("did-start-loading", reset);
+    owner.on("closed", () => { reset(); window = undefined; });
+  }
+
+  async function navigate(sessionId: string, tab: Tab, input: string) {
+    const { url, local } = pageUrl(input);
+    const revision = ++tab.revision;
+    if (local && Number(url.port) === await reservedPort()) throw Error("This port belongs to Terret.");
+    if (revision !== tab.revision) return;
+    if (!tab.view || tab.local !== local) {
+      const profile = await browserProfile(local);
+      if (revision !== tab.revision || !window) return;
+      dispose(tab);
+      tab.local = local;
+      const view = tab.view = new WebContentsView({ webPreferences: {
+        session: profile, sandbox: true, nodeIntegration: false, contextIsolation: true, webSecurity: true,
+        backgroundThrottling: false, disableDialogs: true, navigateOnDragDrop: false, spellcheck: false,
+      } });
+      const wc = view.webContents;
+      wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+      wc.setWindowOpenHandler(() => ({ action: "deny" }));
+      const refresh = () => { if (tab.view === view) changed(sessionId); };
+      const update = () => {
+        if (tab.view !== view) return;
+        if (allowedRequest(wc.getURL(), local)) tab.url = wc.getURL();
+        refresh();
+      };
+      const guard = (e: { url: string; isMainFrame: boolean; preventDefault(): void }) => {
+        if (!allowedRequest(e.url, local)) {
+          e.preventDefault();
+          if (e.isMainFrame) { tab.error = "This destination is outside the tab’s network. Open it in a new tab."; refresh(); }
+        }
+      };
+      wc.on("will-frame-navigate", guard);
+      wc.on("will-redirect", guard);
+      wc.on("did-navigate", update);
+      wc.on("did-navigate-in-page", update);
+      wc.on("page-title-updated", refresh);
+      wc.on("did-start-loading", refresh);
+      wc.on("did-stop-loading", refresh);
+      wc.on("did-fail-load", (_e, code, _description, _url, main) => {
+        if (main && code !== -3 && tab.view === view) { tab.error = "Page unavailable. Check the address or reload."; refresh(); }
+      });
+      wc.on("render-process-gone", () => {
+        if (tab.view !== view) return;
+        dispose(tab);
+        tab.error = "Page stopped. Reload to try again.";
+        changed(sessionId);
+      });
+    }
+    tab.url = url.href;
+    tab.error = undefined;
+    changed(sessionId);
+    void tab.view.webContents.loadURL(url.href).catch(() => { /* did-fail-load owns the visible error. */ });
+  }
+
+  async function command(sessionId: string, raw: unknown) {
+    const action = BrowserControl.parse(raw);
+    const chat: Chat = chats.get(sessionId) ?? { tabs: new Map(), active: null };
+    chats.set(sessionId, chat);
+    const tab = chat.active ? chat.tabs.get(chat.active) : undefined;
+    if (action.type === "show") {
+      if (action.bounds) shown = { sessionId, bounds: action.bounds };
+      else if (shown?.sessionId === sessionId) shown = undefined;
+      layout();
+    } else if (action.type === "new" || (action.type === "navigate" && !tab)) {
+      const next = blank();
+      chat.tabs.set(next.id, next);
+      chat.active = next.id;
+      if (action.type === "navigate") await navigate(sessionId, next, action.url);
+    } else if (action.type === "select" && chat.tabs.has(action.tabId)) chat.active = action.tabId;
+    else if (action.type === "close") close(sessionId, action.tabId);
+    else if (action.type === "clear" && window) {
+      const answer = await dialog.showMessageBox(window, { type: "question", title: "Clear browser data",
+        message: "Close all public tabs and clear website sign-ins across chats?", buttons: ["Cancel", "Clear"], cancelId: 0 });
+      if (answer.response === 1) {
+        for (const [id, entry] of chats) for (const item of entry.tabs.values()) if (!item.local) close(id, item.id);
+        await (await browserProfile(null)).clearData();
+      }
+    } else if (tab) {
+      const history = tab.view?.webContents.navigationHistory;
+      if (action.type === "navigate") await navigate(sessionId, tab, action.url);
+      if (action.type === "external" && tab.url) await external(tab.url);
+      if (action.type === "back" && history?.canGoBack()) history.goBack();
+      if (action.type === "forward" && history?.canGoForward()) history.goForward();
+      if (action.type === "reload" && tab.url) {
+        tab.error = undefined;
+        if (tab.view) tab.view.webContents.reload();
+        else await navigate(sessionId, tab, tab.url);
+      }
+    }
+    layout();
+    return state(sessionId);
+  }
+  return { attach, command };
+}
