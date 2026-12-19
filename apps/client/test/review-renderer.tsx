@@ -2,6 +2,7 @@ import "../src/renderer/layout-tokens.ts";
 import { conversationHtml } from "../src/renderer/shell/conversation-html.tsx";
 import { ConversationReuseSheet } from "../src/renderer/shell/ConversationReuse.tsx";
 import { BrowserPanel } from "../src/renderer/panels/BrowserPanel.tsx";
+import { RequestItem } from "../src/renderer/teams/RequestItem.tsx";
 import { FileBrowser } from "../src/renderer/panels/FileBrowser.tsx";
 import { GitActions } from "../src/renderer/panels/GitActions.tsx";
 import { ScriptsSheet } from "../src/renderer/panels/ProjectScripts.tsx";
@@ -3739,6 +3740,20 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
       check(document.activeElement?.getAttribute("aria-label") === label, label + " was not focused");
       if (label === "Final answer") check(history().scrollTop > 0, "The answer was not scrolled into view");
     }
+  });
+
+  await test("team permission details open in one click without approving the request", async render => {
+    const member = TeamDetail.shape.members.element.parse({ sessionId: "m", harness: "claude", displayName: "Mira", presence: "blocked", held: false });
+    const request = { id: "r", title: "Run a command", kind: "command", command: "git status", reason: null,
+      defaultToNo: false, outsideFolders: false, allowDeny: true, asksAccess: false, mainCopy: false } as const;
+    render(<RequestItem member={member} request={request} announce={() => {}} />);
+    const card = () => document.querySelector(".work-card")!.textContent!;
+    const toggle = button('.work-card [aria-expanded="false"]');
+    toggle.focus();
+    click('.work-card [aria-expanded="false"]');
+    check(document.activeElement === toggle && card().includes("git status") && card().includes("Allow once"), "Details did not open in place");
+    click('.work-card [aria-expanded="true"]');
+    check(!card().includes("git status") && !card().includes("Allow once"), "Hiding details left an approval exposed");
   });
 
   await test("unconfirmed team messages offer a single explicit resend", async render => {

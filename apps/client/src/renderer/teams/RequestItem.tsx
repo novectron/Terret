@@ -14,7 +14,7 @@ export function RequestItem({ member, request, announce }: { member: Member; req
   const select = useWorkspace(s => s.select);
   const act = useAction();
   const [status, setStatus] = useState("");
-  const [details, setDetails] = useState<"hidden" | "confirming" | "shown">("hidden");
+  const [details, setDetails] = useState(false);
   const inline = canAnswerInline(request);
   const hasPreview = request.kind !== "summary" && (!!request.reason || inline ||
     request.kind === "file_change" && request.changes.length > 0 || request.kind === "tool");
@@ -35,21 +35,17 @@ export function RequestItem({ member, request, announce }: { member: Member; req
   return <article className="work-card" ref={card}>
     <span className="need-kind"><ShieldQuestion size={13} />{member.displayName} asks permission</span>
     <p>{request.title}</p>
-    {details === "shown" && request.kind !== "summary" && <>
+    {details && request.kind !== "summary" && <>
       {request.reason && <p className="request-reason selectable">{request.reason}</p>}
       <RequestDetail request={request} />
     </>}
-    {!status && hasPreview && (details === "confirming" ? <div className="request-actions">
-      <span>These details may contain private data. Show them on screen?</span>
-      <Button onClick={() => setDetails("hidden")}>Cancel</Button>
-      <Button onClick={() => setDetails("shown")}>Show</Button>
-    </div> : <Button variant="plain" onClick={() => setDetails(details === "shown" ? "hidden" : "confirming")}>
-      {details === "shown" ? "Hide details" : "Show details"}</Button>)}
+    {!status && hasPreview && <Button variant="plain" aria-expanded={details} onClick={() => setDetails(!details)}>
+      {details ? "Hide details" : "Show details"}</Button>}
     {!status && chatReason(request) && <p className="team-meta">{chatReason(request)}</p>}
     <div className="work-actions">
       {status ? <span className="team-meta">{status}</span> : inline ? <>
         <Button variant="gray" disabled={act.pending} onClick={() => answer("deny")}>Deny</Button>
-        {details === "shown" && <Button variant="gray" disabled={act.pending} onClick={() => answer("allow")}>Allow once</Button>}
+        {details && <Button variant="gray" disabled={act.pending} onClick={() => answer("allow")}>Allow once</Button>}
       </> : <Button variant="gray" onClick={() => select(member.sessionId, request.id)}>Review in chat</Button>}
     </div>
     {act.error && <p className="sheet-error" role="alert">{act.error}</p>}

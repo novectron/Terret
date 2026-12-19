@@ -11,7 +11,7 @@ const base = { ...label, defaultToNo: false, outsideFolders: false, allowDeny: t
 const render = (request: TeamRequest) => renderToStaticMarkup(createElement(RequestItem, { member, request, announce() {} }));
 
 describe("Action center native requests", () => {
-  it("keeps commands and Allow once hidden before confirmation and sends long commands to chat", () => {
+  it("keeps commands and Allow once hidden until expanded and sends long commands to chat", () => {
     const command = Array(5).fill("echo first").concat("echo next && echo last").join("\r\n");
     const request = { ...base, kind: "command", command } as const;
     expect(canAnswerInline(request)).toBe(true);
@@ -30,7 +30,7 @@ describe("Action center native requests", () => {
     }
   });
 
-  it("keeps file paths and tool names behind confirmation", () => {
+  it("keeps file paths and tool names hidden until expanded", () => {
     const changes = [{ kind: "move" as const, path: "before.ts", movePath: "after.ts" }];
     const files = { ...base, kind: "file_change" as const, changes };
     const tool = { ...base, kind: "tool" as const, name: "Read", hasDetails: false };
