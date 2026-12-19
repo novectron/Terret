@@ -1,3 +1,4 @@
+import { browserRules } from "./browser-guide.ts";
 import { memoryInstructions } from "./memory-tools.ts";
 import { isTeamMember, taskFolder, turnCwd } from "./session-membership.ts";
 import { dirname } from "node:path";
@@ -56,9 +57,12 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
   const { id, cwd, harness } = entry.summary;
   const { adapter, member, snapshot, servers, choices, launched, enabled } = snapshotLaunch(core, entry);
   const settings = member ? withoutTeamPlan(adapter, entry.summary.settings) : entry.summary.settings;
-  const suggestTeam = servers.some(s => s.name === TERRET_SERVER_NAME && s.preapprovedTools?.includes(PROPOSE_TEAM));
-  const delegate = servers.some(s => s.name === TERRET_SERVER_NAME && s.preapprovedTools?.includes("delegate_task"));
+  const tools = servers.find(s => s.name === TERRET_SERVER_NAME)?.preapprovedTools;
+  const suggestTeam = tools?.includes(PROPOSE_TEAM);
+  const delegate = tools?.includes("delegate_task");
+  const browser = tools?.includes("browser_tabs") ? [browserRules] : [];
   const soloRules = () => [
+    ...browser,
     ...(suggestTeam ? [core.repos.sessions.teamSuggestionDismissedAt(id) === null
       ? TEAM_SUGGESTION_RULE : `${TEAM_SUGGESTION_RULE}\n\n${TEAM_SUGGESTION_DISMISSED}`] : []),
     ...(delegate ? [delegationRules] : []),
@@ -66,12 +70,12 @@ export function configFor(core: SessionCore, entry: Entry): SessionConfig {
   const teamRules = snapshot.team && snapshot.tools ? core.fabric?.instructions(id) : undefined;
   const memory = () => snapshot.tools && core.toolServers.sharedTools ? memoryInstructions(core, id, Math.min(3000,
     (adapter.developerInstructionsMaxBytes ?? 16000) - Buffer.byteLength([CORE_PREAMBLE, soloRules()].join("\n\n")) - 4)) : "";
-  const soloInstructions = !snapshot.team && (suggestTeam || delegate || memory())
+  const soloInstructions = !snapshot.team && (soloRules() || memory())
     ? () => [soloRules(), memory()].filter(Boolean).join("\n\n") : undefined;
   const instructions = () => {
     if (!teamRules) return;
     const current = memory();
-    return current ? [...teamRules, current] : teamRules;
+    return [...teamRules, ...browser, ...(current ? [current] : [])];
   };
   const config: SessionConfig = {
     role: snapshot.team ? "teamMember" : member ? "inactiveTeamMember" : "solo",
