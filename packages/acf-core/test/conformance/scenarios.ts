@@ -41,7 +41,7 @@ export function hostConformance(name: string, open: () => Kernel) {
       expect(wake.items).toMatchObject([{ kind: "message", fromUser: true, needsReply: true,
         text: "[Team: User (the user) in #general (#1), needs a reply.]\n> @Mira question\n\n" }]);
       team.play(wake, call => {
-        expect(call("send_message", { text: "Ready." })).toMatchObject({ thread: "general", number: 2, sender: { id: "mira" } });
+        expect(call("send_message", { text: "Ready.", refs: ["#1"] })).toMatchObject({ thread: "general", number: 2, sender: { id: "mira" } });
       });
       team.post("Thanks everyone.");
       expect(deliveries(team.advance())).toEqual([]);
@@ -162,7 +162,7 @@ export function hostConformance(name: string, open: () => Kernel) {
     it("retries interrupted items after the private turn, then clears to open obligations and one summary", () => {
       team.post("Background.");
       team.post("@Mira answered?");
-      team.play(nextWake("mira"), call => { call("send_message", { text: "Yes." }); });
+      team.play(nextWake("mira"), call => { call("send_message", { text: "Yes.", refs: ["#2"] }); });
       team.post("@Mira still open?");
       const original = nextWake("mira");
       team.play(original, undefined, { outcome: "interrupted" });

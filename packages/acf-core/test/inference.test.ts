@@ -22,7 +22,7 @@ const ids = (delivery: { items: { id: string }[] }) => delivery.items.map(item =
 const discardedText = "[Team notice: Your earlier claims, votes and submissions remain in force; see my_status.]\n\n";
 
 describe("turn attribution and obligations", () => {
-  it("infers only for starts attributed to this agent and answers a question with any post in its thread during the turn", () => {
+  it("infers only for starts attributed to this agent and counts only linked replies in the same thread", () => {
     team.ok(user, "threads.create", { name: "work", members: ["m", "t"] });
     team.post(mira, "Before either question");
     team.post(user, "@everyone first?");
@@ -32,12 +32,25 @@ describe("turn attribution and obligations", () => {
     const start = deliveries.find(delivery => delivery.agent === "m")!;
     const foreign = deliveries.find(delivery => delivery.agent === "t")!;
     team.start("T", start);
-    team.post(mira, "Reply in work", "work");
+    team.post(mira, "Reply in work", "work", { refs: ["#1"] });
     team.end("T", [...ids(start), ...ids(foreign), "unknown"]);
     expect(team.status().obligations).toEqual([{ ref: "#general 2", state: "no_reply" }, { ref: "#work 1", state: "answered" }]);
     expect(team.status(theo).obligations).toEqual([{ ref: "#general 2", state: "open" }]);
     team.tick();
     expect(team.deliveries("m")).toEqual([]);
+  });
+
+  it("keeps a confirmed steer open across unrelated posts and discard until the recipient links it", () => {
+    team.start("T", null, "fabric");
+    team.post(theo, "@Mira confirm the change?");
+    const [steer] = team.deliveries("m");
+    team.ok(host, "host.deliverySteered", { agent: "m", turnId: "T", dispatchId: steer!.dispatchId });
+    team.post(mira, "Finished the sidebar. See #1.");
+    team.end("T", []);
+    team.ok(host, "host.turnDiscarded", { agent: "m", turnIds: ["T"] });
+    expect(team.status().obligations).toEqual([{ ref: "#general 1", state: "open" }]);
+    team.post(mira, "Checking now", "general", { refs: ["#1"] });
+    expect(team.status().obligations[0]?.state).toBe("answered");
   });
 
   it("keeps omitted items and steers open even if the host includes the steer id, then counts their notices as starts", () => {
@@ -86,7 +99,7 @@ describe("turn attribution and obligations", () => {
     expect(team.status().obligations.map(row => row.state)).toEqual(["no_reply", "open"]);
   });
 
-  it("takes the corrected dispatch and counts only posts after the actual turn start, even when the clock repeats", () => {
+  it("keeps unrelated requests open when a late binding corrects the dispatch", () => {
     team.ok(user, "threads.create", { name: "work", members: ["m", "t"] });
     team.post(theo, "@Mira preliminary?", "work");
     const provisional = wake();
@@ -95,10 +108,10 @@ describe("turn attribution and obligations", () => {
     const actual = wake();
     team.post(mira, "Outside this turn");
     team.start("T", provisional);
-    team.post(mira, "During this turn", "work");
+    team.post(mira, "During this turn", "work", { refs: ["#2"] });
     team.end("T", ids(actual));
     expect(team.status().obligations).toEqual([
-      { ref: "#work 1", state: "answered" }, { ref: "#general 1", state: "no_reply" }, { ref: "#work 2", state: "answered" },
+      { ref: "#work 1", state: "open" }, { ref: "#general 1", state: "no_reply" }, { ref: "#work 2", state: "answered" },
     ]);
   });
 
@@ -192,7 +205,7 @@ describe("failed, interrupted and discarded turns", () => {
     team.post(theo, "@Mira?");
     const start = wake();
     team.start("cut", start);
-    const args = { thread: "general", text: "I already posted." };
+    const args = { thread: "general", text: "I already posted.", refs: ["#2"] };
     team.ok(mira, "messages.send", args, "once");
     team.ok(mira, "messages.send", args, "once");
     team.ok(mira, "messages.read", { thread: "general" });
@@ -236,7 +249,7 @@ describe("failed, interrupted and discarded turns", () => {
     team.post(theo, "@Mira open?", "work");
     const first = wake();
     team.start("one", first);
-    team.post(mira, "Answered in General");
+    team.post(mira, "Answered in General", "general", { refs: ["#2"] });
     team.end("one", ids(first));
     team.post(theo, "@Mira second?");
     const second = wake();
@@ -265,7 +278,7 @@ describe("failed, interrupted and discarded turns", () => {
     team.ok(mira, "vote", { decision: id, answer: "yes" });
     team.post(theo, "@Mira steered?");
     const steer = team.deliveries("m")[0]!;
-    team.post(mira, "Yes.");
+    team.post(mira, "Yes.", "general", { refs: ["#" + steer.items[0]!.number] });
     team.end("cut", [...ids(start), ...ids(steer)], "interrupted");
     team.ok(host, "host.turnDiscarded", { agent: "m", turnIds: "all" });
     expect(wake().items.map(item => item.text)).toEqual([discardedText]);
