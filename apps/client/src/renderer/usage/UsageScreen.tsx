@@ -71,7 +71,8 @@ export function UsageScreen() {
       {error && <p role="alert" className="sheet-error">{error}</p>}
       {!history ? !error && <p className="details-note">Loading usage…</p> : <>
         <dl className="usage-figures">
-          <div><dt>Tokens</dt><dd>{tokens?.toLocaleString() ?? "Not reported"}</dd><dd>{turnCount(turns)}</dd></div>
+          <div><dt>Turns</dt><dd>{turns.toLocaleString()}</dd></div>
+          <div><dt>Reported tokens</dt><dd>{tokens?.toLocaleString() ?? "Not reported"}</dd></div>
           <div><dt>Reported cost</dt><dd>{cost === undefined ? "Not reported" : formatCost(cost)}</dd>
             {priced > 0 && priced < turns && <dd>for {priced.toLocaleString()} of {turnCount(turns)}</dd>}</div>
           {tightest && <div><dt>Tightest limit</dt><dd>{Math.round(tightest.window.usedPercent)}%</dd>

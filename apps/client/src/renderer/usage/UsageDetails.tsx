@@ -23,7 +23,9 @@ export function usageAmountRows(amounts: UsageAmounts) {
 }
 
 function Amounts({ amounts }: { amounts: UsageAmounts }) {
-  return <dl className="details-list">{usageAmountRows(amounts).map(({ key, label, text }) =>
+  const rows = usageAmountRows(amounts);
+  if (!rows.length) return <p className="details-note">Usage not reported</p>;
+  return <dl className="details-list">{rows.map(({ key, label, text }) =>
     <Fragment key={key}><dt>{label}</dt><dd>{text}</dd></Fragment>)}</dl>;
 }
 

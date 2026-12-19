@@ -167,6 +167,7 @@ function persistEvent(core: SessionCore, entry: Entry, event: HarnessEvent, prev
           if (item.turnId === event.turnId && item.kind === "assistant_message" && item.teamReply) core.repos.items.upsertItem(id, item.id, item.turnId, item);
         }
         core.repos.items.saveTurnCompletion(id, event.turnId, view.turnCompletions![event.turnId]!);
+        if (event.outcome === "completed") core.repos.usage.recordCompletion(id, event.turnId);
         delegationNotice = recordDelegatedTurn(core, entry, event, previous, view);
       });
       const cwd = turnCwd(core, entry, event.turnId);
