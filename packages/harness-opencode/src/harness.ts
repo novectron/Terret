@@ -49,6 +49,7 @@ export class OpenCodeHarness implements Harness {
   };
   readonly configuration = openCodeMcp();
   readonly capabilities: CapabilityFlags = {
+    toolImages: "model",
     dynamicConfiguration: true, nativeImport: true, nativeResume: true, steer: true,
     fork: true, rewindConversation: true, rewindFiles: false, compact: true, planMode: false,
     attachmentTypes: ["image", "application/pdf", "text/plain", "file"],

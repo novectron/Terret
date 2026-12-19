@@ -11,6 +11,7 @@ import {
   ErrorCode,
   RpcError,
   emptyView,
+  type SessionView,
   type Workspace,
   type SessionDraft,
   SessionSettings,
@@ -72,12 +73,14 @@ async function createSession(core: SessionCore, id: string, folderId: string | n
   const cwd = share?.cwd ?? destination?.cwd ?? checkout?.cwd ?? project?.path ?? privateFolder!;
   const worktree = checkout?.worktree ?? null;
   let settings: SessionSettings;
+  let launchCatalog: SessionView["catalog"];
   try {
     if (worktree) requireWorktreeFolder(worktree.path, cwd);
     if (destination) {
       settings = destination.settings;
     } else if (solo) {
-      settings = await soloLaunchSettings(harness, project?.path ?? core.chatsDir, draft, project?.defaults, defaults, cwd);
+      settings = await soloLaunchSettings(harness, project?.path ?? core.chatsDir, draft, project?.defaults, defaults, cwd,
+        catalog => { launchCatalog = catalog; });
     } else {
       settings = { model: draft.model ?? null, effort: draft.effort ?? null, mode: draft.mode ?? defaultTeamPermission, planMode: !!draft.planMode };
       if (member) settings = launch.withoutTeamPlan(harness, settings);
@@ -126,6 +129,7 @@ async function createSession(core: SessionCore, id: string, folderId: string | n
   }
   afterSetup?.();
   const entry = core.register(core.repos.sessions.getSession(id)!, emptyView(settings, "starting"));
+  entry.toolCatalog = launchCatalog;
   const { current } = stopGuard(core.repos, id);
   const checkpoint = member && sessionTeam.checkpointJoin(core, entry);
   core.publishSummary(entry);

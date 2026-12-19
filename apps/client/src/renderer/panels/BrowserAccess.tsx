@@ -4,6 +4,7 @@ import { useConnection } from "../state/connection.ts";
 import { effectiveCapabilities } from "../state/effective-capabilities.ts";
 import { useWorkspace } from "../state/workspace.ts";
 import { Button } from "../ui/primitives.tsx";
+import { useBrowserPointer } from "./use-browser-pointer.ts";
 
 export function BrowserAccess({ state, send }: { state: BrowserState; send(action: BrowserControl): void }) {
   const enabled = useConnection(s => s.settings?.integrations.enabled);
@@ -12,6 +13,7 @@ export function BrowserAccess({ state, send }: { state: BrowserState; send(actio
     return s.harnesses.find(h => h.id === chat?.harness);
   });
   const chat = useWorkspace(s => s.sessions[state.sessionId]);
+  useBrowserPointer(state.sessionId, info?.id, info?.displayName);
   const [review, setReview] = useState<string>();
   const tab = state.tabs.find(t => t.id === state.active);
   if (!enabled || !chat || !(chat.terretTools ?? effectiveCapabilities(info).terretTools)) return null;

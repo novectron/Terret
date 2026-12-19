@@ -17,6 +17,8 @@ it("uses the rendered controls, refuses a replacement and preserves a manual sig
       <label>Email<input type="email"></label><button onclick="save()"><span>Save changes</span></button>
       <output></output><script>
       const output = document.querySelector("output");
+      window.presses = 0;
+      document.querySelector("input").onkeydown = event => { if (event.key === "Enter") window.presses++; };
       function save() {
         if (!localStorage.signedIn) output.textContent = document.querySelector("input").validity.valid ? "Sign in" : "Invalid address";
         else { localStorage.saved = "Setting saved"; output.textContent = localStorage.saved; }
@@ -44,15 +46,34 @@ it("uses the rendered controls, refuses a replacement and preserves a manual sig
           await stopped;
         };
         await load();
-        const driver = pageDriver(wc);
+        const style = { name: "Test harness", accent: "#246ace", outline: "#161616", contrast: "#ffffff", logo: Array(784).fill(255) };
+        const driver = pageDriver(wc, () => style);
         const controls = { signal: new AbortController().signal, check() {}, allowed: () => true, confirm: async () => true };
         const run = (op, args = {}) => driver.run({ op, args }, controls);
         const read = async () => (await run("snapshot")).text;
         const get = (s, role) => s.split("\\n").find(line => line.includes(" " + role + " "))?.split(" ")[0];
-        const first = await read();
-        const email = get(first, "textbox");
+        await read();
+        await wc.executeJavaScript("console.error('private fixture marker'); void 0");
+        const diagnostics = await run("console");
+        await run("viewport", { width: 375, height: 620 });
+        const width = await wc.executeJavaScript("innerWidth");
+        const shot = await run("screenshot");
+        await run("viewport");
+        const restored = await wc.executeJavaScript("innerWidth");
+        await wc.executeJavaScript("const field = document.createElement('input'); field.type='password'; document.body.append(field); void 0");
+        const blocked = await run("screenshot");
+        await wc.executeJavaScript("field.remove()");
+        const form = await read();
+        const email = get(form, "textbox");
         const fill = await run("type", { ref: email, text: "invalid" });
-        const click = await run("click", { ref: get(first, "button") });
+        await run("press_key", { ref: email, key: "Enter" });
+        const presses = await wc.executeJavaScript("window.presses");
+        style.accent = "#754baa";
+        style.outline = "#eeeeee";
+        const click = await run("click", { ref: get(form, "button") });
+        const cursor = await wc.executeJavaScriptInIsolatedWorld(1002, [{ code: '[marker.label.textContent, marker.path.getAttribute("fill"), marker.path.getAttribute("stroke"), !!marker.label.querySelector("canvas")]' }]);
+        await run("screenshot");
+        const hidden = await wc.executeJavaScriptInIsolatedWorld(1002, [{ code: "!globalThis.marker" }]);
         const invalid = await read();
         const button = get(invalid, "button");
         controls.confirm = async () => {
@@ -67,13 +88,15 @@ it("uses the rendered controls, refuses a replacement and preserves a manual sig
         const result = await run("click", { ref: get(await read(), "button") });
         await load();
         const final = await read();
-        report({ fill, click, invalid, replaced, old, result, final });
+        report({ fill, click, invalid, replaced, old, result, final, diagnostics, width, restored, presses, cursor, hidden,
+          captured: shot.jpeg?.startsWith("/9j/"), blocked: blocked.error });
         app.exit();
       }).catch(e => { report({ error: e.message, line: e.stack.split("run.cjs:").at(-1).split(")")[0].slice(0,8) }); app.exit(); });
     `);
     await promisify(execFile)(electron as unknown as string, [join(dir, "run.cjs")], { timeout: 35_000, windowsHide: true });
     const result = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
     expect(result).toMatchObject({ invalid: expect.stringContaining("Invalid address"), replaced: { error: true },
-      old: { error: true }, final: expect.stringContaining("Setting saved") });
+      old: { error: true }, final: expect.stringContaining("Setting saved"), captured: true, blocked: true, width: 375, restored: 640,
+      diagnostics: { text: expect.stringMatching(/^error at line \d+$/) }, presses: 1, cursor: ["Test harness", "#754baa", "#eeeeee", true], hidden: true });
   } finally { await rm(dir, { recursive: true, force: true, maxRetries: 4 }); }
 });

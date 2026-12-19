@@ -118,6 +118,7 @@ export class CodexHarness implements Harness {
   }
 
   readonly capabilities: CapabilityFlags = {
+    toolImages: "model",
     mcpResourceCatalog: true, guardianRetry: true, pluginUpdatesRequireSource: true,
     presentation: {
       customPermissionEditor,
@@ -325,6 +326,7 @@ export class CodexHarness implements Harness {
         if (m.hidden) continue;
         models.push({
           id: m.model,
+          acceptsImages: m.inputModalities?.includes("image"),
           label: m.displayName,
           description: m.description,
           isDefault: m.isDefault,

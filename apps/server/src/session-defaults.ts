@@ -2,7 +2,7 @@ import type { Harness } from "@terret/harness-api";
 import { preferredMode, resolveDefaults, type HarnessCatalog, type HarnessDefaults, type SessionDraft, type SessionSettings } from "@terret/protocol";
 
 export async function soloLaunchSettings(harness: Harness, catalogPath: string, draft: Partial<SessionDraft>,
-  project?: HarnessDefaults, global?: HarnessDefaults, cwd = catalogPath): Promise<SessionSettings> {
+  project?: HarnessDefaults, global?: HarnessDefaults, cwd = catalogPath, onCatalog?: (catalog: HarnessCatalog) => void): Promise<SessionSettings> {
   const id = harness.id;
   const isPlan = (mode?: string) => mode !== undefined && mode === harness.planPermission;
   // An untouched draft needs no utility CLI just to launch with the CLI's own settings.
@@ -11,6 +11,7 @@ export async function soloLaunchSettings(harness: Harness, catalogPath: string, 
     || project?.[id]?.mode || global?.[id]?.mode;
   const readCatalog = async () => {
     const discovered = await harness.catalog(catalogPath).catch(() => null);
+    if (discovered) onCatalog?.(discovered);
     return discovered && (discovered.models.length || discovered.modes.length) ? discovered : null;
   };
   const catalog: HarnessCatalog | null = needsCatalog ? await readCatalog() : null;

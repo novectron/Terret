@@ -70,6 +70,7 @@ export const HarnessPresentation = z.object({
 export type HarnessPresentation = z.infer<typeof HarnessPresentation>;
 
 export const HarnessCapabilities = z.strictObject({
+  toolImages: z.enum(["supported", "model", "none"]).optional(),
   ...SessionAvailability.shape,
   dynamicConfiguration: z.boolean(),
   presentation: HarnessPresentation,

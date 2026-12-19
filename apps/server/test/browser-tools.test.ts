@@ -8,6 +8,8 @@ it.each(["sdk", "http"])("binds browser tools to the originating chat over %s", 
   for (const adapter of [f.claude, f.codex])
     vi.spyOn(adapter, "catalog").mockResolvedValue({ models: [], modes: [], commands: [] });
   const harness = transport === "sdk" ? f.claude.id : f.codex.id;
+  const adapter = transport === "sdk" ? f.claude : f.codex;
+  adapter.capabilities.toolImages = "supported";
   const host = new TerretClient({ url: "ws://127.0.0.1:" + f.server.port, token: f.server.token,
     client: { kind: "tray", name: "Browser fixture" } });
   onTestFinished(() => host.close());
@@ -20,12 +22,17 @@ it.each(["sdk", "http"])("binds browser tools to the originating chat over %s", 
   const request = vi.fn();
   host.on("browser.request", message => {
     request(message);
-    void host.request("browser.reply", { sessionId, grant, requestId: message.requestId, result: { text: "[]" } });
+    const result = message.operation.op === "screenshot" ? { text: "Tab", jpeg: "/9j/2Q==" } : { text: "[]" };
+    void host.request("browser.reply", { sessionId, grant, requestId: message.requestId, result });
   });
   expect(await host.request("browser.bind", { sessionId, grant, enable: true })).toEqual({ accepted: true });
   expect((await list()).content).toEqual([{ type: "text", text: "[]" }]);
   expect(request).toHaveBeenCalledWith(expect.objectContaining({ sessionId, grant, operation: { op: "tabs", args: { action: "list" } } }));
+  const screenshot = () => tools.callTool({ name: "browser_screenshot", arguments: { tabId: randomUUID() } });
+  expect((await screenshot()).content).toEqual([{ type: "image", data: "/9j/2Q==", mimeType: "image/jpeg" }]);
+  adapter.capabilities.toolImages = "none";
+  expect((await screenshot()).isError).toBe(true);
   await host.request("browser.bind", { sessionId, grant, enable: false });
   expect((await list()).isError).toBe(true);
-  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledTimes(2);
 });

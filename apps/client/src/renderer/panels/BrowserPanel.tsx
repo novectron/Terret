@@ -1,6 +1,7 @@
 import type { BrowserControl, BrowserState } from "@terret/protocol";
 import { ArrowLeft, ArrowRight, ExternalLink, Globe, Plus, RotateCw, Trash2, X } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useWorkspace } from "../state/workspace.ts";
 import { IconButton } from "../ui/primitives.tsx";
 import "./browser.css";
 import { BrowserAccess } from "./BrowserAccess.tsx";
@@ -48,7 +49,7 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
       overlays.disconnect();
       resize.disconnect();
       window.removeEventListener("resize", place);
-      send({ type: "show", bounds: null });
+      if (useWorkspace.getState().selectedSessionId === sessionId) send({ type: "show", bounds: null });
     };
   }, [sessionId, send]);
 

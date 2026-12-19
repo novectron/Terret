@@ -216,7 +216,7 @@ export class TerretServer {
     this.terretTools.sessionProposal = id => teamProposalFor(this.sessions, id);
     this.terretTools.sharedTools = (id, current) => [
       ...memoryTools(this.sessions, id, current),
-      ...(this.browserHosts.size ? browserTools(this.browser, id, current) : []),
+      ...(this.browserHosts.size ? browserTools(this.browser, this.sessions, id, current) : []),
     ];
     this.terretTools.soloTools = (id, current) => [...chatTools(this.sessions, id, current), ...reviewTools(this.sessions, id, current)];
     this.terretTools.sessionDelegation = id => this.sessions.delegation.enabled() ? sessionOpsDelegationHost.delegationTools(this.sessions, id) : undefined;
