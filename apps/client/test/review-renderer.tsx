@@ -2100,7 +2100,7 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
         requests.push(input as ParamsOf<"usage.history">);
         return { days: [], sessions: [group(chat.id, chat.title)], projects: [group("p", "Project")], harnesses: [group("claude", "claude")], daily: [] };
       }
-      if (method === "usage.turns") return [{ turnId: "turn", recordedAt: 1, totalTokens: 700 }];
+      if (method === "usage.turns") return [{ turnId: "turn", recordedAt: 1, totalTokens: 700 }, { turnId: "missing", recordedAt: 2 }];
       if (method === "usage.limits") return null;
     });
     useWorkspace.setState({ sessions: { [chat.id]: chat } });
@@ -2110,6 +2110,8 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     check(requests.length === 1 && requests[0]!.since === undefined, "A chat's usage was limited to recent days");
     check(document.querySelector(".panel .usage-title")?.textContent === chat.title && document.querySelector(".usage-turn")?.textContent?.includes("700"),
       "The chat's turns were not shown");
+    check(document.querySelector(".usage-turn:last-child")?.textContent?.includes("Usage not reported"),
+      "An unreported turn needs an explanation");
     click('[aria-label="Period"] button');
     const agent = document.querySelector<HTMLSelectElement>('select[aria-label="Agent"]')!;
     agent.value = "claude";

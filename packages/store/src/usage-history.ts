@@ -8,6 +8,12 @@ export class UsageHistoryRepo {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) { this.db = db; }
 
+  /** A completed turn counts even when the CLI supplies no counters. Keep any earlier reading. */
+  recordCompletion(sessionId: string, turnId: string) {
+    this.db.prepare(`INSERT INTO turn_usage(session_id, turn_id, recorded_at, amounts) VALUES (?, ?, ?, '{}')
+      ON CONFLICT(session_id, turn_id) DO NOTHING`).run(sessionId, turnId, Date.now());
+  }
+
   record(sessionId: string, { turnId, ...amounts }: TurnUsage, at = Date.now()): void {
     this.db.prepare(`INSERT INTO turn_usage(session_id, turn_id, recorded_at, amounts) VALUES (?, ?, ?, ?)
       ON CONFLICT(session_id, turn_id) DO UPDATE SET amounts = CASE WHEN json_extract(turn_usage.amounts, '$.totalTokens') IS NULL

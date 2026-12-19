@@ -69,6 +69,17 @@ it.each([0.625, 0.125])("handles Claude's first cost of %s after /clear", async 
   await vi.waitFor(() => expect(f.repos.usage.turns(id)[0]).toMatchObject({ turnId: third.turnId, costUsd: 0.25 }));
 });
 
+it("counts a successful turn without counters and fills in a late reading only once", async () => {
+  const cwd = folder(), f = setup(cwd, join(cwd, "store.sqlite"));
+  const { id } = await sessionOpsCreation.create(f.sessions, f.project.id, "codex", draft, { input: text("first") });
+  f.rpc.notify("turn/completed", { threadId: "thr_1", turn: turn("turn_1", "completed") });
+  const history = () => f.repos.usage.history({}).sessions;
+  await vi.waitFor(() => expect(history()).toMatchObject([{ key: id, turns: 1, totalTokens: null, costUsd: null }]));
+  f.repos.usage.record(id, { turnId: "turn_1", costUsd: 0 });
+  f.repos.usage.recordCompletion(id, "turn_1");
+  expect(history()).toMatchObject([{ turns: 1, totalTokens: null, costUsd: 0 }]);
+});
+
 it("counts multiple Codex model calls once per turn and retains the counters after restart", async () => {
   const cwd = folder(), db = join(cwd, "store.sqlite"), f = setup(cwd, db);
   const { id } = await sessionOpsCreation.create(f.sessions, f.project.id, "codex", draft, { input: text("first") });

@@ -30,7 +30,7 @@ Press **Ctrl+K** and enter part of a prompt, reply or plan. **Messages** shows t
 
 Open **Usage** in the sidebar to see tokens, reported costs and limits for every agent. Choose an agent or a period, then group the breakdown by project, chat, day or agent. Select a row to see its counters, and each turn if it’s a chat. **Usage history** in a chat’s Details opens that chat here.
 
-Some agents report no cost or no limits. Terret shows what the CLI reports and doesn’t estimate the rest.
+Terret counts completed turns even when an agent reports no usage. Token and cost totals include only the readings agents provide. **Not reported** means the agent supplied no reading.
 
 When an agent reaches a usage limit, the chat shows the reset date and time if the CLI provides one. You can keep queuing messages. To decide when they go out, turn off **Resume automatically when the usage limit resets** in the chat menu. Once the limit resets, choose **Resume** above the message box.
 
