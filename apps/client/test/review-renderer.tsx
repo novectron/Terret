@@ -1099,6 +1099,19 @@ async function run(commandItem: Item, harnesses: Record<string, HarnessInfo>) {
     } finally { window.terret = bridge; }
   });
 
+  await test("a held team member keeps one paused notice while the chat updates", async render => {
+    const member = menuSession("held-member", "codex", { teamMember: true, team: { held: true } });
+    menuWorkspace(member);
+    connect(method => method === "harness.catalog" ? catalog : undefined);
+    render(<Main />);
+    for (let i = 2; i < 6; i++) {
+      flushSync(() => useWorkspace.setState(s => ({ sessions: { ...s.sessions, [member.id]: { ...member, updatedAt: i, status: i % 2 ? "working" : "idle" } } })));
+      await wait(10);
+    }
+    const notices = [...document.querySelectorAll(".composer-notice")].filter(n => n.textContent?.includes("Team deliveries paused"));
+    check(notices.length === 1, `Expected one paused notice, found ${notices.length}`);
+  });
+
   await test("switching chats clears the composer sheets and unavailable reads", async render => {
     const left = menuSession("composer-left"), right = menuSession("composer-right");
     menuWorkspace(left, right);

@@ -181,9 +181,9 @@ export const Main = forwardRef<MainHandle>(function Main(_props, ref) {
         {!gone && summary && client && (resumeAt !== null && limitHint
           ? <ResumeNotice key={selectedId + ":" + resumeAt} title="Usage limit has reset" detail={limitHint} resume={() =>
             client.request("session.resumeAfterLimit", { sessionId: selectedId, resetAt: resumeAt })} />
-          : summary.team?.held && <ResumeNotice key={selectedId} title="Team deliveries paused" detail="Resume to receive team messages."
+          : summary.team?.held && <ResumeNotice key={selectedId + ":held"} title="Team deliveries paused" detail="Resume to receive team messages."
             resume={() => client.request("team.resume", { sessionId: selectedId })} />)}
-        {!gone && summary && goal && <GoalIndicator harness={summary.harness} key={selectedId} sessionId={selectedId} goal={goal}
+        {!gone && summary && goal && <GoalIndicator harness={summary.harness} key={selectedId + ":goal"} sessionId={selectedId} goal={goal}
           working={working} continuing={!!view?.nativeFollowUp} inCli={view?.cliAttached} />}
         {summary && !gone && <ChatBrowserApproval sessionId={selectedId} harness={summary.harness} />}
         {!gone && request && client && (
