@@ -86,8 +86,8 @@ const toolMap = {
           "dismiss_task: { task, reason }. join: { task }. chunks: { task, chunks: [{ title, expectedPaths? }] }.",
           "assign: { kind: 'task' | 'chunk' | 'review', id, agent (null releases), expectedOwner (null when unclaimed) }.",
           "role: { agent, role }. dispute: { finding }. goal: { text }. finish: { answer }.",
-          "switch_mode: { scope: 'team' | 'thread', thread?: string, on: boolean }.",
-          "new_task and change_task can name affected agent ids in subjects.",
+          "switch_mode: { scope: 'team' | 'thread', thread?: string, on: boolean }, where on: true starts Planning and false ends it.",
+          "new_task and change_task can name affected agent ids in subjects. A body takes only its listed fields.",
         ].join(" "),
       } }, ["kind", "body"]),
       if: { properties: { kind: { const: "switch_mode" } } },
@@ -115,9 +115,9 @@ const toolMap = {
     description: "Release your task, chunk or review by id.", inputSchema: workTarget, route: "release",
   },
   submit: {
-    description: "Submit work with declared files and a summary, or review every acceptance criterion with evidence.",
+    description: "Submit a task or chunk with the files you changed and a summary in text, or submit a review that judges every acceptance criterion in criteria. Put review findings in each criterion.",
     inputSchema: {
-      ...input({ kind: { enum: ["task", "chunk", "review"] }, id: string, text: string, files: strings,
+      ...input({ kind: { enum: ["task", "chunk", "review"] }, id: string, text: { ...string, description: "Summary of the submitted work." }, files: strings,
         criteria: { type: "array", items: criterion } }, ["kind", "id"]),
       oneOf: [
         { properties: { kind: { enum: ["task", "chunk"] } }, anyOf: [{ required: ["files"] }, { required: ["text"] }] },
