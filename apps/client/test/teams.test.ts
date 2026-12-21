@@ -102,12 +102,11 @@ describe("decision presentation", () => {
     expect(planReview({ ...d, body: { text: "Earlier narrative plan" } }, [])).toBeNull();
   });
 
-  it("uses the team Planning period for the banner, including its approved decision link", () => {
+  it("uses the team Planning period for the banner, including its proposed plan link", () => {
     expect(planningBanner({ ...team, planDecisionId: "old" })).toBeNull();
     const planning = { ...team, teamMode: "planning" as const };
     expect(planningBanner({ ...planning, planStatus: "missing" })).toEqual({ label: "No plan yet", decisionId: undefined });
     expect(planningBanner({ ...planning, planStatus: "open", planDecisionId: "p" })).toEqual({ label: "Plan proposed", decisionId: "p" });
-    expect(planningBanner({ ...planning, planStatus: "approved", planDecisionId: "p" })).toEqual({ label: "Approved", decisionId: "p" });
   });
 
   it("distinguishes an invitation, fallback to the user and claimed arbitration", () => {

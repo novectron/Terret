@@ -41,7 +41,7 @@ const whenToUse = [
 const guidance = ([when, action]: typeof whenToUse[number]) => `${when.replace(/\.$/, "")} → ${action}`;
 export const decisionsGuideText = [
   ...whenToUse.map(guidance),
-  "Every post wakes or steers the members in Planning. Use scratch files for exploration and change project files after the user approves the plan.",
+  "Every post wakes or steers the members in Planning. Use scratch files for exploration. Approving the plan ends Planning; change project files after that.",
   "Use vote for a plan or join ballot, or to give a Yes or No as a single approver. For a dispute, claim it before ruling.",
 ].join("\n");
 
