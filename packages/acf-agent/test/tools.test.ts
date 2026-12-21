@@ -42,6 +42,7 @@ describe("team tool definitions", () => {
     }
     expect(teamGuideText({})).toContain("Claim, implement and submit");
     expect(teamGuideText({})).toContain("peer review and user approval");
+    expect(decisionsGuideText).toContain("When your proposal crossed one sent earlier, the earlier one stands");
   });
 
   it("translates message fields and takes the starting threads only from the caller", () => {

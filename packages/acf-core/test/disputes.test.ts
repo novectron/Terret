@@ -66,7 +66,6 @@ describe("independent dispute arbitration", () => {
     expect(vote(id, "lead", answer)).toMatchObject({ error: { code: "claim_required" } });
     const host = testToolHost(team.kernel);
     const target = { kind: "dispute", id };
-    expect(host.callTool("lead", "claim", target)).toMatchObject({ isError: true, content: expect.stringContaining("unread_items") });
     const claimed = host.callTool("lead", "claim", target);
     expect(claimed.isError).toBe(false);
     expect(host.callTool("lead", "claim", target)).toEqual(claimed);

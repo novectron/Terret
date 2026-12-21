@@ -76,6 +76,23 @@ describe("read before write", () => {
     expect(team.status().unreadCount).toBe(0);
   });
 
+  it("checks a claim or submission only against its own task, and a new task against the whole board", () => {
+    team.add("t", "Theo");
+    const { tasks: [mine] } = team.ok(user, "raise", newTask) as { tasks: [string] };
+    const { tasks: [other] } = team.ok(user, "raise", { ...newTask, body: { ...taskBody, title: "Find estimates" } }) as { tasks: [string] };
+    team.deliveries();
+    team.ok(user, "raise", { kind: "change_task", body: { task: other, title: "Find cost estimates" } });
+    team.post(mira, "Unrelated note");
+    expect(team.call(theo, "claim", { kind: "task", id: mine })).toMatchObject({ ok: true });
+    expect(team.call(theo, "submit", { kind: "task", id: mine, text: "Compared options" })).toMatchObject({ ok: true });
+    expect(team.call(theo, "raise", { ...newTask, body: { ...taskBody, title: "Estimate costs" } })).toMatchObject({
+      error: { code: "unread_items" }, items: expect.arrayContaining([{ kind: "task", item: expect.objectContaining({ title: "Find cost estimates" }) }]) });
+    team.ok(mira, "claim", { kind: "task", id: other });
+    team.ok(user, "raise", { kind: "change_task", body: { task: other, acceptanceCriteria: ["List three estimates"] } });
+    expect(team.call(mira, "submit", { kind: "task", id: other, text: "Found estimates" })).toMatchObject({
+      error: { code: "unread_items" }, items: [{ kind: "task", item: expect.objectContaining({ acceptanceCriteria: ["List three estimates"] }) }] });
+  });
+
   it("requires only the target decision when voting", () => {
     team.add("t", "Theo");
     const { id } = team.ok(mira, "raise", { kind: "plan", body: { tasks: [taskBody], vote: true } }) as { id: string };
