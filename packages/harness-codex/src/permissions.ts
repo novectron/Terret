@@ -62,6 +62,14 @@ export function matchesPermission(actual: Readback, choice: LaunchPermission, pr
     && (!choice.approvalsReviewer || reviewer(actual.approvalsReviewer) === reviewer(choice.approvalsReviewer));
 }
 
+/** Codex lists a turn's runtime workspace roots among the sandbox's writable roots. Terret grants those itself, so they don't change the mode. */
+export function withoutGrantedRoots<T extends Readback>(actual: T, granted: readonly string[]): T {
+  const sandbox = actual.sandbox;
+  if (sandbox?.type !== "workspaceWrite" || !granted.length) return actual;
+  const keys = new Set(granted.map(folderKey));
+  return { ...actual, sandbox: { ...sandbox, writableRoots: sandbox.writableRoots.filter(root => !keys.has(folderKey(root))) } };
+}
+
 export function permissionReported(actual?: Readback): actual is Readback {
   const sandbox = actual?.sandbox;
   return !!sandbox && ApprovalPolicy.safeParse(actual.approvalPolicy).success

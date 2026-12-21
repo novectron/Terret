@@ -4,7 +4,7 @@ import { type SessionSettings } from "@terret/protocol";
 import type { CodexConnection } from "./connection.ts";
 import type { ThreadSettings } from "./generated/protocol.ts";
 import { windowsSandbox, codexPolicyFor } from "./modes.ts";
-import { effectivePermission, fromThreadSettings, launchPermission, matchesPermission, permissionReported, samePermission, turnPermission, verifyPermissionChoice } from "./permissions.ts";
+import { effectivePermission, fromThreadSettings, launchPermission, matchesPermission, permissionReported, samePermission, turnPermission, verifyPermissionChoice, withoutGrantedRoots } from "./permissions.ts";
 import { CodexRpcError } from "./rpc.ts";
 
 type Readback = ReturnType<typeof fromThreadSettings>;
@@ -17,12 +17,15 @@ export class SessionPermissions {
   private pending?: { acknowledge?: (actual: Readback) => void };
   private failure?: string;
   private changed = false;
+  private granted: string[] = [];
   sandbox: Awaited<ReturnType<typeof windowsSandbox>>;
 
-  adopt(actual: Readback, current: SessionSettings) {
+  adopt(actual: Readback & { runtimeWorkspaceRoots?: string[] }, current: SessionSettings) {
+    this.granted = actual.runtimeWorkspaceRoots ?? [];
     this.native = actual;
-    this.confirmed = (current.inheritPermissionMode && permissionReported(actual) ||
-      current.mode === "custom" && !current.inheritPermissionMode && matchesPermission(actual, launchPermission(current))) ? actual : undefined;
+    const visible = withoutGrantedRoots(actual, this.granted);
+    this.confirmed = (current.inheritPermissionMode && permissionReported(visible) ||
+      current.mode === "custom" && !current.inheritPermissionMode && matchesPermission(visible, launchPermission(current))) ? visible : undefined;
     this.failure = undefined;
     this.changed = false;
   }
@@ -31,19 +34,26 @@ export class SessionPermissions {
     this.native = actual;
   }
 
+  /** Roots sent with a turn. Until Codex accepts the turn, both the previous and the new roots may be reported. */
+  grant(roots: string[], accepted: boolean) {
+    this.granted = accepted ? roots : [...new Set([...this.granted, ...roots])];
+  }
+
+  private get actual() { return this.native && withoutGrantedRoots(this.native, this.granted); }
+
   updated(settings: ThreadSettings) {
     const actual = fromThreadSettings(settings);
     this.readback(actual);
     this.pending?.acknowledge?.(actual);
     this.changed = !this.pending;
-    return effectivePermission(actual).mode;
+    return effectivePermission(withoutGrantedRoots(actual, this.granted)).mode;
   }
 
   get updating() { return !!this.pending; }
   get failed() { return !!this.failure; }
 
   matches(current: SessionSettings) {
-    const actual = this.native;
+    const actual = this.actual;
     if (!permissionReported(actual)) return false;
     if (current.inheritPermissionMode || current.mode === "custom")
       return !!this.confirmed && samePermission(actual, this.confirmed);
@@ -51,7 +61,7 @@ export class SessionPermissions {
   }
 
   report(current: SessionSettings) {
-    const report = this.native && effectivePermission(this.native).report;
+    const report = this.actual && effectivePermission(this.actual).report;
     if (this.failure) return { ...(report ?? { label: "Unconfirmed permissions" }), note: this.failure };
     if (!report || report.note || this.matches(current) && !this.pending) return report;
     return { ...report, note: this.changed ? "Codex changed its active permissions. " + chooseMode : unconfirmed };
@@ -87,18 +97,18 @@ export class SessionPermissions {
       const choice = await verifyPermissionChoice(rpc, cwd, next);
       await this.checkSandboxPolicy(conn, choice.sandbox === "danger-full-access" || choice.permissions === ":danger-full-access", true);
       const preset = next.mode !== "custom";
-      if (!this.native || !matchesPermission(this.native, choice, preset) ||
-          this.native.activePermissionProfile && !choice.permissions && !preset) {
+      if (!this.actual || !matchesPermission(this.actual, choice, preset) ||
+          this.actual.activePermissionProfile && !choice.permissions && !preset) {
         const signal = AbortSignal.timeout(5000);
         const reported = new Promise<boolean>(resolve => {
           pending.acknowledge = actual => {
-            if (matchesPermission(actual, choice, preset)) resolve(true);
+            if (matchesPermission(withoutGrantedRoots(actual, this.granted), choice, preset)) resolve(true);
           };
           signal.addEventListener("abort", () => resolve(false), { once: true });
         });
         try {
           await rpc.call("thread/settings/update", { threadId, ...turnPermission(next) }, signal);
-          if (!await reported || !this.native || !matchesPermission(this.native, choice, preset)) {
+          if (!await reported || !this.actual || !matchesPermission(this.actual, choice, preset)) {
             this.failure = "Codex did not confirm the requested permissions. " + chooseMode;
             throw new Error(this.failure);
           }
@@ -109,7 +119,7 @@ export class SessionPermissions {
       }
       this.failure = undefined;
       this.changed = false;
-      this.confirmed = this.native;
+      this.confirmed = this.actual;
       commit();
     } finally {
       if (this.pending === pending) this.pending = undefined;
