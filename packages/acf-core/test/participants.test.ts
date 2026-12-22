@@ -131,10 +131,8 @@ describe("role presets and authority", () => {
     expect(changeWorker()).toMatchObject({ ok: true, value: { state: "open" } });
     expect(changeRole("member", "Supervisor", host)).toMatchObject({ error: { code: "forbidden" } });
     expect(changeRole("member", "Supervisor")).toMatchObject({ ok: true });
-    expect(changeWorker()).toMatchObject({ error: { code: "unread_items" } });
     expect(changeWorker()).toMatchObject({ ok: true, value: { state: "approved" } });
     expect(changeRole("member", "Implementor")).toMatchObject({ ok: true });
-    expect(changeWorker()).toMatchObject({ error: { code: "unread_items" } });
     expect(changeWorker()).toMatchObject({ ok: true, value: { state: "open" } });
     expect(changeRole("member", "Administrator")).toMatchObject({ ok: true });
     expect(call("remove", { id: "member" })).toMatchObject({ ok: true });

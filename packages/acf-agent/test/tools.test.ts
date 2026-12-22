@@ -18,7 +18,8 @@ describe("team tool definitions", () => {
   it("advertises the two switch_mode bodies and forwards either through raise", () => {
     const raise = teamTools.find(tool => tool.name === "raise")!;
     const bodyHelp = raise.inputSchema.properties.body!.description;
-    for (const shape of ["goal: { text }", "finish: { answer }", "switch_mode: { scope:", "new_task: { title, acceptanceCriteria: string[]"]) {
+    for (const shape of ["goal: { text }", "finish: { answer }", "switch_mode: { scope:", "new_task: { title, acceptanceCriteria: string[]",
+      "on: true starts Planning and false ends it", "A body takes only its listed fields."]) {
       expect(bodyHelp).toContain(shape);
     }
     expect(raise.inputSchema).toMatchObject({
@@ -34,6 +35,13 @@ describe("team tool definitions", () => {
     }
   });
 
+  it("names the submit field for a summary and where review findings go", () => {
+    const submit = teamTools.find(tool => tool.name === "submit")!;
+    expect(submit.description).toContain("a summary in text");
+    expect(submit.description).toContain("Put review findings in each criterion.");
+    expect(submit.inputSchema.properties.text).toEqual({ type: "string", description: "Summary of the submitted work." });
+  });
+
   it("explains when to raise each kind in the catalog and the decisions guide", () => {
     const raise = teamTools.find(tool => tool.name === "raise")!;
     for (const kind of decisionKinds) {
@@ -44,6 +52,7 @@ describe("team tool definitions", () => {
     expect(teamGuideText({})).toContain("peer review and user approval");
     expect(teamGuideText({})).toContain("New items reach you by delivery, even mid-turn, so don't call it to check for news.");
     expect(teamTools.find(tool => tool.name === "my_status")!.description).toContain("so don't call this to check for news");
+    expect(decisionsGuideText).toContain("When your proposal crossed one sent earlier, the earlier one stands");
   });
 
   it("translates message fields and takes the starting threads only from the caller", () => {

@@ -53,7 +53,7 @@ export const TeamThread = z.object({
 export const TeamDetail = TeamSummary.extend({
   defaultWorkspace: TaskWorkspace,
   teamMode: z.enum(["normal", "planning"]),
-  planStatus: z.enum(["missing", "open", "approved"]).nullable().default(null), planDecisionId: z.string().optional(),
+  planStatus: z.enum(["missing", "open"]).nullable().default(null), planDecisionId: z.string().optional(),
   unconfirmed: z.array(z.object({ sessionId: z.string(), dispatchId: z.string(), thread: z.string().nullable(), number: z.number().nullable() })).optional(),
   members: z.array(TeamMember), formerNames: z.record(z.string(), z.string()).default({}), goal: z.object({ text: z.string(), state: TeamSummary.shape.state,
     decisionId: z.string().nullable().optional() }), threads: z.array(TeamThread),

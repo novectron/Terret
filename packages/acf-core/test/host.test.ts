@@ -21,11 +21,8 @@ describe("host tool dispatch", () => {
     if (!task.ok) throw new Error(task.error.message);
     const taskId = (task.value as { tasks: string[] }).tasks[0]!;
     const target = { kind: "task", id: taskId };
-    expect(host.callTool("mira", "claim", target)).toMatchObject({ isError: true, content: expect.stringContaining("unread_items") });
     expect(host.callTool("mira", "claim", target).isError).toBe(false);
-    const claimJoin = () => kernel.dispatch({ actor: { kind: "agent", id: "theo" }, op: "claim", args: target });
-    expect(claimJoin()).toMatchObject({ error: { code: "unread_items" } });
-    const join = claimJoin();
+    const join = kernel.dispatch({ actor: { kind: "agent", id: "theo" }, op: "claim", args: target });
     if (!join.ok) throw new Error(join.error.message);
     const { id } = join.value as { id: string };
     const propose = () => testToolHost(kernel).callTool("theo", "raise", { kind: "goal", body: { text: "Improve the parser" } });

@@ -228,6 +228,7 @@ it.each([
   "browser tabs keep the selected page in view and the address field focused",
   "panel tabs switch, expand over the conversation and fall back when their feature goes away",
   "child history loads on expansion",
+  "a held team member keeps one paused notice while the chat updates",
   "prompt actions use the original Markdown input",
   "sidebar and title share one session menu and return focus to their opener",
   "Delete stays highlighted when delayed history adds Open in CLI for either harness",

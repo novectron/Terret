@@ -118,6 +118,36 @@ describe("Codex team deliveries", () => {
   );
 });
 
+describe("Codex team workspace grants", () => {
+  it("keeps the preset while Codex reports a granted review checkout as writable", async () => {
+    const work = "C:/work", review = "C:/data/review-1";
+    let roots = [work, review];
+    const { sandbox, ...thread } = threadStartResponse(threadId, work);
+    const notify = () => fake.notify("thread/settings/updated", { threadId, threadSettings: { ...thread, effort: thread.reasoningEffort,
+      collaborationMode: { mode: "default" }, sandboxPolicy: { ...sandbox, writableRoots: [review] } } });
+    // Codex keeps a turn's runtime workspace roots, also after Terret resets the preset.
+    const fake = new FakeCodex().on("turn/steer", ({ expectedTurnId }) => ({ turnId: expectedTurnId }))
+      .on("thread/settings/update", () => { notify(); return {}; })
+      .on("turn/start", () => { notify(); return { turn: turn(`turn_${fake.calls("turn/start").length}`) }; });
+    const harness = new CodexHarness({ log: () => {} }, { connector: fake.connector });
+    const session = await harness.createSession({ cwd: work, mode: "ask", role: "teamMember",
+      taskWorkspace: { current: () => roots, applied: () => {} } });
+    onTestFinished(() => session.close());
+    await session.send(text("review the task"), fabric);
+    const [start] = fake.calls("turn/start");
+    fake.notify("turn/started", { threadId, turn: turn("turn_1") });
+    fake.echo("turn_1", start);
+    await session.steer!(text("a teammate replied"), fabric);
+    const [steer] = fake.calls("turn/steer");
+    fake.echo("turn_1", steer);
+    fake.notify("turn/completed", { threadId, turn: turn("turn_1", "completed", { items: [userMessage(start), userMessage(steer)] }) });
+    roots = [work];
+    await vi.waitFor(() => session.send(text("next team message"), fabric));
+    expect(fake.calls("turn/start").map(call => call.runtimeWorkspaceRoots)).toEqual([[work, review], [work]]);
+    expect(fake.calls("thread/settings/update")).toEqual([]);
+  });
+});
+
 describe("Codex team dispatch ownership", () => {
   it("keeps a dispatch busy until its client id appears on the member's own thread", async () => {
     const { fake, session, next } = await setup();
