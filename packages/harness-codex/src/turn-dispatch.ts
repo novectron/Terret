@@ -35,6 +35,7 @@ export async function prepareTurn(context: InputContext, input: UserInput, clien
   const plan = soloPlan ? planPart(input) : undefined;
   const workspace = config.taskWorkspace;
   const roots = workspace?.current();
+  if (roots) selected.grantRoots(roots, false);
   const copies: DocumentCopies = new Map();
   try {
     const settings = await selected.prepare(conn, cwd, plan ? plan.planAction === "revise" : undefined);
@@ -53,6 +54,7 @@ export async function prepareTurn(context: InputContext, input: UserInput, clien
     const params: TurnStartParams = { ...settings.params, threadId, input: mapInput(context, normalized, fabric, copies),
       clientUserMessageId: clientId, additionalContext: turnContext(config), runtimeWorkspaceRoots: roots };
     const reviewParams = review && await prepareReview(rpc, params, review.target, review.mcpOverrides, resumed => {
+      selected.grantRoots(resumed.runtimeWorkspaceRoots, true);
       selected.readback(resumed);
       check();
     });
@@ -66,7 +68,10 @@ export async function prepareTurn(context: InputContext, input: UserInput, clien
           return;
         }
         finishDocumentCopies(copies, "accepted");
-        if (roots) workspace?.applied(roots);
+        if (roots) {
+          selected.grantRoots(roots, true);
+          workspace?.applied(roots);
+        }
         if (receipt.current) {
           settings.accepted();
           accepted(receipt.turn);
