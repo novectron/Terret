@@ -29,7 +29,7 @@ export function resolveModeSwitch(store: Store, actor: Exclude<ActiveActor, { ki
 export function applyModeSwitch(store: Store, decisionId: string, actor: Exclude<Actor, { kind: "host" }>, change: ModeSwitch): void {
   if (change.scope === "team") {
     const mode = change.on ? "planning" : "normal";
-    const { changes } = store.db.prepare("UPDATE team_identity SET mode = ?, approved_plan = NULL WHERE singleton = 1 AND mode <> ?").run(mode, mode);
+    const { changes } = store.db.prepare("UPDATE team_identity SET mode = ? WHERE singleton = 1 AND mode <> ?").run(mode, mode);
     if (changes) {
       store.emit("team.modeChanged", { decisionId, mode });
       for (const { id } of store.db.prepare("SELECT id FROM participants WHERE removed = 0 ORDER BY rowid").all()) {
@@ -49,5 +49,5 @@ export function applyModeSwitch(store: Store, decisionId: string, actor: Exclude
 }
 
 export function awaitingPlan(store: Store): boolean {
-  return !!store.db.prepare("SELECT 1 FROM team_identity WHERE mode = 'planning' AND approved_plan IS NULL").get();
+  return !!store.db.prepare("SELECT 1 FROM team_identity WHERE mode = 'planning'").get();
 }

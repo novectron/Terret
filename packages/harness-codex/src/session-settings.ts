@@ -84,6 +84,10 @@ export class CodexSessionSettings {
     this.permissions.readback(native);
   }
 
+  grantRoots(roots: string[], accepted: boolean) {
+    this.permissions.grant(roots, accepted);
+  }
+
   async prepare(conn: CodexConnection, cwd: string, planMode?: boolean) {
     const selected = this.current;
     const effort = await this.effort.prepare(conn, cwd, selected, this.team, planMode);

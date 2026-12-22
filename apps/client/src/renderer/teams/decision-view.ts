@@ -39,7 +39,6 @@ export function planReview(d: TeamDecision, existing: TeamTask[]) {
 export function planningBanner(team: TeamDetail) {
   if (team.teamMode !== "planning") return null;
   if (team.planStatus === "open") return { label: "Plan proposed", decisionId: team.planDecisionId };
-  if (team.planStatus === "approved") return { label: "Approved", decisionId: team.planDecisionId };
   return { label: "No plan yet", decisionId: undefined };
 }
 

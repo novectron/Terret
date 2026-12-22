@@ -148,8 +148,8 @@ function applyGoal(store: Store, id: string, text: string): void {
   const previous = currentGoal(store);
   store.db.prepare("UPDATE inbox SET pending = NULL WHERE kind = 'goal' AND pending IS NOT NULL").run();
   store.db.prepare("UPDATE goal SET text = ?, state = 'active', decision = ? WHERE singleton = 1").run(text, id);
-  const planning = store.db.prepare("UPDATE team_identity SET approved_plan = NULL WHERE mode = 'planning'").run();
-  if (planning.changes) store.emit("team.modeChanged", { decisionId: id, mode: "planning" });
+  // A replacement Goal during Planning starts another Planning period.
+  if (store.db.prepare("SELECT 1 FROM team_identity WHERE mode = 'planning'").get()) store.emit("team.modeChanged", { decisionId: id, mode: "planning" });
   store.changed = true;
   for (const { id: agent } of store.db.prepare("SELECT id FROM participants WHERE removed = 0 ORDER BY rowid").all()) {
     addNotice(store, agent as string, "goal", `Current Goal: ${text}`, id);
@@ -196,7 +196,8 @@ function ruleDecision(store: Store, row: DecisionRow, actor: Exclude<ActiveActor
   closeDecision(store, id, approve ? "approved" : "rejected", by, reason);
   if (modeSwitch) applyModeSwitch(store, id, actor, modeSwitch.value);
   if (approve && kind === "goal") applyGoal(store, id, textField(body, "text")!);
-  if (approve && kind === "plan") store.db.prepare("UPDATE team_identity SET approved_plan = ? WHERE mode = 'planning'").run(id);
+  // Approving the plan ends Planning so the members can start the work.
+  if (approve && kind === "plan") applyModeSwitch(store, id, actor, { scope: "team", on: false });
   if (approve && kind === "finish") {
     const submission = deliverTask(store, id)!.submission;
     if (submission) {
@@ -214,9 +215,7 @@ function ruleDecision(store: Store, row: DecisionRow, actor: Exclude<ActiveActor
 export const decisionOps = {
   "team.planStatus": query((store): Result => {
     const open = store.db.prepare("SELECT id FROM decisions WHERE kind = 'plan' AND state = 'open' ORDER BY rowid DESC LIMIT 1").get()?.id as string | undefined;
-    const approved = store.db.prepare("SELECT approved_plan FROM team_identity").get()?.approved_plan as string | null;
-    return { ok: true, value: open ? { planStatus: "open", planDecisionId: open } : approved
-      ? { planStatus: "approved", planDecisionId: approved } : { planStatus: "missing" } };
+    return { ok: true, value: open ? { planStatus: "open", planDecisionId: open } : { planStatus: "missing" } };
   }),
   raise(store, actor, { kind, body }) {
     if (actor.kind === "host") return refuse("forbidden", "Only the user or an agent can raise a decision.");

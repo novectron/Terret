@@ -8,7 +8,7 @@ Create a team when several agents need to discuss a goal, divide tasks and revie
 
 1. In **Settings → Harnesses**, enable **Terret integrations** and **Agent teams**. Set your display name in **General** so agents can address you.
 2. Hover over a project folder in the sidebar and choose **New team**. Describe the goal, add agents with distinct names and check each model, effort and permission mode.
-3. Choose **Shared folder** for direct edits or **Separate folder per task** for isolated changes you merge after acceptance. Separate folders require a Git project with a commit. Enable **Planning** if you want agreement on a plan before edits.
+3. Choose **Shared folder** for direct edits or **Separate folder per task** for isolated changes you merge after acceptance. Separate folders require a Git project with a commit. Enable **Planning** if you want agreement on a plan before edits. Approving the plan ends Planning.
 
 ## Review and manage work
 

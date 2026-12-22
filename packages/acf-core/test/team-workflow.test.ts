@@ -69,7 +69,7 @@ describe("read before write", () => {
     const transport = testToolHost(team.kernel);
     expect(transport.callTool("m", "read", { kind: "thread", thread: "general" }).isError).toBe(false);
     const result = transport.callTool("m", "send_message", { thread: "general", text: "I have a proposal." });
-    expect(result).toMatchObject({ isError: true, content: expect.stringMatching(/unread_items:[\s\S]+here's a split/) });
+    expect(result).toMatchObject({ isError: true, content: expect.stringMatching(/unread_items:.+They are now marked read, so retry the call[\s\S]+here's a split/) });
     expect(team.status()).toMatchObject({ unread: ["#general 1"], unreadCount: 1 });
     team.tick();
     expect(team.deliveries("m")).toMatchObject([{ items: [{ number: 1, needsReply: true }] }]);

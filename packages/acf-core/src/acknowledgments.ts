@@ -84,7 +84,7 @@ export function checkAcknowledgments(store: Store, actor: ActiveActor, scope: Sc
   for (const message of messages) mark.run(agent, message.thread, message.number);
   store.db.prepare("INSERT OR IGNORE INTO refused_writers VALUES (?)").run(agent);
   return {
-    ...refuse("unread_items", "Read the items below before changing shared work."),
+    ...refuse("unread_items", "Review the items below before changing shared work. They are now marked read, so retry the call if it still applies."),
     items: [...versions.map(v => ({ kind: v.kind, item: sharedItem(store, v) })), ...messages.map(item => ({ kind: "message", item }))],
   };
 }

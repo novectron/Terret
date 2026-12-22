@@ -119,6 +119,22 @@ describe("Planning", () => {
     expect(team.kernel.drainOutbox().map(effect => effect.kind)).not.toContain("approval.requested");
   });
 
+  it("ends team Planning when the plan is approved and lets members start the work", () => {
+    team.ok(user, "raise", teamMode(true));
+    const plan = { kind: "plan", body: { tasks: [{ title: "Build", acceptanceCriteria: ["Tests pass"] }] } };
+    expect(team.informedCall(mira, "raise", { kind: "finish", body: { answer: "Done" } })).toMatchObject({ error: { code: "plan_required" } });
+    const rejected = team.ok(mira, "raise", plan) as { id: string };
+    team.ok(user, "decisions.rule", { id: rejected.id, approve: false });
+    expect(team.status()).toMatchObject({ teamMode: "planning" });
+    const { id } = team.ok(mira, "raise", plan) as { id: string };
+    team.kernel.drainOutbox();
+    team.ok(user, "decisions.rule", { id, approve: true });
+    expect(team.kernel.drainOutbox()).toContainEqual(expect.objectContaining({ kind: "team.modeChanged", payload: { decisionId: id, mode: "normal" } }));
+    expect(team.status()).toMatchObject({ teamMode: "normal", planningThreads: [] });
+    expect(team.ok(user, "team.planStatus", {})).toEqual({ planStatus: "missing" });
+    expect(team.informedCall(mira, "raise", { kind: "new_task", body: { title: "Extra", acceptanceCriteria: ["Checked"] } })).not.toHaveProperty("error");
+  });
+
   it("leaves the team's plan vote open when a thread switches locally", () => {
     const { id } = team.ok(user, "raise", { kind: "plan", body: { tasks: [{ title: "Review", acceptanceCriteria: ["Checked"] }], vote: true } }) as { id: string };
     team.ok(theo, "raise", threadMode(true));

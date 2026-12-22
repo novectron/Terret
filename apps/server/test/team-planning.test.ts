@@ -94,6 +94,24 @@ it("updates one flag with the eligible files of each turn, opens the diff and re
   expect((await f.needs())[0]!.id).not.toBe(card!.id);
 });
 
+it("resolves the flags and stops flagging edits once the plan is approved", async () => {
+  const f = await setup();
+  await f.planning(true);
+  const planned = await f.start();
+  write(f.cwd, "src/tracked.ts", "planned change");
+  await f.finish(planned);
+  const [flag] = await f.needs();
+  expect(flag).toMatchObject({ kind: "planning_changes" });
+  const tools = await f.codexTools();
+  const plan = await call(tools, "raise", { kind: "plan", body: { tasks: [{ title: "Build", acceptanceCriteria: ["Tests pass"] }] } });
+  await f.client.request("team.rule", { teamId: f.teamId, decisionId: plan.id, approve: true });
+  await wait(async () => expect(await f.needs()).not.toContainEqual(expect.objectContaining({ id: flag!.id })));
+  const work = await f.start();
+  write(f.cwd, "src/tracked.ts", "approved work");
+  await f.finish(work);
+  expect(await f.needs()).not.toContainEqual(expect.objectContaining({ kind: "planning_changes" }));
+});
+
 it("resolves the old tray flag when a replacement Goal starts another Planning period", async () => {
   const f = await setup();
   await f.planning(true);
@@ -185,7 +203,7 @@ it("keeps a pending checkpoint out of a later Planning period", async () => {
   expect(await f.needs()).toEqual([]);
 });
 
-it("reports the open or approved plan for a Planning period and clears it for the next one", async () => {
+it("reports the open plan for a Planning period and ends Planning when it is approved", async () => {
   const f = await fixture(), team = await f.create([theo]), teamId = team.id;
   const get = () => f.client.request("team.get", { teamId });
   const mode = (on: boolean) => f.client.request("team.setPlanning", { teamId, scope: "team", on });
@@ -201,14 +219,7 @@ it("reports the open or approved plan for a Planning period and clears it for th
   expect(await get()).toMatchObject({ planStatus: "missing" });
   const second = await propose("Design");
   await f.client.request("team.rule", { teamId, decisionId: second.id, approve: true });
-  await mode(true);
-  await f.server.teams.closeTeam(teamId);
-  expect(await get()).toMatchObject({ teamMode: "planning", planStatus: "approved", planDecisionId: second.id });
-  f.server.teams.start();
-  f.server.teams.stopClock();
-  expect(await get()).toMatchObject({ planStatus: "approved", planDecisionId: second.id });
-  await mode(false);
-  expect((await get()).planStatus).toBeNull();
+  expect(await get()).toMatchObject({ teamMode: "normal", planStatus: null });
   await mode(true);
   expect(await get()).toMatchObject({ teamMode: "planning", planStatus: "missing" });
   expect(await get()).not.toHaveProperty("planDecisionId");
