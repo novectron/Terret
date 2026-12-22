@@ -50,6 +50,8 @@ describe("team tool definitions", () => {
     }
     expect(teamGuideText({})).toContain("Claim, implement and submit");
     expect(teamGuideText({})).toContain("peer review and user approval");
+    expect(teamGuideText({})).toContain("New items reach you by delivery, even mid-turn, so don't call it to check for news.");
+    expect(teamTools.find(tool => tool.name === "my_status")!.description).toContain("so don't call this to check for news");
     expect(decisionsGuideText).toContain("When your proposal crossed one sent earlier, the earlier one stands");
   });
 

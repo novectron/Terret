@@ -59,7 +59,7 @@ const toolMap = {
     },
   },
   my_status: {
-    description: "Show your roster, permissions, inbox, attention settings and Planning modes.",
+    description: "Show your roster, permissions, inbox, attention settings and Planning modes. New items reach you by delivery, even mid-turn, so don't call this to check for news.",
     inputSchema: input({}), route: "my_status",
   },
   set_attention: {
