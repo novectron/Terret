@@ -1,4 +1,4 @@
-import { acknowledgeOwnChanges, activityPosition, checkAcknowledgments, checksSharedWork, workThread } from "./acknowledgments.ts";
+import { acknowledgeOwnChanges, activityPosition, checkAcknowledgments, checksSharedWork, sharedWorkScope } from "./acknowledgments.ts";
 import { attentionOps } from "./attention.ts";
 import { refreshClaimTimers } from "./claims.ts";
 import { refreshFinish, refreshWorkDecisions, decisionOps } from "./decisions.ts";
@@ -46,7 +46,8 @@ function run(store: Store, { actor, op, args }: Envelope, operation: Operation):
     const changes = turn && store.db.prepare("SELECT total_changes() AS count");
     const before = changes?.get()?.count;
     const shared = checksSharedWork(op);
-    const unread = shared && checkAcknowledgments(store, active, { work: true, thread: workThread(store, op, args) });
+    const scope = shared && sharedWorkScope(store, op, args);
+    const unread = scope && checkAcknowledgments(store, active, scope);
     if (unread) return unread;
     const beforeActivity = activityPosition(store);
     const result = operation(store, active, args);

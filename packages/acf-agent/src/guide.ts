@@ -30,7 +30,7 @@ const whenToUse = [
   ["The team needs another agent", "Use send_message to ask the user in General."],
   ["A decision is stuck or only the user can settle it", "Use escalate."],
   [raiseWhen.finish, "Use raise finish with the answer."],
-  ["A refused write lists unread items", "Read the items, then reply, adapt the proposal, or drop it."],
+  ["A refused write lists unread items", "Read the items, then reply, adapt the proposal, or drop it. When your proposal crossed one sent earlier, the earlier one stands unless you object to something specific in it."],
   ["Nothing needs you", "End the turn. ACF wakes you when something does."],
   [raiseWhen.goal, "Use raise goal."],
   [raiseWhen.plan, "Use raise plan. Include tasks, each with acceptance criteria, and ask for a team vote only if needed."],
