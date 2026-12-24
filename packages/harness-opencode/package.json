@@ -7,7 +7,7 @@
   "description": "OpenCode harness adapter for the installed OpenCode 2 server.",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
-    "@opencode/client": "2.5.1",
+    "@opencode/client": "2.6.2",
     "@terret/harness-api": "*",
     "@terret/platform": "*",
     "@terret/protocol": "*"
