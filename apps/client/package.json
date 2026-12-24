@@ -43,7 +43,7 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "shiki": "4.6.1",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "zustand": "^5.1.0"
   },
   "productName": "Terret",
